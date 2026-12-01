@@ -27,17 +27,6 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
                 onSettingsClick = { navController.navigate(RecipesRoute.StaffSettings) },
             )
         }
-        composable<RecipesRoute.Library> {
-            PlaceholderScreen(
-                title = "Library",
-                links = listOf(
-                    "Get Ready" to { navController.navigate(RecipesRoute.GetReady(SAMPLE_RECIPE_ID)) },
-                    "Snap & Cook" to { navController.navigate(RecipesRoute.Snap) },
-                    "Grocery List" to { navController.navigate(RecipesRoute.GroceryList) },
-                    "Staff" to { navController.navigate(RecipesRoute.StaffHome) },
-                ),
-            )
-        }
         composable<RecipesRoute.AddRecipe> {
             PlaceholderScreen(title = "Add Recipe", onBack = back)
         }
@@ -78,7 +67,16 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
             PlaceholderScreen(
                 title = "Done",
                 links = listOf(
-                    "Back to library" to { navController.popBackStack<RecipesRoute.Library>(inclusive = false) },
+                    "Back to library" to {
+                        if (!navController.popBackStack<RecipesRoute.Library>(inclusive = false)) {
+                            navController.navigate(RecipesRoute.Library) {
+                                popUpTo<RecipesRoute.Home> { inclusive = false }
+                            }
+                        }
+                    },
+                    "Back to home" to {
+                        navController.popBackStack<RecipesRoute.Home>(inclusive = false)
+                    },
                 ),
             )
         }

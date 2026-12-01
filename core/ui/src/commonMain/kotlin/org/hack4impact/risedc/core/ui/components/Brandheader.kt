@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,7 +47,6 @@ fun BrandHeader(
         if (logoBadgeColor != null) {
             Box(
                 modifier = Modifier
-                    .size(logoHeight + 28.dp)
                     .clip(CircleShape)
                     .background(logoBadgeColor)
                     .padding(14.dp),
@@ -65,8 +63,8 @@ fun BrandHeader(
             Image(
                 painter = logo,
                 contentDescription = "RISE",
-                modifier = Modifier.height(logoHeight), // CHANGED: uses logoHeight param (default 64.dp)
-                contentScale = ContentScale.Fit, // ADDED: keeps logo aspect ratio intact
+                modifier = Modifier.height(logoHeight),
+                contentScale = ContentScale.Fit,
             )
         }
         Text(

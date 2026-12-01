@@ -49,7 +49,7 @@ private const val LARGE_FONT_SCALE_THRESHOLD = 1.5f
 private val TabletWidthBreakpoint = 600.dp
 private val MinTabletBandWidth = 220.dp
 private val MaxTabletBandWidth = 340.dp
-private val MinSideBySideWidthAtLargeFont = 400.dp
+private val MinSideBySideWidthAtLargeFont = 500.dp
 private val HomeButtonShape = RoundedCornerShape(8.dp)
 
 @Composable
@@ -89,6 +89,8 @@ fun HomeScreen(
                 )
                 HomeTabletLayout(
                     logo = logo,
+                    addIcon = addIcon,
+                    settingsIcon = settingsIcon,
                     onCreateRecipeClick = onCreateRecipeClick,
                     onRecipesClick = onRecipesClick,
                     onGroceriesClick = onGroceriesClick,
@@ -187,6 +189,8 @@ private fun HomePhoneLayout(
 @Composable
 private fun HomeTabletLayout(
     logo: Painter,
+    addIcon: Painter,
+    settingsIcon: Painter,
     onCreateRecipeClick: () -> Unit,
     onRecipesClick: () -> Unit,
     onGroceriesClick: () -> Unit,
@@ -228,6 +232,7 @@ private fun HomeTabletLayout(
             ) {
                 RiseButton(
                     text = "Add Recipe",
+                    leadingIcon = addIcon,
                     onClick = onAddRecipeClick,
                     modifier = Modifier.fillMaxWidth(),
                     shape = HomeButtonShape,
@@ -235,6 +240,7 @@ private fun HomeTabletLayout(
                 )
                 RiseButton(
                     text = "Settings",
+                    leadingIcon = settingsIcon,
                     onClick = onSettingsClick,
                     modifier = Modifier.fillMaxWidth(),
                     shape = HomeButtonShape,
