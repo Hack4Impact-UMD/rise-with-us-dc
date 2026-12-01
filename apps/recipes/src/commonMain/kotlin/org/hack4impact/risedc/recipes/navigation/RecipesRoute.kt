@@ -4,9 +4,10 @@ import kotlinx.serialization.Serializable
 
 /**
  * Every screen in the Recipes app (spec: Screens). Participant flow:
- *   Library → GetReady → Cook(step 0..n) → Done
- *   Snap → WhatISee → PickAMeal → GetReady
- *   GroceryList
+ *   Home → Library → GetReady → Cook(step 0..n) → Done
+ *   Home → Snap → WhatISee → PickAMeal → GetReady
+ *   Home → GroceryList
+ *   Home → AddRecipe
  * Staff: StaffHome → StaffEditor / ApprovalQueue / StaffSettings
  */
 sealed interface RecipesRoute {
