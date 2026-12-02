@@ -44,12 +44,12 @@ private const val TABLET_BAND_FRACTION = 0.33f
 private const val PHONE_CARD_ASPECT_RATIO = 2.1f
 private const val TABLET_HERO_CARD_ASPECT_RATIO = 2.6f
 private const val TABLET_PAIR_CARD_ASPECT_RATIO = 1.35f
-private const val LARGE_FONT_SCALE_THRESHOLD = 1.5f
 
 private val TabletWidthBreakpoint = 600.dp
 private val MinTabletBandWidth = 220.dp
 private val MaxTabletBandWidth = 340.dp
-private val MinSideBySideWidthAtLargeFont = 500.dp
+// Side-by-side cards need this much pane width per unit of font scale (360dp at 100%, 720dp at 200%).
+private val MinSideBySideWidthPerFontScale = 360.dp
 private val HomeButtonShape = RoundedCornerShape(8.dp)
 
 @Composable
@@ -254,8 +254,7 @@ private fun HomeTabletLayout(
                 .weight(1f)
                 .fillMaxHeight(),
         ) {
-            val stackBottomCards = maxWidth < MinSideBySideWidthAtLargeFont &&
-                fontScale >= LARGE_FONT_SCALE_THRESHOLD
+            val stackBottomCards = maxWidth < MinSideBySideWidthPerFontScale * fontScale
 
             Column(
                 modifier = Modifier
