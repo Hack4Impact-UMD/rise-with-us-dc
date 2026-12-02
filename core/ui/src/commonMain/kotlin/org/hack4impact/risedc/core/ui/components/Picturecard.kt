@@ -82,7 +82,7 @@ fun PictureCard(
                 text = label,
                 modifier = Modifier
                     .fillMaxWidth()
-                    // added horizontal = 16.dp so wrapped text won't touch card edges at 200% font size
+                    // Horizontal padding keeps wrapped labels off the card edges at large font scales.
                     .padding(horizontal = 16.dp, vertical = if (large) 20.dp else 16.dp),
                 style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
