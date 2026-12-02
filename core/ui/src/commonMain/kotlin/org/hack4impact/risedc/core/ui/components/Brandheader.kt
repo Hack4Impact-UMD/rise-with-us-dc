@@ -35,7 +35,7 @@ fun BrandHeader(
     logo: Painter,
     appName: String,
     modifier: Modifier = Modifier,
-    contentColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     logoBadgeColor: Color? = null,
     logoHeight: Dp = 64.dp,
 ) {

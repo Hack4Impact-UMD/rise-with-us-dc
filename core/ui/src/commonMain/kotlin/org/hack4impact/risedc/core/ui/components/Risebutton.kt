@@ -19,18 +19,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/**
- * Filled button. This REPLACES Task 1's RiseButton (same name, don't keep both):
- * if callers use other parameters, keep them and just swap in the styling below.
- * Mockup button is ~30dp tall; we use at least 48dp.
- *
- */
-
+/** Color scheme for [RiseButton]. [OnColor] is for buttons placed on a primary-colored background. */
 enum class RiseButtonStyle {
     Primary,
     OnColor,
 }
 
+/**
+ * Filled button. This REPLACES Task 1's RiseButton (same name, don't keep both):
+ * if callers use other parameters, keep them and just swap in the styling below.
+ * Mockup button is ~30dp tall; we use at least 48dp.
+ */
 @Composable
 fun RiseButton(
     text: String,
