@@ -48,6 +48,7 @@ private const val TABLET_PAIR_CARD_ASPECT_RATIO = 1.35f
 private val TabletWidthBreakpoint = 600.dp
 private val MinTabletBandWidth = 220.dp
 private val MaxTabletBandWidth = 340.dp
+
 // Side-by-side cards need this much pane width per unit of font scale (360dp at 100%, 720dp at 200%).
 private val MinSideBySideWidthPerFontScale = 360.dp
 private val HomeButtonShape = RoundedCornerShape(8.dp)
