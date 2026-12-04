@@ -1,6 +1,6 @@
 import { onRequest } from "firebase-functions/v2/https";
 
-import { findNearestStation } from "./transit/nearestStation"
+import { getRailStations, WmataApiError } from "./transit/wmata";
 
 // Single HTTPS entry point; Hosting rewrites /api/** here (see ../firebase.json).
 // Endpoints from the app spec get added as routes: /snap/*, /routes, /arrivals/*, /alerts.
@@ -11,46 +11,24 @@ export const api = onRequest(async (req, res) => {
     return;
   }
 
-  // /transit/nearest?lat=___&lon=___
-  // Get the nearest station for a given latitude/longitude.
-  if (req.method === "GET" && req.path === "/transit/nearest") {
+  // /transit/stations
+  // The WMATA rail station list. The app finds the nearest station on the device,
+  // so no user location is ever sent here.
+  if (req.method === "GET" && req.path === "/transit/stations") {
     try {
-      const latitude = Number(req.query.lat);
-      const longitude = Number(req.query.lon);
-
-      // Input Validation
-      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-        res.status(400).json({
-          error: "lat and lon must be valid numbers",
-        });
-        return;
-      }
-
-      if (latitude < -90 || latitude > 90) {
-        res.status(400).json({
-          error: "latitude must be between -90 and 90",
-        });
-        return;
-      }
-
-      if (longitude < -180 || longitude > 180) {
-        res.status(400).json({
-          error: "longitude must be between -180 and 180",
-        });
-        return;
-      }
-
-      const nearest = await findNearestStation(latitude, longitude);
-
-      res.json(nearest);
+      res.json(await getRailStations());
     } catch (error) {
       console.error(error);
-      res.status(500).json({
-        error: "Failed to find nearest station",
-      });
+      if (error instanceof WmataApiError) {
+        // WMATA is down or returned garbage: the app falls back to saved stations.
+        res.status(502).json({ error: "WMATA stations are unavailable" });
+      } else {
+        // Our own bug or misconfiguration (e.g. missing API key).
+        res.status(500).json({ error: "Failed to load stations" });
+      }
     }
-
     return;
   }
+
   res.status(404).json({ error: "not found" });
 });

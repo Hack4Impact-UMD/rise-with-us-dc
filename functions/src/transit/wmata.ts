@@ -2,10 +2,11 @@
  * functions/src/transit/wmata.ts
  *
  * Fetches rail station information from the WMATA API and maps the response
- * into the backend's Station data model. Requires a configured WMATA API key.
+ * into the Station shape the apps expect (mirrors the Kotlin Station model in
+ * core/data). Requires a configured WMATA API key.
  *
  * The station list is cached in memory (per function instance) because it
- * almost never changes and is read on every nearest-station request.
+ * almost never changes and is read on every /transit/stations request.
 */
 
 const WMATA_BASE_URL = "https://api.wmata.com";
@@ -17,18 +18,20 @@ export const STATIONS_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const STALE_RETRY_MS = 60 * 1000; // 1 minute
 const FETCH_TIMEOUT_MS = 5000;
 
-// Type for the backend data model
+// Rail line codes, same as the Kotlin RailLine enum.
+const RAIL_LINES = ["RD", "BL", "OR", "SV", "GR", "YL"] as const;
+export type RailLine = (typeof RAIL_LINES)[number];
+
+// Same JSON shape as the Kotlin Station model.
 export type Station = {
   code: string;
   name: string;
-  latitude: number;
-  longitude: number;
-  address: {
-    street: string;
-    city: string;
-    state: string;
-    zip: string;
-  };
+  lat: number;
+  lng: number;
+  // Every line WMATA lists for this code (LineCode1..LineCode4).
+  lines: RailLine[];
+  // Other platform code at a transfer station (StationTogether1), e.g. A01 <-> C01.
+  transferCode?: string;
 };
 
 // Types for the API response
@@ -37,12 +40,11 @@ type WmataStation = {
   Name: string;
   Lat: number;
   Lon: number;
-  Address?: {
-    Street?: string;
-    City?: string;
-    State?: string;
-    Zip?: string;
-  };
+  LineCode1?: string | null;
+  LineCode2?: string | null;
+  LineCode3?: string | null;
+  LineCode4?: string | null;
+  StationTogether1?: string | null;
 };
 
 type WmataStationsResponse = {
@@ -121,6 +123,21 @@ export async function getRailStations(): Promise<Station[]> {
 }
 
 /*
+ * Collects LineCode1..LineCode4, skipping empty slots and codes the apps don't know.
+*/
+function toLines(station: WmataStation): RailLine[] {
+  const codes = [
+    station.LineCode1,
+    station.LineCode2,
+    station.LineCode3,
+    station.LineCode4,
+  ];
+  return codes.filter((code): code is RailLine =>
+    RAIL_LINES.some((line) => line === code)
+  );
+}
+
+/*
  * Calls the WMATA API (no caching).
 */
 async function fetchRailStations(): Promise<Station[]> {
@@ -164,13 +181,10 @@ async function fetchRailStations(): Promise<Station[]> {
     .map((station) => ({
       code: station.Code,
       name: station.Name,
-      latitude: station.Lat,
-      longitude: station.Lon,
-      address: {
-        street: station.Address?.Street ?? "",
-        city: station.Address?.City ?? "",
-        state: station.Address?.State ?? "",
-        zip: station.Address?.Zip ?? "",
-      },
+      lat: station.Lat,
+      lng: station.Lon,
+      lines: toLines(station),
+      // WMATA sends "" when there is no second platform code.
+      transferCode: station.StationTogether1 || undefined,
     }));
 }
