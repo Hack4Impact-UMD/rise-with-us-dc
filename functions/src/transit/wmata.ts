@@ -3,7 +3,8 @@
  *
  * Fetches rail station information from the WMATA API and maps the response
  * into the Station shape the apps expect (mirrors the Kotlin Station model in
- * core/data). Requires a configured WMATA API key.
+ * core/data). The caller passes the WMATA API key (index.ts reads it from
+ * Secret Manager), which keeps this module free of Firebase params.
  *
  * The station list is cached in memory (per function instance) because it
  * almost never changes and is read on every /transit/stations request.
@@ -83,10 +84,10 @@ export function clearStationCache(): void {
  *
  * - Concurrent callers during a refresh share a single request.
  * - If a refresh fails and stale data exists, the stale data is returned.
- * - Throws if an API key is not configured or if the request failed
+ * - Throws if [apiKey] is empty or if the request failed
  *   (and there is nothing cached to fall back on).
 */
-export async function getRailStations(): Promise<Station[]> {
+export async function getRailStations(apiKey: string): Promise<Station[]> {
   if (cache && Date.now() < cache.expiresAt) {
     return cache.stations;
   }
@@ -95,7 +96,7 @@ export async function getRailStations(): Promise<Station[]> {
     return inFlight;
   }
 
-  const request = fetchRailStations()
+  const request = fetchRailStations(apiKey)
     .then((stations) => {
       cache = { stations, expiresAt: Date.now() + STATIONS_CACHE_TTL_MS };
       return stations;
@@ -140,9 +141,7 @@ function toLines(station: WmataStation): RailLine[] {
 /*
  * Calls the WMATA API (no caching).
 */
-async function fetchRailStations(): Promise<Station[]> {
-  const apiKey = process.env.WMATA_API_KEY;
-
+async function fetchRailStations(apiKey: string): Promise<Station[]> {
   if (!apiKey) {
     throw new Error("WMATA_API_KEY is not configured");
   }

@@ -34,6 +34,9 @@ class HttpStationSource(httpClient: HttpClient) : StationSource {
         install(HttpTimeout) { requestTimeoutMillis = TIMEOUT_MILLIS }
     }
 
+    // The last catch has to be broad because a wasmJs fetch failure is a plain Error; anything that is not a
+    // network failure (including CancellationException) is rethrown unchanged.
+    @Suppress("TooGenericExceptionCaught")
     override suspend fun fetchStations(): List<Station> = try {
         http.get("transit/stations").body<List<Station>>()
     } catch (e: IOException) {
@@ -42,6 +45,9 @@ class HttpStationSource(httpClient: HttpClient) : StationSource {
         if (e.response.status in UNAVAILABLE_STATUSES) {
             throw StationsUnavailableException("WMATA stations are unavailable.", e)
         }
+        throw e
+    } catch (e: Throwable) {
+        if (e.isNonIoNetworkFailure()) throw StationsUnavailableException("Could not reach the station service.", e)
         throw e
     }
 }

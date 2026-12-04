@@ -23,4 +23,4 @@ node_modules/
 # Local secrets
 .env
 .env.*
-!functions/.env.example
+.secret.local

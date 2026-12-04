@@ -1,3 +1,4 @@
+import { defineSecret } from "firebase-functions/params";
 import { onRequest } from "firebase-functions/v2/https";
 
 import { getRailStations, WmataApiError } from "./transit/wmata";
@@ -5,7 +6,11 @@ import { getRailStations, WmataApiError } from "./transit/wmata";
 // Single HTTPS entry point; Hosting rewrites /api/** here (see ../firebase.json).
 // Endpoints from the app spec get added as routes: /snap/*, /routes, /arrivals/*, /alerts.
 // Keys (Gemini, Google Routes, WMATA) come from Secret Manager, never from the apps.
-export const api = onRequest(async (req, res) => {
+// Set one with `firebase functions:secrets:set WMATA_API_KEY`. The emulator reads
+// functions/.secret.local instead (git-ignored; one KEY=value per line).
+const wmataApiKey = defineSecret("WMATA_API_KEY");
+
+export const api = onRequest({ secrets: [wmataApiKey] }, async (req, res) => {
   if (req.method === "GET" && req.path === "/health") {
     res.json({ ok: true });
     return;
@@ -16,7 +21,7 @@ export const api = onRequest(async (req, res) => {
   // so no user location is ever sent here.
   if (req.method === "GET" && req.path === "/transit/stations") {
     try {
-      res.json(await getRailStations());
+      res.json(await getRailStations(wmataApiKey.value()));
     } catch (error) {
       console.error(error);
       if (error instanceof WmataApiError) {
