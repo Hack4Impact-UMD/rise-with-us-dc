@@ -15,12 +15,17 @@ import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
+import org.hack4impact.risedc.core.data.transit.NearestStation
+import org.hack4impact.risedc.core.data.transit.StationRepository
+import org.hack4impact.risedc.core.data.transit.StationsUnavailableException
 import org.koin.compose.koinInject
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.roundToInt
 
 @Composable
 fun DevScreen(onBack: () -> Unit) {
     val locationProvider = koinInject<LocationProvider>()
+    val stationRepository = koinInject<StationRepository>()
     val scope = rememberCoroutineScope()
     var result by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -71,8 +76,33 @@ fun DevScreen(onBack: () -> Unit) {
             Text("Get Location")
         }
 
+        Button(onClick = {
+            run { nearestStation(locationProvider, stationRepository) }
+        }) {
+            Text("Nearest Station")
+        }
+
         Text(result)
     }
+}
+
+// Location problems reuse LocationResult.describe(); the station list failing to load is reported separately
+// from other errors, which fall through to run()'s generic "Error: ..." handling.
+private suspend fun nearestStation(locationProvider: LocationProvider, stations: StationRepository): String =
+    when (val location = locationProvider.currentLocation()) {
+        is LocationResult.Success -> try {
+            stations.nearest(location.lat, location.lng).describe()
+        } catch (e: StationsUnavailableException) {
+            "Stations unavailable: ${e.message}"
+        }
+        else -> location.describe()
+    }
+
+private fun NearestStation.describe(): String {
+    val codes = listOfNotNull(station.code, station.transferCode).joinToString(" / ")
+    val lines = station.lines.joinToString(", ") { it.name }
+    return "${station.name}\nCodes: $codes\nLines: $lines\n" +
+        "Distance: ${distanceMeters.roundToInt()} m (straight line)"
 }
 
 private fun LocationResult.describe(): String = when (this) {
