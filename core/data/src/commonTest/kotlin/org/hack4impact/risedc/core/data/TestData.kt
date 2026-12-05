@@ -64,5 +64,7 @@ internal object TestData {
         section: StoreSection = StoreSection.OTHER,
         gotIt: Boolean = false,
         fromRecipeIds: Set<String> = emptySet(),
-    ) = GroceryItem(name, amount, section, gotIt, fromRecipeIds)
+        quantity: Int = 1,
+        imageId: String? = null,
+    ) = GroceryItem(name, amount, section, gotIt, fromRecipeIds, quantity, imageId)
 }

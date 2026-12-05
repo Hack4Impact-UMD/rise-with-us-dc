@@ -1,0 +1,116 @@
+package org.hack4impact.risedc.core.data.recipes
+
+import org.hack4impact.risedc.core.data.grocery.GroceryCatalog
+import org.hack4impact.risedc.core.data.grocery.addRecipe
+import org.hack4impact.risedc.core.data.grocery.toGroceryItem
+import org.hack4impact.risedc.core.data.model.GroceryList
+import org.hack4impact.risedc.core.data.model.RecipeSource
+import org.hack4impact.risedc.core.data.model.RecipeStatus
+import org.hack4impact.risedc.core.data.model.StoreSection
+import org.hack4impact.risedc.core.data.model.keyOf
+import org.hack4impact.risedc.core.data.sticker.StickerCatalog
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class BundledRecipesTest {
+    private val all = BundledRecipes.all
+
+    @Test
+    fun idsAreUniqueAndEveryRecipeIsAPublishedCookbookRecipe() {
+        assertEquals(all.size, all.map { it.id }.toSet().size)
+        for (recipe in all) {
+            assertEquals(RecipeSource.COOKBOOK, recipe.source, recipe.id)
+            assertEquals(RecipeStatus.PUBLISHED, recipe.status, recipe.id)
+        }
+    }
+
+    @Test
+    fun everyRecipeHasIngredientsAndSteps() {
+        for (recipe in all) {
+            assertTrue(recipe.ingredients.isNotEmpty(), "${recipe.id} has no ingredients")
+            assertTrue(recipe.steps.isNotEmpty(), "${recipe.id} has no steps")
+        }
+    }
+
+    @Test
+    fun everyImageIdIsAStickerOfTheRightKind() {
+        val missing = buildList {
+            for (r in all) {
+                r.imageId?.let { if (it !in StickerCatalog.dishes) add("${r.id} dish $it") }
+                r.ingredients.mapNotNull { it.imageId }.filterNot { it in StickerCatalog.ingredients }
+                    .forEach { add("${r.id} ingredient $it") }
+                r.utensils.mapNotNull { it.imageId }.filterNot { it in StickerCatalog.utensils }
+                    .forEach { add("${r.id} utensil $it") }
+                for (step in r.steps) {
+                    step.imageId?.let { if (it !in StickerCatalog.steps) add("${r.id} step $it") }
+                    step.ingredients.mapNotNull { it.imageId }.filterNot { it in StickerCatalog.ingredients }
+                        .forEach { add("${r.id} step ingredient $it") }
+                    step.utensils.mapNotNull { it.imageId }.filterNot { it in StickerCatalog.utensils }
+                        .forEach { add("${r.id} step utensil $it") }
+                }
+            }
+        }
+        assertTrue(missing.isEmpty(), "Not in StickerCatalog: $missing")
+    }
+
+    @Test
+    fun everyIngredientSectionMatchesItsSticker() {
+        for (ingredient in all.flatMap { it.ingredients }) {
+            val id = ingredient.imageId ?: continue
+            assertEquals(StickerCatalog.ingredients.getValue(id).storeSection, ingredient.storeSection, ingredient.name)
+        }
+    }
+
+    @Test
+    fun everyIngredientHasAGroceryCatalogEntryWithTheSameKeyAndPicture() {
+        val catalog = GroceryCatalog.entries.associateBy { keyOf(it.name) }
+        for (ingredient in all.flatMap { it.ingredients }) {
+            val entry = assertNotNull(catalog[keyOf(ingredient.name)], "No GroceryCatalog entry for ${ingredient.name}")
+            assertEquals(entry.stickerId, ingredient.imageId, ingredient.name)
+        }
+    }
+
+    @Test
+    fun stepItemsAreTheRecipesOwnItems() {
+        for (r in all) {
+            val ingredients = r.ingredients.map { it.name }.toSet()
+            val utensils = r.utensils.map { it.name }.toSet()
+            for (step in r.steps) {
+                assertTrue(ingredients.containsAll(step.ingredients.map { it.name }), step.instruction)
+                assertTrue(utensils.containsAll(step.utensils.map { it.name }), step.instruction)
+            }
+        }
+    }
+
+    @Test
+    fun addingBothRecipesGivesEveryIngredientOnce() {
+        val list =
+            GroceryList(id = "list")
+                .addRecipe(BundledRecipes.toastJelly)
+                .addRecipe(BundledRecipes.yogurtParfait)
+
+        assertEquals(
+            listOf(
+                Triple("Bread", "1 loaf", StoreSection.BAKERY),
+                Triple("Jelly", "1 jar", StoreSection.PANTRY),
+                Triple("Yogurt", "1 tub", StoreSection.DAIRY_AND_EGGS),
+                Triple("Granola", "1 bag", StoreSection.PANTRY),
+                Triple("Berries", "1 box", StoreSection.PRODUCE),
+            ),
+            list.items.map { Triple(it.name, it.amount, it.storeSection) },
+        )
+        assertTrue(list.items.all { it.quantity == 1 && !it.gotIt && it.fromRecipeIds.size == 1 })
+    }
+
+    @Test
+    fun aRecipeItemMergesWithTheSameItemPickedByHand() {
+        val bread = GroceryCatalog.entries.first { it.name == "Bread" }.toGroceryItem()
+        val items = GroceryList(id = "list", items = listOf(bread)).addRecipe(BundledRecipes.toastJelly).items
+
+        assertEquals(listOf("Bread", "Jelly"), items.map { it.name })
+        assertEquals(2, items.first().quantity)
+        assertEquals("1 loaf", items.first().amount)
+    }
+}

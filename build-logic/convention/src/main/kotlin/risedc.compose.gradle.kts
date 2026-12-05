@@ -10,6 +10,15 @@ plugins {
 val libs = the<org.gradle.accessors.dm.LibrariesForLibs>()
 
 kotlin {
+    // The KMP Android library plugin skips Android resources by default, which also drops
+    // composeResources from the APK (MissingResourceException at runtime). :core:ui ships resources
+    // (icons, rise_logo, the sticker SVGs), so enable packaging for every Compose module.
+    android {
+        androidResources {
+            enable = true
+        }
+    }
+
     // Compose UI tests on wasmJs need an executable binary to bundle the Skiko runtime (CMP-4906).
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {

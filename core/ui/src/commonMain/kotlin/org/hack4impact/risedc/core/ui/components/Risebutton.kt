@@ -17,12 +17,19 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.hack4impact.risedc.core.ui.theme.SecondaryButtonColor
 
-/** Color scheme for [RiseButton]. [OnColor] is for buttons placed on a primary-colored background. */
+/**
+ * Color scheme for [RiseButton]. [OnColor] is for buttons placed on a primary-colored background.
+ * [Secondary] is Figma's grey button (Groceries "Use Last-Made List", dialog Cancel): [SecondaryButtonColor]
+ * fill with a dark label.
+ */
 enum class RiseButtonStyle {
     Primary,
     OnColor,
+    Secondary,
 }
 
 /**
@@ -39,6 +46,7 @@ fun RiseButton(
     shape: Shape = CircleShape,
     style: RiseButtonStyle = RiseButtonStyle.Primary,
     leadingIcon: Painter? = null,
+    minHeight: Dp = 48.dp,
 ) {
     val colors = MaterialTheme.colorScheme
     val buttonColors = when (style) {
@@ -50,10 +58,14 @@ fun RiseButton(
             containerColor = colors.surface,
             contentColor = colors.onSurface,
         )
+        RiseButtonStyle.Secondary -> ButtonDefaults.buttonColors(
+            containerColor = SecondaryButtonColor,
+            contentColor = colors.onSurface,
+        )
     }
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 48.dp),
+        modifier = modifier.heightIn(min = minHeight),
         enabled = enabled,
         shape = shape,
         colors = buttonColors,

@@ -7,6 +7,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.hack4impact.risedc.core.ui.placeholder.PlaceholderScreen
+import org.hack4impact.risedc.recipes.groceries.groceriesGraph
 import org.hack4impact.risedc.recipes.home.HomeScreen
 
 // Sample argument so the placeholder graph can be clicked through before real data exists.
@@ -22,7 +23,7 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
             HomeScreen(
                 onCreateRecipeClick = { navController.navigate(RecipesRoute.Snap) },
                 onRecipesClick = { navController.navigate(RecipesRoute.Library) },
-                onGroceriesClick = { navController.navigate(RecipesRoute.GroceryList) },
+                onGroceriesClick = { navController.navigate(RecipesRoute.GroceriesHome) },
                 onAddRecipeClick = { navController.navigate(RecipesRoute.AddRecipe) },
                 onSettingsClick = { navController.navigate(RecipesRoute.StaffSettings) },
             )
@@ -37,7 +38,7 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
                 links = listOf(
                     "Get Ready" to { navController.navigate(RecipesRoute.GetReady(SAMPLE_RECIPE_ID)) },
                     "Snap & Cook" to { navController.navigate(RecipesRoute.Snap) },
-                    "Grocery List" to { navController.navigate(RecipesRoute.GroceryList) },
+                    "Groceries" to { navController.navigate(RecipesRoute.GroceriesHome) },
                     "Staff" to { navController.navigate(RecipesRoute.StaffHome) },
                 ),
             )
@@ -103,9 +104,7 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
             )
         }
 
-        composable<RecipesRoute.GroceryList> {
-            PlaceholderScreen(title = "Grocery List", onBack = back)
-        }
+        groceriesGraph(navController)
 
         composable<RecipesRoute.StaffHome> {
             PlaceholderScreen(
