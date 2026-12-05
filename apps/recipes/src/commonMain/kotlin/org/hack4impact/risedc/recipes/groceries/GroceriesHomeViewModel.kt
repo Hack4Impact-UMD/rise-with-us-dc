@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.update
 import org.hack4impact.risedc.core.data.grocery.GroceryListStore
 import org.hack4impact.risedc.core.data.grocery.observeNewest
 import org.hack4impact.risedc.core.data.model.Recipe
+import org.hack4impact.risedc.core.data.recipes.MealSource
 
 /**
  * Groceries Home: the meals to pick from, which ones are ticked, and the newest saved list for

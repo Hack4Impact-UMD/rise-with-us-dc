@@ -31,7 +31,8 @@ import org.jetbrains.compose.resources.painterResource
  * Checked: primary-filled box with white check. Unchecked: outline.
  * Pass a larger [minHeight] on tablets. Reusable for Got it! / Still looking.
  * [leading] goes between the box and the label (for example a picture). A row that isn't [enabled]
- * is dimmed and can't be toggled; [supportingText] under the label can say why.
+ * can't be toggled and its box and [leading] are dimmed; the text is not, so it keeps WCAG AA
+ * contrast, and [supportingText] under the label can say why.
  */
 @Composable
 fun CheckRow(
@@ -46,18 +47,18 @@ fun CheckRow(
 ) {
     val primary = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(6.dp)
+    val dim = Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = minHeight)
             .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
-            modifier = Modifier
+            modifier = dim
                 .size(28.dp)
                 .then(
                     if (checked) {
@@ -77,7 +78,7 @@ fun CheckRow(
                 )
             }
         }
-        leading?.invoke()
+        if (leading != null) Box(dim) { leading() }
         Column(Modifier.weight(1f)) {
             Text(
                 text = label,

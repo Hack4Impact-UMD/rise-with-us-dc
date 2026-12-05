@@ -43,7 +43,8 @@ enum class RecipesTab { Snap, Recipes, Groceries }
  * three 36dp icons, each a 48dp+ button read as "Take a photo", "Recipes", "Groceries".
  *
  * SHARED PIECE (task 16 owns the design): this minimal version is the phone bottom bar only; the
- * tablet left rail (Figma 113:1563) is still to do. Wire it with [navigateToTab].
+ * tablet left rail (Figma 113:1563) is still to do. Wire it with `onTab = navController::onRecipesTab`
+ * ([onRecipesTab] returns to an open Groceries Home instead of stacking a new one).
  */
 @Composable
 fun RecipesNavBar(selected: RecipesTab?, onTab: (RecipesTab) -> Unit, modifier: Modifier = Modifier) {

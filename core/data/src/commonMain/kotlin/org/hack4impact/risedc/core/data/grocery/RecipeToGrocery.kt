@@ -17,8 +17,10 @@ fun Recipe.ingredientList(): List<GroceryItem> = ingredients.map {
 }
 
 /**
- * Adds [recipe]'s ingredients. A new item starts at quantity 1; an item another recipe already added
- * goes up by 1 (at most [GroceryItem.MAX_QUANTITY]), so quantity counts the distinct recipes that use it.
+ * Adds [recipe]'s ingredients. A new item starts at quantity 1. When this recipe merges into an item
+ * already on the list (put there by another recipe or by hand), its quantity goes up by 1 from
+ * whatever it is now, stepper changes included, at most [GroceryItem.MAX_QUANTITY]. For a list built
+ * only from recipes, quantity is the number of distinct recipes that use the item.
  */
 fun GroceryList.addRecipe(recipe: Recipe): GroceryList {
     // Ingredients this recipe already put on the list are skipped, so adding it twice changes nothing,

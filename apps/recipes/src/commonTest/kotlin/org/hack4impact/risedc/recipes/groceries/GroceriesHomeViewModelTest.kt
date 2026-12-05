@@ -7,6 +7,7 @@ import org.hack4impact.risedc.core.data.model.GroceryList
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
+import org.hack4impact.risedc.core.data.recipes.publishedMeals
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.recipe
 import kotlin.test.Test
 import kotlin.test.assertEquals

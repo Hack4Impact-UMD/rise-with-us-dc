@@ -20,6 +20,14 @@ private val HighlightLightest = Color(0xFFEAF2FF) // Highlight/Lightest: image w
 private val InverseSurface = Color(0xFF2F3036)
 private val InversePrimary = Color(0xFFFFB59A)
 
+/**
+ * Figma's grey button fill (Neutral/Dark/Lightest, #9294A1), for `RiseButtonStyle.Secondary`. It has no
+ * role in the Material color scheme, so it lives here beside the palette. Its label is `onSurface`
+ * (#1F2024, 5.40:1 on it); Figma's white label would be 3.01:1, below WCAG AA. Both numbers assume
+ * this light scheme: recheck them if the scheme changes.
+ */
+val SecondaryButtonColor = Color(0xFF9294A1)
+
 private val RiseLightColors =
     lightColorScheme(
         primary = BurntOrange,
@@ -58,8 +66,12 @@ private val RiseLightColors =
     )
 
 /**
- * Root theme for every RISE DC app: the light scheme from the Figma mockups.
+ * Root theme for every RISE DC app, Transit included: the light scheme from the Figma mockups.
  * Text roles are at least 4.5:1 on their surfaces and `outline` at least 3:1 on white.
+ *
+ * Interim: design rule 4 asks for a high-contrast dark theme, and adopting the mockups' light theme
+ * still needs a decision page (wiki `open-questions.md`, "Mockup theme vs design rule 4"). Until then
+ * this follows the Figma, as task 16 allows.
  * TODO(lexend): Lexend type is still to come.
  */
 @Composable

@@ -75,7 +75,7 @@ fun QuantitiesScreen(
                 text = stringResource(Res.string.groceries_make_list),
                 icon = painterResource(Res.drawable.ic_list),
                 onClick = onMakeList,
-                enabled = state.items.isNotEmpty() && !state.saving,
+                enabled = state.items.isNotEmpty() && !state.saving && state.savedListId == null,
             )
         },
         navBar = navBar,

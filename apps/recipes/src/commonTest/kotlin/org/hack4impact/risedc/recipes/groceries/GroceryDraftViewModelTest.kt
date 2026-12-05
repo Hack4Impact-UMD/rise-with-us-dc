@@ -1,5 +1,7 @@
 package org.hack4impact.risedc.recipes.groceries
 
+import com.russhwolf.settings.MapSettings
+import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.hack4impact.risedc.core.data.grocery.GroceryCatalog
@@ -7,6 +9,7 @@ import org.hack4impact.risedc.core.data.grocery.GroceryListStore
 import org.hack4impact.risedc.core.data.model.GroceryItem
 import org.hack4impact.risedc.core.data.model.GroceryList
 import org.hack4impact.risedc.core.data.model.keyOf
+import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.clock
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.ids
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.lookupOf
@@ -124,14 +127,35 @@ class GroceryDraftViewModelTest : MainDispatcherTest() {
     }
 
     @Test
+    fun nothingIsSavedBeforeMakeList() = runTest {
+        val vm = draft()
+        vm.increase(keyOf("Butter"))
+        vm.requestDelete(keyOf("Jelly"))
+        vm.confirmDelete()
+        assertTrue(store.observeAll().first().isEmpty())
+    }
+
+    @Test
     fun makeListTwiceStoresOneList() = runTest {
         val vm = draft()
-        val first = vm.makeList()
-        val second = vm.makeList()
-        assertEquals(first, second)
+        vm.makeList()
+        vm.makeList()
         val saved = store.observeAll().first()
         assertEquals(1, saved.size)
+        assertEquals(saved.single().id, vm.state.value.savedListId)
+        assertFalse(vm.state.value.saving)
         assertEquals(GroceriesTestData.NOW, saved.single().createdAtMillis)
         assertEquals(vm.state.value.items, saved.single().items)
+    }
+
+    @Test
+    fun aFailedSaveLetsMakeListBeTappedAgain() = runTest {
+        val broken = object : Settings by MapSettings() {
+            override fun putString(key: String, value: String) = throw IllegalStateException("storage full")
+        }
+        val vm = draft(store = GroceryListStore(broken, RiseJson))
+        vm.makeList()
+        vm.state.first { !it.saving }
+        assertNull(vm.state.value.savedListId)
     }
 }

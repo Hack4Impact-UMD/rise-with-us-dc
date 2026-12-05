@@ -15,6 +15,8 @@ import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.network.RiseJson
+import org.hack4impact.risedc.core.data.recipes.MealSource
+import org.hack4impact.risedc.core.data.recipes.RecipeLookup
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.time.Clock

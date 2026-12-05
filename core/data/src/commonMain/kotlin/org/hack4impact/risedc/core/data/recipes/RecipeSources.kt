@@ -1,14 +1,13 @@
-package org.hack4impact.risedc.recipes.groceries
+package org.hack4impact.risedc.core.data.recipes
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeStatus
-import org.hack4impact.risedc.core.data.recipes.BundledRecipes
-import org.hack4impact.risedc.core.data.recipes.RecipeStore
 
 /**
- * The meals offered under "Meals to Make": published recipes, in display order.
+ * The meals offered under Groceries "Meals to Make" (and, in task 17, the Recipes list): published
+ * recipes, in display order.
  * Bound to [publishedMeals]: the bundled cookbook recipes, then the saved ones.
  */
 fun interface MealSource {

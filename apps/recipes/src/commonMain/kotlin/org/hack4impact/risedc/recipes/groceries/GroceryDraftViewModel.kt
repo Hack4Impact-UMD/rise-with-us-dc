@@ -16,6 +16,7 @@ import org.hack4impact.risedc.core.data.model.GroceryItem
 import org.hack4impact.risedc.core.data.model.GroceryList
 import org.hack4impact.risedc.core.data.model.key
 import org.hack4impact.risedc.core.data.model.keyOf
+import org.hack4impact.risedc.core.data.recipes.RecipeLookup
 import org.hack4impact.risedc.recipes.navigation.RecipesRoute
 import kotlin.time.Clock
 
@@ -34,7 +35,7 @@ class GroceryDraftViewModel(
     /** What the sheet offers. */
     val catalog: List<GroceryCatalogEntry> = GroceryCatalog.entries,
 ) : ViewModel() {
-    /** Fixed when the draft is created, so a repeated Make List saves the same list again (a no-op), not two lists. */
+    /** Fixed when the draft is created, so a repeated Make List overwrites the same list instead of adding a second. */
     private val listId = newId()
 
     private val _state = MutableStateFlow(DraftState())
@@ -109,13 +110,21 @@ class GroceryDraftViewModel(
         )
     }
 
-    /** Saves the draft as a new list and returns its id. Calling it again saves the same list again. */
-    suspend fun makeList(): String {
+    /**
+     * Saves the draft as a new list. Runs in [viewModelScope], so leaving the screen can't cancel it
+     * halfway. When it is saved, [DraftState.savedListId] is set (the screen then opens the list); if
+     * the save fails, [DraftState.saving] goes back to false so Make List can be tapped again.
+     */
+    fun makeList() {
+        if (_state.value.saving || _state.value.savedListId != null) return
         _state.update { it.copy(saving = true) }
-        store.save(
-            GroceryList(id = listId, items = state.value.items, createdAtMillis = clock.now().toEpochMilliseconds()),
-        )
-        return listId
+        viewModelScope.launch {
+            val now = clock.now().toEpochMilliseconds()
+            val list = GroceryList(id = listId, items = state.value.items, createdAtMillis = now)
+            runCatching { store.save(list) }
+                .onSuccess { _state.update { it.copy(saving = false, savedListId = listId) } }
+                .onFailure { _state.update { it.copy(saving = false) } }
+        }
     }
 }
 
@@ -128,8 +137,10 @@ data class DraftState(
     val query: String = "",
     /** The item waiting for the delete confirmation, or null. */
     val pendingDelete: GroceryItem? = null,
-    /** True once Make List has been tapped, so it can't be tapped twice. */
+    /** True while Make List is saving, so it can't be tapped twice. */
     val saving: Boolean = false,
+    /** The saved list's id once Make List has saved it; the draft is done. */
+    val savedListId: String? = null,
 ) {
     val itemKeys: Set<String> get() = items.mapTo(mutableSetOf()) { it.key }
 }

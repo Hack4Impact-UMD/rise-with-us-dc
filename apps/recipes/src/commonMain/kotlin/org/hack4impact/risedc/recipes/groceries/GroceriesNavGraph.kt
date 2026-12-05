@@ -1,9 +1,10 @@
 package org.hack4impact.risedc.recipes.groceries
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -12,7 +13,6 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
-import kotlinx.coroutines.launch
 import org.hack4impact.risedc.recipes.navigation.RecipesNavBar
 import org.hack4impact.risedc.recipes.navigation.RecipesRoute
 import org.hack4impact.risedc.recipes.navigation.RecipesTab
@@ -26,23 +26,29 @@ import org.koin.core.parameter.parametersOf
  * - Make List replaces the whole draft graph with the Shopping List, so Back from it lands on
  *   Groceries Home and a saved draft can't be saved twice.
  * - Finish and Back from the Shopping List both return to Groceries Home.
+ * - Every Back and forward tap goes through [ifResumed], so a double tap can't navigate twice (a second
+ *   draft graph left on the stack would bring back a stale Edit screen after Make List).
  */
 fun NavGraphBuilder.groceriesGraph(navController: NavController) {
-    val back: () -> Unit = { navController.popBackStack() }
+    fun back(entry: NavBackStackEntry): () -> Unit = { entry.ifResumed { navController.popBackStack() } }
     val navBar: @Composable () -> Unit = {
         RecipesNavBar(selected = RecipesTab.Groceries, onTab = navController::onRecipesTab)
     }
 
-    composable<RecipesRoute.GroceriesHome> {
+    composable<RecipesRoute.GroceriesHome> { entry ->
         val viewModel = koinViewModel<GroceriesHomeViewModel>()
         val state by viewModel.state.collectAsStateWithLifecycle()
         GroceriesHomeScreen(
             state = state,
-            onBack = back,
-            onUseLastMade = { listId -> navController.navigate(RecipesRoute.GroceryDraft(fromListId = listId)) },
+            onBack = back(entry),
+            onUseLastMade = { listId ->
+                entry.ifResumed { navController.navigate(RecipesRoute.GroceryDraft(fromListId = listId)) }
+            },
             onToggleMeal = viewModel::toggle,
             onEditList = {
-                navController.navigate(RecipesRoute.GroceryDraft(recipeIds = viewModel.selectedInGridOrder()))
+                entry.ifResumed {
+                    navController.navigate(RecipesRoute.GroceryDraft(recipeIds = viewModel.selectedInGridOrder()))
+                }
             },
             navBar = navBar,
         )
@@ -55,20 +61,21 @@ fun NavGraphBuilder.groceriesGraph(navController: NavController) {
             EditListScreen(
                 viewModel = viewModel,
                 state = state,
-                onBack = back,
-                onAddNumbers = { navController.navigate(RecipesRoute.GroceryQuantities) },
+                onBack = back(entry),
+                onAddNumbers = { entry.ifResumed { navController.navigate(RecipesRoute.GroceryQuantities) } },
                 navBar = navBar,
             )
         }
         composable<RecipesRoute.GroceryQuantities> { entry ->
             val viewModel = draftViewModel(navController, entry)
             val state by viewModel.state.collectAsStateWithLifecycle()
-            val scope = rememberCoroutineScope()
+            // Set once Make List has saved (the save itself runs in the ViewModel).
+            LaunchedEffect(state.savedListId) { state.savedListId?.let { navController.openSavedList(it) } }
             QuantitiesScreen(
                 viewModel = viewModel,
                 state = state,
-                onBack = back,
-                onMakeList = { scope.launch { navController.openSavedList(viewModel.makeList()) } },
+                onBack = back(entry),
+                onMakeList = viewModel::makeList,
                 navBar = navBar,
             )
         }
@@ -80,23 +87,25 @@ fun NavGraphBuilder.groceriesGraph(navController: NavController) {
         val state by viewModel.state.collectAsStateWithLifecycle()
         ShoppingListScreen(
             state = state,
-            onBack = back,
+            onBack = back(entry),
             onToggle = viewModel::toggle,
-            onFinish = navController::finishShopping,
+            onFinish = { entry.ifResumed { navController.finishShopping() } },
             navBar = navBar,
         )
     }
 }
 
-/**
- * After Make List: replaces the draft graph with the saved list. Only from screen 4, so a second tap
- * that slipped through can't navigate twice.
- */
+/** After Make List: replaces the draft graph with the saved list. Only from screen 4, so it can't navigate twice. */
 private fun NavController.openSavedList(listId: String) {
     if (currentBackStackEntry?.destination?.hasRoute<RecipesRoute.GroceryQuantities>() != true) return
     navigate(RecipesRoute.ShoppingList(listId)) {
         popUpTo<RecipesRoute.GroceryDraft> { inclusive = true }
     }
+}
+
+/** Runs [block] only while this screen is the resumed top of the stack; a tap during a transition is dropped. */
+private inline fun NavBackStackEntry.ifResumed(block: () -> Unit) {
+    if (lifecycle.currentState == Lifecycle.State.RESUMED) block()
 }
 
 /** Finish: back to Groceries Home (it is normally right below the Shopping List). */
