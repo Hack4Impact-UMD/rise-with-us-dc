@@ -3,6 +3,7 @@ package org.hack4impact.risedc.core.data.grocery
 import org.hack4impact.risedc.core.data.TestData.ingredient
 import org.hack4impact.risedc.core.data.TestData.item
 import org.hack4impact.risedc.core.data.TestData.recipe
+import org.hack4impact.risedc.core.data.model.GroceryItem
 import org.hack4impact.risedc.core.data.model.GroceryList
 import org.hack4impact.risedc.core.data.model.StoreSection
 import kotlin.test.Test
@@ -111,5 +112,59 @@ class RecipeToGroceryTest {
         val before = list.copy()
         list.addRecipe(recipe())
         assertEquals(before, list)
+    }
+}
+
+class RecipeToGroceryQuantityTest {
+    private fun bread(recipeId: String) = recipe(id = recipeId, ingredients = listOf(ingredient("Bread", "1 loaf")))
+
+    @Test
+    fun newItemsStartAtOne() {
+        assertTrue(GroceryList(id = "list").addRecipe(recipe()).items.all { it.quantity == 1 })
+    }
+
+    @Test
+    fun twoRecipesSharingAnItemGiveQuantityTwo() {
+        val list = GroceryList(id = "list").addRecipe(bread("r1")).addRecipe(bread("r2"))
+        assertEquals(2, list.items.single().quantity)
+    }
+
+    @Test
+    fun oneRecipeListingAnItemTwiceCountsOnce() {
+        val salty = recipe(ingredients = listOf(ingredient("Salt", "1 tsp"), ingredient("salt", "1 pinch")))
+        assertEquals(1, GroceryList(id = "list").addRecipe(salty).items.single().quantity)
+    }
+
+    @Test
+    fun addingTheSameRecipeTwiceKeepsTheQuantity() {
+        val once = GroceryList(id = "list").addRecipe(bread("r1")).addRecipe(bread("r2"))
+        assertEquals(once, once.addRecipe(bread("r1")))
+    }
+
+    @Test
+    fun quantityStopsAtTheMaximum() {
+        val list = (1..21).fold(GroceryList(id = "list")) { acc, n -> acc.addRecipe(bread("r$n")) }
+        assertEquals(GroceryItem.MAX_QUANTITY, list.items.single().quantity)
+        assertEquals(21, list.items.single().fromRecipeIds.size)
+    }
+
+    @Test
+    fun imageIdIsCopiedFromTheIngredient() {
+        val items = GroceryList(id = "list").addRecipe(recipe()).items
+        assertEquals(listOf("351", "287", null), items.map { it.imageId })
+    }
+
+    @Test
+    fun mergeKeepsAnExistingPictureAndFillsAMissingOne() {
+        val list = GroceryList(id = "list", items = listOf(item("Onion"), item("Rice", imageId = "352")))
+        val merged = list.addRecipe(
+            recipe(
+                id = "r9",
+                ingredients =
+                recipe().ingredients + ingredient("Onion", "1", imageId = "1"),
+            ),
+        )
+        assertEquals("1", merged.items.single { it.name == "Onion" }.imageId)
+        assertEquals("352", merged.items.single { it.name == "Rice" }.imageId)
     }
 }

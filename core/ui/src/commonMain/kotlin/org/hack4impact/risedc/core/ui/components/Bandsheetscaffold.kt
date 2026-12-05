@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -44,6 +45,8 @@ import androidx.compose.ui.unit.dp
  *
  * Needs edge-to-edge so the band reaches behind the status bar.
  * [content] sits inside a verticalScroll Column, so don't put a LazyColumn in it.
+ * [bottomBar], if given, is pinned under the scrolling content (for example a button and a nav bar)
+ * and handles the navigation-bar inset itself. [centerTitle] centers the title.
  */
 @Composable
 fun BandSheetScaffold(
@@ -54,6 +57,8 @@ fun BandSheetScaffold(
     bandHeight: Dp = 200.dp, // band height below the status bar
     sheetOverlap: Dp = 24.dp, // how far the sheet rises over the band
     bandContent: @Composable BoxScope.() -> Unit = {},
+    centerTitle: Boolean = false,
+    bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -79,32 +84,40 @@ fun BandSheetScaffold(
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                 color = colors.surface,
             ) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                        .padding(horizontal = 28.dp),
-                ) {
-                    Text(
-                        text = title,
-                        modifier = Modifier.padding(top = 36.dp).semantics { heading() },
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.primary,
-                    )
-                    if (subtitle != null) {
+                Column(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                            .padding(horizontal = 28.dp),
+                    ) {
                         Text(
-                            text = subtitle,
-                            modifier = Modifier.padding(top = 12.dp),
-                            style = MaterialTheme.typography.titleMedium,
+                            text = title,
+                            modifier = Modifier
+                                .then(if (centerTitle) Modifier.fillMaxWidth() else Modifier)
+                                .padding(top = 36.dp)
+                                .semantics { heading() },
+                            textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start,
+                            style = MaterialTheme.typography.headlineLarge,
                             fontWeight = FontWeight.Bold,
-                            color = colors.onSurface,
+                            color = colors.primary,
                         )
+                        if (subtitle != null) {
+                            Text(
+                                text = subtitle,
+                                modifier = Modifier.padding(top = 12.dp),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface,
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        content()
+                        if (bottomBar == null) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                     }
-                    Spacer(Modifier.height(16.dp))
-                    content()
-                    Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+                    bottomBar?.invoke()
                 }
             }
         }
