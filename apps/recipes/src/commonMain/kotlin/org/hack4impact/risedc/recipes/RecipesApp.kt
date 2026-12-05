@@ -3,10 +3,22 @@ package org.hack4impact.risedc.recipes
 import androidx.compose.runtime.Composable
 import org.hack4impact.risedc.core.common.di.initKoin
 import org.hack4impact.risedc.core.data.di.dataModule
+import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.ui.theme.RiseTheme
+import org.hack4impact.risedc.recipes.groceries.GroceriesHomeViewModel
+import org.hack4impact.risedc.recipes.groceries.GroceryDraftViewModel
+import org.hack4impact.risedc.recipes.groceries.MealSource
+import org.hack4impact.risedc.recipes.groceries.RecipeLookup
+import org.hack4impact.risedc.recipes.groceries.ShoppingListViewModel
+import org.hack4impact.risedc.recipes.groceries.lookup
+import org.hack4impact.risedc.recipes.groceries.publishedMeals
 import org.hack4impact.risedc.recipes.navigation.RecipesNavHost
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
+import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /** Root composable for Android, iOS and web. Call [initRecipesKoin] first. */
 @Composable
@@ -17,6 +29,15 @@ fun RecipesApp() {
 }
 
 /** Recipes-only bindings (ViewModels, repositories). Register them here. */
-val recipesModule = module { }
+@OptIn(ExperimentalUuidApi::class)
+val recipesModule = module {
+    // Bundled cookbook recipes (placeholders until task 17) plus the saved ones.
+    single<MealSource> { get<RecipeStore>().publishedMeals() }
+    single<RecipeLookup> { get<RecipeStore>().lookup() }
+    single<Clock> { Clock.System }
+    viewModel { GroceriesHomeViewModel(get(), get()) }
+    viewModel { p -> GroceryDraftViewModel(p.get(), get(), get(), get(), newId = { Uuid.random().toString() }) }
+    viewModel { p -> ShoppingListViewModel(p.get(), get()) }
+}
 
 fun initRecipesKoin(config: KoinAppDeclaration = {}) = initKoin(dataModule, recipesModule, config = config)

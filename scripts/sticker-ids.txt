@@ -1,0 +1,4 @@
+# Sticker ids shown on screen that are not in GroceryCatalog (one per line; see copy-stickers.sh).
+# Dish pictures of the bundled recipes (core/data/.../recipes/BundledRecipes.kt), on the meal tiles.
+D01
+D05
