@@ -61,7 +61,7 @@ fun PictureCard(
     ) {
         Column {
             // Picture on top (null painter = tint + image icon)
-            Box(Modifier.fillMaxWidth().aspectRatio(if (large) 8f / 5f else 2f), Alignment.Center) {
+            Box(Modifier.fillMaxWidth().aspectRatio(ratio), Alignment.Center) {
                 if (painter != null) {
                     Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else {
