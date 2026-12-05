@@ -33,6 +33,13 @@ import org.hack4impact.risedc.core.ui.resources.ic_image_placeholder
 import org.jetbrains.compose.resources.painterResource
 enum class PictureCardSize { Large, Compact }
 
+/**
+ * A tappable card with a picture on top and a centred label below. The whole card is one button.
+ *
+ * @param painter the picture, centre-cropped to fill its area; null shows a placeholder icon.
+ * @param imageAspectRatio width / height of the picture area; null uses the size default
+ *   (8:5 for [PictureCardSize.Large], 2:1 for [PictureCardSize.Compact]).
+ */
 @Composable
 fun PictureCard(
     label: String,

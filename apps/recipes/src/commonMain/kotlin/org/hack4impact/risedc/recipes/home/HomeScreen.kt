@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -46,8 +47,12 @@ import org.hack4impact.risedc.recipes.resources.Res as RecipesRes
 private const val APP_NAME = "RISE Recipes"
 private const val TABLET_BAND_FRACTION = 0.33f
 
-// Figma phone card picture: 320 x 140.
-private const val PHONE_CARD_ASPECT_RATIO = 320f / 140f
+// The card pictures are exported at 960 x 420, Figma's 320 x 140 phone picture area at 3x.
+// Phone and stacked tablet cards show them uncropped.
+private const val CARD_PICTURE_ASPECT_RATIO = 320f / 140f
+
+// Tablet ratios are our own: Figma's tablet Home Page (77:343) still has placeholder pictures.
+// Pictures are centre-cropped to fit. Revisit once that frame has real pictures.
 private const val TABLET_HERO_CARD_ASPECT_RATIO = 2.6f
 private const val TABLET_PAIR_CARD_ASPECT_RATIO = 1.35f
 
@@ -119,7 +124,8 @@ fun HomeScreen(
 }
 
 /** The three Figma card illustrations. */
-private class HomePictures(val createRecipe: Painter, val recipes: Painter, val groceries: Painter)
+@Immutable
+private data class HomePictures(val createRecipe: Painter, val recipes: Painter, val groceries: Painter)
 
 @Composable
 private fun HomePhoneLayout(
@@ -162,7 +168,7 @@ private fun HomePhoneLayout(
                 onClick = onCreateRecipeClick,
                 modifier = Modifier.fillMaxWidth(),
                 size = PictureCardSize.Compact,
-                imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
             )
             PictureCard(
                 label = "Recipes",
@@ -170,7 +176,7 @@ private fun HomePhoneLayout(
                 onClick = onRecipesClick,
                 modifier = Modifier.fillMaxWidth(),
                 size = PictureCardSize.Compact,
-                imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
             )
             PictureCard(
                 label = "Groceries",
@@ -178,7 +184,7 @@ private fun HomePhoneLayout(
                 onClick = onGroceriesClick,
                 modifier = Modifier.fillMaxWidth(),
                 size = PictureCardSize.Compact,
-                imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
             )
         }
 
@@ -293,7 +299,7 @@ private fun HomeTabletLayout(
                     modifier = Modifier.fillMaxWidth(),
                     size = PictureCardSize.Large,
                     imageAspectRatio = if (stackBottomCards) {
-                        PHONE_CARD_ASPECT_RATIO
+                        CARD_PICTURE_ASPECT_RATIO
                     } else {
                         TABLET_HERO_CARD_ASPECT_RATIO
                     },
@@ -306,7 +312,7 @@ private fun HomeTabletLayout(
                         onClick = onRecipesClick,
                         modifier = Modifier.fillMaxWidth(),
                         size = PictureCardSize.Large,
-                        imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                        imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
                     )
                     PictureCard(
                         label = "Groceries",
@@ -314,7 +320,7 @@ private fun HomeTabletLayout(
                         onClick = onGroceriesClick,
                         modifier = Modifier.fillMaxWidth(),
                         size = PictureCardSize.Large,
-                        imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                        imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
                     )
                 } else {
                     Row(
