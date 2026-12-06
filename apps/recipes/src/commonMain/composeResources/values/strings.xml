@@ -1,0 +1,59 @@
+<resources>
+    <!-- Nav bar -->
+    <string name="nav_snap">Take a photo</string>
+    <string name="nav_recipes">Recipes</string>
+    <string name="nav_groceries">Groceries</string>
+
+    <!-- Groceries: shared -->
+    <string name="groceries_title">Groceries</string>
+    <string name="groceries_back">Back</string>
+
+    <!-- [1] Groceries Home -->
+    <string name="groceries_use_last_made">Use Last-Made List</string>
+    <string name="groceries_meals_to_make">Meals to Make</string>
+    <string name="groceries_no_meals">No meals yet</string>
+    <string name="groceries_edit_list">Edit List</string>
+    <string name="groceries_meal_chosen">chosen</string>
+    <string name="groceries_meal_not_chosen">not chosen</string>
+
+    <!-- [2] Edit Shopping List -->
+    <string name="groceries_edit_shopping_list">Edit Shopping List</string>
+    <string name="groceries_delete_item">Delete %1$s</string>
+    <string name="groceries_add_an_item">Add an item</string>
+    <string name="groceries_add_numbers">Add Numbers</string>
+    <string name="groceries_loading">Loading</string>
+
+    <!-- [3] Add Ingredient sheet -->
+    <string name="groceries_search">Search</string>
+    <string name="groceries_on_your_list">On your list</string>
+    <string name="groceries_nothing_found">Nothing found</string>
+    <string name="groceries_clear_search">Clear search</string>
+    <string name="groceries_add_ingredients">Add Ingredients</string>
+    <plurals name="groceries_add_n_ingredients">
+        <item quantity="one">Add %1$d Ingredient</item>
+        <item quantity="other">Add %1$d Ingredients</item>
+    </plurals>
+
+    <!-- [4] Number of Ingredients -->
+    <string name="groceries_number_of_ingredients">Number of Ingredients</string>
+    <string name="groceries_fewer">Fewer %1$s</string>
+    <string name="groceries_more">More %1$s</string>
+    <string name="groceries_item_count">%1$s, %2$d</string>
+    <string name="groceries_make_list">Make List</string>
+    <string name="groceries_list_empty">Your list is empty. Go back to add items.</string>
+
+    <!-- [5] Delete Item -->
+    <string name="groceries_delete_title">Delete Item</string>
+    <string name="groceries_delete_question">Are you sure you want to delete %1$s?</string>
+    <string name="groceries_cancel">Cancel</string>
+    <string name="groceries_delete">Delete</string>
+
+    <!-- [6] Shopping List -->
+    <string name="groceries_shopping_list">Shopping List</string>
+    <string name="groceries_quantity_name">%1$d %2$s</string>
+    <string name="groceries_got_it">got it</string>
+    <string name="groceries_still_looking">still looking</string>
+    <string name="groceries_finish">Finish</string>
+    <string name="groceries_list_missing">This list isn’t here any more.</string>
+    <string name="groceries_back_to_groceries">Back to Groceries</string>
+</resources>

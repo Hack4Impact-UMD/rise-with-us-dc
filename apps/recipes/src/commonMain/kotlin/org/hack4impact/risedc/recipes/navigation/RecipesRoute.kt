@@ -4,12 +4,19 @@ import kotlinx.serialization.Serializable
 
 /**
  * Every screen in the Recipes app (spec: Screens). Participant flow:
- *   Library → GetReady → Cook(step 0..n) → Done
- *   Snap → WhatISee → PickAMeal → GetReady
- *   GroceryList
+ *   Home → Library → GetReady → Cook(step 0..n) → Done
+ *   Home → Snap → WhatISee → PickAMeal → GetReady
+ *   Home → GroceriesHome → GroceryDraft[GroceryEdit → GroceryQuantities] → ShoppingList
+ *   Home → AddRecipe
  * Staff: StaffHome → StaffEditor / ApprovalQueue / StaffSettings
  */
 sealed interface RecipesRoute {
+    @Serializable
+    data object Home : RecipesRoute
+
+    @Serializable
+    data object AddRecipe : RecipesRoute
+
     @Serializable
     data object Library : RecipesRoute
 
@@ -32,8 +39,29 @@ sealed interface RecipesRoute {
     @Serializable
     data object PickAMeal : RecipesRoute
 
+    /** Groceries screen 1: Use Last-Made List, or tick Meals to Make and Edit List. */
     @Serializable
-    data object GroceryList : RecipesRoute
+    data object GroceriesHome : RecipesRoute
+
+    /**
+     * Nested graph for Groceries screens 2 and 4, which share one draft. If [fromListId] is set, the
+     * draft starts as a copy of that list with every tick cleared; otherwise it is built from
+     * [recipeIds] (in grid order, possibly empty). Popping the graph discards the draft.
+     */
+    @Serializable
+    data class GroceryDraft(val recipeIds: List<String> = emptyList(), val fromListId: String? = null) : RecipesRoute
+
+    /** Groceries screen 2: Edit Shopping List (with the Add Ingredient sheet). */
+    @Serializable
+    data object GroceryEdit : RecipesRoute
+
+    /** Groceries screen 4: Number of Ingredients. */
+    @Serializable
+    data object GroceryQuantities : RecipesRoute
+
+    /** Groceries screen 6: a saved list, ticked off in the store. */
+    @Serializable
+    data class ShoppingList(val listId: String) : RecipesRoute
 
     @Serializable
     data object StaffHome : RecipesRoute

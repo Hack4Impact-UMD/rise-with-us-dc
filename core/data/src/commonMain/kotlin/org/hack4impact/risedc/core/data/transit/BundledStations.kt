@@ -1,0 +1,133 @@
+@file:Suppress("MagicNumber")
+
+package org.hack4impact.risedc.core.data.transit
+
+import org.hack4impact.risedc.core.data.model.RailLine
+import org.hack4impact.risedc.core.data.model.RailLine.BL
+import org.hack4impact.risedc.core.data.model.RailLine.GR
+import org.hack4impact.risedc.core.data.model.RailLine.OR
+import org.hack4impact.risedc.core.data.model.RailLine.RD
+import org.hack4impact.risedc.core.data.model.RailLine.SV
+import org.hack4impact.risedc.core.data.model.RailLine.YL
+import org.hack4impact.risedc.core.data.model.Station
+
+private fun station(
+    code: String,
+    name: String,
+    lat: Double,
+    lng: Double,
+    vararg lines: RailLine,
+    transfer: String? = null,
+) = Station(code, name, lat, lng, lines.toList(), transfer)
+
+/**
+ * Last-resort station list for a first launch with no network and no saved copy.
+ * Copied from the backend's GET /transit/stations response (WMATA jStations). `transfer` is WMATA's
+ * StationTogether1. Refresh it from the same endpoint if WMATA adds or renames stations.
+ */
+internal object BundledStations {
+    val all: List<Station> = listOf(
+        station("A01", "Metro Center", 38.898303, -77.028099, RD, transfer = "C01"),
+        station("A02", "Farragut North", 38.903192, -77.039766, RD),
+        station("A03", "Dupont Circle", 38.909499, -77.04362, RD),
+        station("A04", "Woodley Park-Zoo/Adams Morgan", 38.924999, -77.052648, RD),
+        station("A05", "Cleveland Park", 38.934703, -77.058226, RD),
+        station("A06", "Van Ness-UDC", 38.94362, -77.063511, RD),
+        station("A07", "Tenleytown-AU", 38.947808, -77.079615, RD),
+        station("A08", "Friendship Heights", 38.960744, -77.085969, RD),
+        station("A09", "Bethesda", 38.984282, -77.094431, RD),
+        station("A10", "Medical Center", 38.999947, -77.097253, RD),
+        station("A11", "Grosvenor-Strathmore", 39.029158, -77.10415, RD),
+        station("A12", "North Bethesda", 39.048043, -77.113131, RD),
+        station("A13", "Twinbrook", 39.062359, -77.121113, RD),
+        station("A14", "Rockville", 39.084215, -77.146424, RD),
+        station("A15", "Shady Grove", 39.119819, -77.164921, RD),
+        station("B01", "Gallery Pl-Chinatown", 38.89834, -77.021851, RD, transfer = "F01"),
+        station("B02", "Judiciary Square", 38.896084, -77.016643, RD),
+        station("B03", "Union Station", 38.897723, -77.006745, RD),
+        station("B04", "Rhode Island Ave-Brentwood", 38.920741, -76.995984, RD),
+        station("B05", "Brookland-CUA", 38.933234, -76.994544, RD),
+        station("B06", "Fort Totten", 38.951777, -77.002174, RD, transfer = "E06"),
+        station("B07", "Takoma", 38.975532, -77.017834, RD),
+        station("B08", "Silver Spring", 38.993841, -77.031321, RD),
+        station("B09", "Forest Glen", 39.015413, -77.042953, RD),
+        station("B10", "Wheaton", 39.038558, -77.051098, RD),
+        station("B11", "Glenmont", 39.061713, -77.05341, RD),
+        station("B35", "NoMa-Gallaudet U", 38.907407, -77.002961, RD),
+        station("C01", "Metro Center", 38.898303, -77.028099, BL, OR, SV, transfer = "A01"),
+        station("C02", "McPherson Square", 38.901316, -77.033652, BL, OR, SV),
+        station("C03", "Farragut West", 38.901311, -77.03981, BL, OR, SV),
+        station("C04", "Foggy Bottom-GWU", 38.900599, -77.050273, BL, OR, SV),
+        station("C05", "Rosslyn", 38.896595, -77.07146, BL, OR, SV),
+        station("C06", "Arlington Cemetery", 38.884574, -77.063108, BL),
+        station("C07", "Pentagon", 38.869349, -77.054013, BL, YL),
+        station("C08", "Pentagon City", 38.863045, -77.059507, BL, YL),
+        station("C09", "Crystal City", 38.85779, -77.050589, BL, YL),
+        station("C10", "Ronald Reagan Washington National Airport", 38.852985, -77.043805, BL, YL),
+        station("C11", "Potomac Yard", 38.83321, -77.04642, BL, YL),
+        station("C12", "Braddock Road", 38.814009, -77.053763, BL, YL),
+        station("C13", "King St-Old Town", 38.806474, -77.061115, BL, YL),
+        station("C14", "Eisenhower Avenue", 38.800313, -77.071173, YL),
+        station("C15", "Huntington", 38.793841, -77.075301, YL),
+        station("D01", "Federal Triangle", 38.893757, -77.028218, BL, OR, SV),
+        station("D02", "Smithsonian", 38.888022, -77.028232, BL, OR, SV),
+        station("D03", "L'Enfant Plaza", 38.884775, -77.021964, BL, OR, SV, transfer = "F03"),
+        station("D04", "Federal Center SW", 38.884958, -77.01586, BL, OR, SV),
+        station("D05", "Capitol South", 38.884968, -77.005137, BL, OR, SV),
+        station("D06", "Eastern Market", 38.884124, -76.995334, BL, OR, SV),
+        station("D07", "Potomac Ave", 38.880841, -76.985721, BL, OR, SV),
+        station("D08", "Stadium-Armory", 38.88594, -76.977485, BL, OR, SV),
+        station("D09", "Minnesota Ave", 38.898284, -76.948042, OR),
+        station("D10", "Deanwood", 38.907734, -76.936177, OR),
+        station("D11", "Cheverly", 38.91652, -76.915427, OR),
+        station("D12", "Landover", 38.934411, -76.890988, OR),
+        station("D13", "New Carrollton", 38.947674, -76.872144, OR),
+        station("E01", "Mt Vernon Sq 7th St-Convention Center", 38.905604, -77.022256, GR, YL),
+        station("E02", "Shaw-Howard U", 38.912919, -77.022194, GR, YL),
+        station("E03", "U Street/African-Amer Civil War Memorial/Cardozo", 38.916489, -77.028938, GR, YL),
+        station("E04", "Columbia Heights", 38.928672, -77.032775, GR, YL),
+        station("E05", "Georgia Ave-Petworth", 38.936077, -77.024728, GR, YL),
+        station("E06", "Fort Totten", 38.951777, -77.002174, GR, YL, transfer = "B06"),
+        station("E07", "West Hyattsville", 38.954931, -76.969881, GR),
+        station("E08", "Hyattsville Crossing", 38.965276, -76.956182, GR),
+        station("E09", "College Park-U of Md", 38.978523, -76.928432, GR),
+        station("E10", "Greenbelt", 39.011036, -76.911362, GR),
+        station("F01", "Gallery Pl-Chinatown", 38.89834, -77.021851, GR, YL, transfer = "B01"),
+        station("F02", "Archives-Navy Memorial-Penn Quarter", 38.893893, -77.021902, GR, YL),
+        station("F03", "L'Enfant Plaza", 38.884775, -77.021964, GR, YL, transfer = "D03"),
+        station("F04", "Waterfront", 38.876221, -77.017491, GR),
+        station("F05", "Navy Yard-Ballpark", 38.876588, -77.005086, GR),
+        station("F06", "Anacostia", 38.862072, -76.995648, GR),
+        station("F07", "Congress Heights", 38.845334, -76.98817, GR),
+        station("F08", "Southern Avenue", 38.840974, -76.97536, GR),
+        station("F09", "Naylor Road", 38.851187, -76.956565, GR),
+        station("F10", "Suitland", 38.843891, -76.932022, GR),
+        station("F11", "Branch Ave", 38.826995, -76.912134, GR),
+        station("G01", "Benning Road", 38.890488, -76.938291, BL, SV),
+        station("G02", "Capitol Heights", 38.889757, -76.913382, BL, SV),
+        station("G03", "Addison Road-Seat Pleasant", 38.886713, -76.893592, BL, SV),
+        station("G04", "Morgan Boulevard", 38.8913, -76.8682, BL, SV),
+        station("G05", "Downtown Largo", 38.9008, -76.8449, BL, SV),
+        station("J02", "Van Dorn Street", 38.799193, -77.129407, BL),
+        station("J03", "Franconia-Springfield", 38.766129, -77.168797, BL),
+        station("K01", "Court House", 38.891499, -77.08391, OR, SV),
+        station("K02", "Clarendon", 38.886373, -77.096963, OR, SV),
+        station("K03", "Virginia Square-GMU", 38.88331, -77.104267, OR, SV),
+        station("K04", "Ballston-MU", 38.882071, -77.111845, OR, SV),
+        station("K05", "East Falls Church", 38.885841, -77.157177, OR, SV),
+        station("K06", "West Falls Church", 38.90067, -77.189394, OR),
+        station("K07", "Dunn Loring-Merrifield", 38.883015, -77.228939, OR),
+        station("K08", "Vienna/Fairfax-GMU", 38.877693, -77.271562, OR),
+        station("N01", "McLean", 38.924478, -77.210167, SV),
+        station("N02", "Tysons", 38.920056, -77.223314, SV),
+        station("N03", "Greensboro", 38.919749, -77.235192, SV),
+        station("N04", "Spring Hill", 38.929273, -77.241988, SV),
+        station("N06", "Wiehle-Reston East", 38.947753, -77.340179, SV),
+        station("N07", "Reston Town Center", 38.952768, -77.360185, SV),
+        station("N08", "Herndon", 38.952821, -77.385178, SV),
+        station("N09", "Innovation Center", 38.960758, -77.415295, SV),
+        station("N10", "Washington Dulles International Airport", 38.955784, -77.448148, SV),
+        station("N11", "Loudoun Gateway", 38.99204, -77.460685, SV),
+        station("N12", "Ashburn", 39.005283, -77.491537, SV),
+    )
+}
