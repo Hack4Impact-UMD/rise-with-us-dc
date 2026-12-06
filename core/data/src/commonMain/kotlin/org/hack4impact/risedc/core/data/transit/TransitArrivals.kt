@@ -1,6 +1,7 @@
 package org.hack4impact.risedc.core.data.transit
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
@@ -8,6 +9,7 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
@@ -40,6 +42,7 @@ class TransitArrivals(
     private val lock = Mutex()
     private val cache = mutableMapOf<String, CacheEntry>()
     private val lineOrder = mutableMapOf<String, List<String>>()
+    private val inFlight = mutableMapOf<String, Mutex>()
 
     suspend fun railArrivals(station: Station, line: RailLine, toward: Station): ArrivalsResult {
         val lineCode = line.name
@@ -54,20 +57,29 @@ class TransitArrivals(
         }
         if (problem != null || order == null) return ArrivalsResult.Unavailable(problem.orEmpty())
 
-        val url = "$BASE_URL/StationPrediction.svc/json/GetPrediction/${order[here]}"
+        // GetPrediction takes comma-separated codes: ask for both codes of a transfer station in one call.
+        val url = "$BASE_URL/StationPrediction.svc/json/GetPrediction/${codesFor(order[here]).joinToString(",")}"
         return when (val result = fetch(url, RailResponse.serializer())) {
             is Fetched.Failed -> ArrivalsResult.Unavailable(result.reason)
             is Fetched.Ok -> {
-                val trains = result.value.trains
-                    .filter { it.line == lineCode }
-                    .filter { train ->
-                        val dest = order.indexOfFirst { it in codesFor(train.destinationCode) }
-                        dest != -1 && (if (there > here) dest > here else dest < here)
-                    }
-                    .mapNotNull { it.toArrival() }
-                result.toArrivals(trains)
+                val towardEnd = there > here
+                val trains = trainsToward(result.value.trains.filter { it.line == lineCode }) { train ->
+                    val dest = order.indexOfFirst { it in codesFor(train.destinationCode) }
+                    dest != -1 && (if (towardEnd) dest > here else dest < here)
+                }
+                result.toArrivals(trains.mapNotNull { it.toArrival() })
             }
         }
+    }
+
+    /**
+     * Direction: a train whose destination lies past this station toward `toward` is going our way. Its
+     * `Group` (the platform track) then also takes in trains whose destination isn't on the line's path,
+     * such as ones ending early at a pocket track, because they leave from the same platform.
+     */
+    private fun trainsToward(onLine: List<Train>, headsOurWay: (Train) -> Boolean): List<Train> {
+        val groups = onLine.filter(headsOurWay).map { it.group }.filter { it.isNotBlank() }.toSet()
+        return onLine.filter { headsOurWay(it) || it.group in groups }
     }
 
     /**
@@ -121,6 +133,12 @@ class TransitArrivals(
      * [FRESH_FOR]; on failure a cached copy up to [STALE_LIMIT] old is served marked stale.
      */
     private suspend fun <T> fetch(url: String, deserializer: DeserializationStrategy<T>): Fetched<T> {
+        // Calls for the same URL take turns, so callers arriving together share the first one's answer.
+        val urlLock = lock.withLock { inFlight.getOrPut(url) { Mutex() } }
+        return urlLock.withLock { fetchLocked(url, deserializer) }
+    }
+
+    private suspend fun <T> fetchLocked(url: String, deserializer: DeserializationStrategy<T>): Fetched<T> {
         val now = clock.now()
         val cached = lock.withLock { cache[url] }?.let { entry ->
             Fetched.Ok(RiseJson.decodeFromString(deserializer, entry.body), entry.fetchedAt, stale = false)
@@ -138,9 +156,11 @@ class TransitArrivals(
 
     private suspend fun <T> request(url: String, deserializer: DeserializationStrategy<T>, now: Instant): Fetched<T> =
         try {
-            val response = client.get(url) { header("api_key", apiKey) }
-            if (response.status.isSuccess()) {
-                val body = response.bodyAsText()
+            val body = withTimeoutOrNull(TIMEOUT) {
+                val response = client.get(url) { header("api_key", apiKey) }
+                if (response.status.isSuccess()) response.bodyAsText() else null
+            }
+            if (body != null) {
                 val value = RiseJson.decodeFromString(deserializer, body)
                 lock.withLock {
                     cache.entries.removeAll { now - it.value.fetchedAt > STALE_LIMIT }
@@ -150,6 +170,8 @@ class TransitArrivals(
             } else {
                 Fetched.Failed(UNREACHABLE)
             }
+        } catch (_: ResponseException) {
+            Fetched.Failed(UNREACHABLE)
         } catch (_: IOException) {
             Fetched.Failed(UNREACHABLE)
         } catch (_: SerializationException) {
@@ -186,7 +208,8 @@ class TransitArrivals(
         const val UNREACHABLE = "Couldn't reach WMATA"
         const val BAD_RESPONSE = "Bad response from WMATA"
         val FRESH_FOR = 20.seconds
-        val STALE_LIMIT = 3.minutes
+        val STALE_LIMIT = 2.minutes
+        val TIMEOUT = 5.seconds
 
         val TRANSFER_CODES = mapOf(
             "A01" to "C01",
@@ -210,6 +233,8 @@ private sealed interface Fetched<out T> {
     data class Failed(val reason: String) : Fetched<Nothing>
 }
 
+// `Min` is a number, ARR or BRD; "---" and empty don't parse and are dropped. Trains with `Line` blank or
+// "No" (not carrying passengers) never match a line code, so railArrivals drops them first.
 private fun Train.toArrival(): Arrival? = when (min) {
     "ARR" -> Arrival(line, destinationName, 0, ArrivalStatus.ARRIVING)
     "BRD" -> Arrival(line, destinationName, 0, ArrivalStatus.BOARDING)
@@ -225,6 +250,7 @@ private data class Train(
     @SerialName("DestinationCode") val destinationCode: String? = null,
     @SerialName("DestinationName") val destinationName: String = "",
     @SerialName("Min") val min: String = "",
+    @SerialName("Group") val group: String = "",
 )
 
 @Serializable
