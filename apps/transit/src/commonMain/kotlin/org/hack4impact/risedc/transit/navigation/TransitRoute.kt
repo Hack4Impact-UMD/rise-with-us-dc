@@ -9,6 +9,9 @@ import kotlinx.serialization.Serializable
  */
 sealed interface TransitRoute {
     @Serializable
+    data object Home : TransitRoute
+
+    @Serializable
     data object MyTrips : TransitRoute
 
     @Serializable

@@ -1,0 +1,12 @@
+<resources>
+    <!-- Home -->
+    <string name="home_search">Search</string>
+    <string name="home_rise_logo">RISE</string>
+    <string name="home_no_saved_places">No saved places</string>
+    <string name="home_back_to_places">Back to places</string>
+    <!-- TODO(maps): real time and distance from the Google Routes API through functions/. -->
+    <string name="home_estimate_placeholder">26 min (4.2 mi)</string>
+    <string name="home_save">Save</string>
+    <string name="home_remove">Remove from saved</string>
+    <string name="home_start">Start</string>
+</resources>

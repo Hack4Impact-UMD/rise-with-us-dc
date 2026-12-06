@@ -7,7 +7,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,11 +36,13 @@ import org.jetbrains.compose.resources.painterResource
 enum class PictureCardSize { Large, Compact }
 
 /**
- * A tappable card with a picture on top and a centred label below. The whole card is one button.
+ * A tappable card with a picture and a centred label. The whole card is one button.
  *
  * @param painter the picture, centre-cropped to fill its area; null shows a placeholder icon.
  * @param imageAspectRatio width / height of the picture area; null uses the size default
- *   (8:5 for [PictureCardSize.Large], 2:1 for [PictureCardSize.Compact]).
+ *   (8:5 for [PictureCardSize.Large], 2:1 for [PictureCardSize.Compact]). Not used when [horizontal].
+ * @param horizontal picture on the left half and label on the right half (Transit saved places).
+ *   The card then takes its height from [modifier].
  */
 @Composable
 fun PictureCard(
@@ -48,6 +52,7 @@ fun PictureCard(
     modifier: Modifier = Modifier,
     size: PictureCardSize = PictureCardSize.Large,
     imageAspectRatio: Float? = null,
+    horizontal: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val focused by interactionSource.collectIsFocusedAsState()
@@ -66,36 +71,46 @@ fun PictureCard(
             contentColor = MaterialTheme.colorScheme.onSurface,
         ),
     ) {
-        Column {
-            // Picture on top (null painter = tint + image icon)
-            Box(Modifier.fillMaxWidth().aspectRatio(ratio), Alignment.Center) {
-                if (painter != null) {
-                    Image(painter, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                } else {
-                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
-                        Icon(
-                            painter = painterResource(
-                                Res.drawable.ic_image_placeholder,
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+        if (horizontal) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                PictureWell(painter, Modifier.weight(1f).fillMaxHeight())
+                PictureCardLabel(label, large, Modifier.weight(1f))
             }
-            // Centered label strip below
-            Text(
-                text = label,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // Horizontal padding keeps wrapped labels off the card edges at large font scales.
-                    .padding(horizontal = 16.dp, vertical = if (large) 20.dp else 16.dp),
-                style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
+        } else {
+            Column {
+                PictureWell(painter, Modifier.fillMaxWidth().aspectRatio(ratio))
+                PictureCardLabel(label, large, Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** [painter] centre-cropped to fill [modifier]'s size, or a tinted well with an image icon when null. */
+@Composable
+fun PictureWell(painter: Painter?, modifier: Modifier = Modifier) {
+    if (painter != null) {
+        Image(painter, null, modifier, contentScale = ContentScale.Crop)
+    } else {
+        Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_image_placeholder),
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
+}
+
+@Composable
+private fun PictureCardLabel(label: String, large: Boolean, modifier: Modifier) {
+    Text(
+        text = label,
+        // Horizontal padding keeps wrapped labels off the card edges at large font scales.
+        modifier = modifier.padding(horizontal = 16.dp, vertical = if (large) 20.dp else 16.dp),
+        style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
+    )
 }
