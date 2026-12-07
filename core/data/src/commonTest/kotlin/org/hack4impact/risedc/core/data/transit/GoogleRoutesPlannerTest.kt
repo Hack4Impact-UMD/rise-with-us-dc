@@ -7,6 +7,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
@@ -30,13 +31,19 @@ class GoogleRoutesPlannerTest {
 
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
 
-    private fun planner(handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) =
-        GoogleRoutesPlanner(
-            HttpClient(MockEngine(handler)) {
-                install(ContentNegotiation) { json(RiseJson) }
-            },
-            "test-key",
-        )
+    // Configured like riseHttpClient (expectSuccess = true), so a status check that relies on the shared
+    // client's settings fails here too.
+    private fun planner(
+        identity: Map<String, String> = emptyMap(),
+        handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
+    ) = GoogleRoutesPlanner(
+        HttpClient(MockEngine(handler)) {
+            install(ContentNegotiation) { json(RiseJson) }
+            expectSuccess = true
+        },
+        "test-key",
+        identity,
+    )
 
     @Test
     fun readsDurationAndDistanceAndSendsAKeyAndFieldMask() = runTest {
@@ -92,11 +99,50 @@ class GoogleRoutesPlannerTest {
             RouteSummaryResult.Unavailable(Reason.Offline),
             planner { throw IOException("no network") }.summary(metroCenter, unionStation),
         )
+    }
+
+    @Test
+    fun repliesThatAreNotTheExpectedJsonAreUnavailableNotACrash() = runTest {
+        val replies = listOf(
+            // A Wi-Fi sign-in page answering instead of Google.
+            respondWith("<html>Sign in to Wi-Fi</html>", headersOf(HttpHeaders.ContentType, "text/html")),
+            respondWith("{not json", jsonHeaders),
+            respondWith("""{"routes":[{"duration":"soon"}]}""", jsonHeaders),
+        )
+        for (reply in replies) {
+            assertEquals(
+                RouteSummaryResult.Unavailable(Reason.Error),
+                planner(handler = reply).summary(metroCenter, unionStation),
+            )
+        }
+    }
+
+    @Test
+    fun aMissingDurationIsAZeroSecondTrip() = runTest {
         assertEquals(
-            RouteSummaryResult.Unavailable(Reason.Error),
+            RouteSummaryResult.Ready(minutes = 1, distanceMeters = 10),
             planner { respond("""{"routes":[{"distanceMeters":10}]}""", HttpStatusCode.OK, jsonHeaders) }
                 .summary(metroCenter, unionStation),
         )
+    }
+
+    @Test
+    fun sendsTheAppIdentitySoARestrictedKeyIsAccepted() = runTest {
+        var request: HttpRequestData? = null
+        planner(identity = mapOf("X-Android-Package" to "org.example.app", "X-Android-Cert" to "AB12")) {
+            request = it
+            respond("{}", HttpStatusCode.OK, jsonHeaders)
+        }.summary(metroCenter, unionStation)
+        val sent = request!!
+        assertEquals("org.example.app", sent.headers["X-Android-Package"])
+        assertEquals("AB12", sent.headers["X-Android-Cert"])
+    }
+
+    private fun respondWith(
+        text: String,
+        headers: Headers,
+    ): suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = {
+        respond(text, HttpStatusCode.OK, headers)
     }
 
     @Test

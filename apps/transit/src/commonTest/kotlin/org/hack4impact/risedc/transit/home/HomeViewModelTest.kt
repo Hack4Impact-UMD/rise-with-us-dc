@@ -1,6 +1,7 @@
 package org.hack4impact.risedc.transit.home
 
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,8 +42,12 @@ class HomeViewModelTest {
     private class FixedLocation(var result: LocationResult) : LocationProvider {
         var calls = 0
 
+        /** When set, lookups wait for it, so a test can act while the position is still being found. */
+        var gate: CompletableDeferred<Unit>? = null
+
         override suspend fun currentLocation(): LocationResult {
             calls++
+            gate?.await()
             return result
         }
     }
@@ -52,10 +57,16 @@ class HomeViewModelTest {
 
         /** When set, calls wait for it, so a test can leave the sheet mid-request. */
         var gate: CompletableDeferred<Unit>? = null
+        var cancelled = false
 
         override suspend fun summary(origin: LatLng, destination: Place): RouteSummaryResult {
             calls++
-            gate?.await()
+            try {
+                gate?.await()
+            } catch (e: CancellationException) {
+                cancelled = true
+                throw e
+            }
             return answer
         }
     }
@@ -120,12 +131,16 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun locatingAfterPickingStillPlansTheTrip() = runTest {
-        val vm = home()
+    fun locatingAfterPickingStillPlansTheTripOnce() = runTest {
+        val location = FixedLocation(metroCenter).apply { gate = CompletableDeferred() }
+        val planner = CountingPlanner()
+        val vm = home(location = location, routes = planner)
+        vm.locate()
         vm.select(unionStation)
         assertFalse(vm.state.value.canStart)
-        vm.locate()
+        location.gate!!.complete(Unit)
         assertTrue(vm.state.first { it.route is RouteState.Ready }.canStart)
+        assertEquals(1, planner.calls)
     }
 
     @Test
@@ -138,6 +153,7 @@ class HomeViewModelTest {
         assertEquals(1, planner.calls)
 
         vm.select(null)
+        assertEquals(RouteState.Idle, vm.state.first { it.selected == null }.route)
         vm.select(unionStation)
         vm.state.first { it.selected == unionStation && it.route is RouteState.Ready }
         assertEquals(1, planner.calls)
@@ -154,12 +170,14 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun theLocationIsLookedUpOnce() = runTest {
-        val location = FixedLocation(metroCenter)
+    fun theLocationIsLookedUpOnceEvenIfAskedTwiceWhileLooking() = runTest {
+        val location = FixedLocation(metroCenter).apply { gate = CompletableDeferred() }
         val vm = home(location = location)
         vm.locate()
         vm.locate()
+        location.gate!!.complete(Unit)
         vm.state.first { it.location is LocationState.Found }
+        vm.locate()
         assertEquals(1, location.calls)
     }
 
@@ -225,12 +243,52 @@ class HomeViewModelTest {
         vm.select(unionStation)
         vm.state.first { it.route == RouteState.Loading }
         vm.select(null)
+        assertTrue(planner.cancelled, "leaving the sheet cancels the request")
         planner.gate!!.complete(Unit)
         // A later change forces a fresh state, so this can't pass on a stale value.
         vm.setQuery("x")
         val state = vm.state.first { it.query == "x" }
         assertNull(state.selected)
         assertEquals(RouteState.Idle, state.route)
+    }
+
+    @Test
+    fun aSlowAnswerForAnotherPlaceNeverShows() = runTest {
+        val planner = CountingPlanner().apply { gate = CompletableDeferred() }
+        val vm = home(bundled = listOf(unionStation, library), routes = planner)
+        vm.locate()
+        vm.select(unionStation)
+        vm.state.first { it.route == RouteState.Loading }
+        planner.gate = null
+        planner.answer = RouteSummaryResult.Ready(5, 800)
+        vm.select(library)
+        val state = vm.state.first { it.selected == library && it.route is RouteState.Ready }
+        assertEquals("5 min (0.5 mi)", (state.route as RouteState.Ready).text.shown)
+    }
+
+    @Test
+    fun aPlannerThatThrowsShowsCantCheckInsteadOfCrashing() = runTest {
+        val vm = home(routes = RoutePlanner { _, _ -> error("bug in a planner") })
+        vm.locate()
+        vm.select(unionStation)
+        val state = vm.state.first { it.route != RouteState.Idle && it.route != RouteState.Loading }
+        assertEquals(RouteState.Unavailable, state.route)
+        assertFalse(state.canStart)
+    }
+
+    @Test
+    fun aBuildWithNoKeyAsksForStaffInsteadOfOfferingTryAgain() = runTest {
+        val vm = home(routes = CountingPlanner(RouteSummaryResult.Unavailable(Reason.NoKey)))
+        vm.locate()
+        vm.select(unionStation)
+        assertEquals(RouteState.CantPlan, vm.state.first { it.route == RouteState.CantPlan }.route)
+    }
+
+    @Test
+    fun locationThatIsUnavailableCountsAsOff() = runTest {
+        val vm = home(location = FixedLocation(LocationResult.Unavailable(LocationResult.Unavailable.Reason.NoFix)))
+        vm.locate()
+        assertEquals(LocationState.Off, vm.state.first { it.location !is LocationState.Locating }.location)
     }
 
     @Test
@@ -258,7 +316,8 @@ class HomeViewModelTest {
         vm.askToRemove(true)
         assertTrue(vm.state.first { it.confirmingRemove }.confirmingRemove)
         vm.remove(typed)
-        val state = vm.state.first { it.selectedKind == PlaceKind.Unsaved }
+        // Back to the list: the sheet must not offer Start for a place that's gone.
+        val state = vm.state.first { it.selected == null }
         assertFalse(state.confirmingRemove)
         assertNull(store.get(typed.id))
     }

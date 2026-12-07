@@ -15,12 +15,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,9 +54,10 @@ import org.maplibre.geojson.Point
 import org.hack4impact.risedc.core.data.transit.LatLng as RiseLatLng
 import org.maplibre.android.geometry.LatLng as MapLatLng
 
-// OpenFreeMap: free OpenStreetMap tiles with no key or account. Their terms and OSM's licence need the credit
-// below to stay visible on the map.
+// OpenFreeMap: free OpenStreetMap tiles with no key or account. The OpenMapTiles schema (CC-BY) and OSM's
+// licence need MAP_CREDIT to stay visible on the map; it is plain text because the app never leaves itself.
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+private const val MAP_CREDIT = "© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors"
 private const val PLACE_SOURCE = "rise-place"
 private const val HERE_SOURCE = "rise-here"
 private const val PLACE_COLOR = "#BB3B00"
@@ -69,6 +73,9 @@ private const val DOT_STROKE = 3f
 private const val SAME_POINT_METERS = 30.0
 
 private val EdgeMargin = 48.dp
+
+/** The camera always keeps at least this much map between its top and bottom padding (landscape, split screen). */
+private val MinVisibleMap = 96.dp
 private val CreditMargin = 6.dp
 private val CreditBackground = Color(0xB3FFFFFF)
 
@@ -76,14 +83,24 @@ private val CreditBackground = Color(0xB3FFFFFF)
 actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, modifier: Modifier) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    var heightPx by remember { mutableIntStateOf(0) }
     val topPx = WindowInsets.statusBars.getTop(density) + with(density) { EdgeMargin.roundToPx() }
     val edgePx = with(density) { EdgeMargin.roundToPx() }
-    val bottomPx = with(density) { (bottomInset + EdgeMargin).roundToPx() }
+    val wantedBottomPx = with(density) { (bottomInset + EdgeMargin).roundToPx() }
+    // Padding bigger than the map makes MapLibre frame the whole world, so leave a band of map in view.
+    val roomPx = heightPx - topPx - with(density) { MinVisibleMap.roundToPx() }
+    val bottomPx = if (heightPx > 0) wantedBottomPx.coerceAtMost(roomPx.coerceAtLeast(0)) else wantedBottomPx
 
+    // Failed shows the plain background; the view stays attached, so the map comes back if a later load works.
     var failed by remember { mutableStateOf(false) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     val mapView = remember(context) {
-        createMapView(context, onFailed = { failed = true }, onReady = { map = it })
+        createMapView(
+            context,
+            onFailed = { failed = true },
+            onLoaded = { failed = false },
+            onReady = { map = it },
+        )
     }
     ForwardLifecycle(mapView)
 
@@ -96,12 +113,17 @@ actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, m
         ready.easeCamera(cameraFor(here, place, edgePx, topPx, bottomPx), EASE_MILLIS)
     }
 
-    Box(modifier.background(MapFallbackColor).clearAndSetSemantics { }) {
+    Box(
+        modifier
+            .background(MapFallbackColor)
+            .onSizeChanged { heightPx = it.height }
+            .clearAndSetSemantics { },
+    ) {
+        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize().alpha(if (failed) 0f else 1f))
         if (!failed) {
-            AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
             // Small and quiet, just above the sheet's top edge on the right, clear of "Call for help" (top-left).
             Text(
-                "© OpenStreetMap",
+                MAP_CREDIT,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = CreditMargin, bottom = bottomInset + CreditMargin)
@@ -114,17 +136,25 @@ actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, m
     }
 }
 
-private fun createMapView(context: Context, onFailed: () -> Unit, onReady: (MapLibreMap) -> Unit): MapView {
+private fun createMapView(
+    context: Context,
+    onFailed: () -> Unit,
+    onLoaded: () -> Unit,
+    onReady: (MapLibreMap) -> Unit,
+): MapView {
     MapLibre.getInstance(context)
     val options = MapLibreMapOptions.createFromAttributes(context)
         .textureMode(true) // Draws in the Compose layer, so the sheet's rounded corners sit cleanly on top.
         .compassEnabled(false)
-        // No MapLibre logo (nothing requires it), and our own plain-text OSM credit instead of the "i" button.
+        // No MapLibre logo (nothing requires it), and our own plain-text credit instead of the "i" button.
         .logoEnabled(false)
         .attributionEnabled(false)
     return MapView(context, options).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addOnDidFailLoadingMapListener { onFailed() }
+        // The GPU can't draw the map (old or unusual hardware): the screen never depends on the map (task 19).
+        addOnRenderErrorListener { onFailed() }
+        addOnDidFinishLoadingStyleListener { onLoaded() }
         onCreate(null)
         getMapAsync { ready ->
             ready.setStyle(
@@ -139,9 +169,16 @@ private fun createMapView(context: Context, onFailed: () -> Unit, onReady: (MapL
     }
 }
 
-/** MapView needs the screen's lifecycle forwarded to it, and its native resources freed when Home goes away. */
+/**
+ * MapView needs the screen's lifecycle forwarded to it, and its native resources freed when Home goes away.
+ * Destroy has its own effect, declared first so it is disposed last, after the lifecycle observer's pause and
+ * stop, and so a changed lifecycle owner never destroys the view twice.
+ */
 @Composable
 private fun ForwardLifecycle(mapView: MapView) {
+    DisposableEffect(mapView) {
+        onDispose { mapView.onDestroy() }
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -158,7 +195,6 @@ private fun ForwardLifecycle(mapView: MapView) {
             lifecycle.removeObserver(observer)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onPause()
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStop()
-            mapView.onDestroy()
         }
     }
 }

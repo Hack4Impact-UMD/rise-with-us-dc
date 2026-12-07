@@ -30,6 +30,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -68,7 +71,8 @@ fun PictureCard(
     // The whole card is one button. Pressed = built-in ripple; focused = outline.
     Card(
         onClick = onClick,
-        modifier = modifier,
+        // Card sets no role, so screen readers wouldn't say "button" (task 19: read each card as a button).
+        modifier = modifier.semantics { role = Role.Button },
         shape = RoundedCornerShape(12.dp),
         interactionSource = interactionSource,
         border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,

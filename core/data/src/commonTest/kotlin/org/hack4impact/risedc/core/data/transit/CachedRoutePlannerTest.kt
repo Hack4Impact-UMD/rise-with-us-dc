@@ -63,4 +63,20 @@ class CachedRoutePlannerTest {
         assertEquals(RouteSummaryResult.Ready(12, 2000), planner.summary(here, library))
         assertEquals(2, inner.calls)
     }
+
+    @Test
+    fun noRouteIsKeptButOutsideTheAreaIsNot() = runTest {
+        val inner = Counting(RouteSummaryResult.NoRoute)
+        val planner = CachedRoutePlanner(inner, TestClock())
+        planner.summary(here, library)
+        planner.summary(here, library)
+        assertEquals(1, inner.calls)
+
+        // Outside the area depends on where the participant stands, so moving back inside asks again.
+        inner.answer = RouteSummaryResult.OutsideServiceArea
+        planner.summary(here, market)
+        inner.answer = RouteSummaryResult.Ready(9, 1500)
+        assertEquals(RouteSummaryResult.Ready(9, 1500), planner.summary(here, market))
+        assertEquals(3, inner.calls)
+    }
 }

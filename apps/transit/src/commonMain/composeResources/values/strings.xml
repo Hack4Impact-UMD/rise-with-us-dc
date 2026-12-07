@@ -14,8 +14,8 @@
     <string name="home_locating">Finding where you are…</string>
     <!-- Trip summary -->
     <string name="home_route_loading">Finding the way…</string>
-    <string name="home_route_cant_plan">We can\'t plan this trip. Ask staff for help.</string>
-    <string name="home_route_unavailable">Can\'t check right now.</string>
+    <string name="home_route_cant_plan">We can’t plan this trip. Ask staff for help.</string>
+    <string name="home_route_unavailable">Can’t check right now.</string>
     <string name="home_try_again">Try again</string>
     <!-- Staff mode (debug builds) -->
     <string name="home_save">Save</string>

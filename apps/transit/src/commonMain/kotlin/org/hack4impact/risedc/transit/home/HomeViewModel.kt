@@ -2,6 +2,7 @@ package org.hack4impact.risedc.transit.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,6 +19,7 @@ import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
+import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 
 /**
  * Transit Home (task 19): the places to go, the one picked, where the participant is, and how long the trip takes.
@@ -33,6 +35,7 @@ class HomeViewModel(
 ) : ViewModel() {
     private val ui = MutableStateFlow(Ui())
     private var routeJob: Job? = null
+    private var locateJob: Job? = null
 
     val state: StateFlow<HomeState> =
         combine(places.observeAll(), ui) { all, ui ->
@@ -70,7 +73,7 @@ class HomeViewModel(
         val now = ui.value.location
         if (now is LocationState.Locating || now is LocationState.Found) return
         ui.update { it.copy(location = LocationState.Locating) }
-        viewModelScope.launch {
+        locateJob = viewModelScope.launch {
             val found = when (val result = location.currentLocation()) {
                 is LocationResult.Success -> LocationState.Found(LatLng(result.lat, result.lng))
                 else -> LocationState.Off
@@ -82,6 +85,7 @@ class HomeViewModel(
 
     /** The participant said no to location, so the summary explains how to turn it on. */
     fun locationDenied() {
+        locateJob?.cancel()
         ui.update { it.copy(location = LocationState.Off) }
     }
 
@@ -105,9 +109,10 @@ class HomeViewModel(
         ui.update { it.copy(confirmingRemove = confirming) }
     }
 
+    /** Removing the open place goes back to the list: its sheet would offer Start for a place that's gone. */
     fun remove(place: Place) {
         if (places.isBundled(place.id)) return
-        ui.update { it.copy(confirmingRemove = false) }
+        if (ui.value.selected?.id == place.id) select(null) else ui.update { it.copy(confirmingRemove = false) }
         viewModelScope.launch { store.delete(place.id) }
     }
 
@@ -118,15 +123,9 @@ class HomeViewModel(
         val here = (current.location as? LocationState.Found)?.at ?: return
         ui.update { it.copy(route = RouteState.Loading) }
         routeJob = viewModelScope.launch {
-            val result = routes.summary(here, place)
+            val result = routes.summaryOrUnavailable(here, place)
             ui.update { if (it.selected == place) it.copy(route = result.toRouteState()) else it }
         }
-    }
-
-    private fun RouteSummaryResult.toRouteState(): RouteState = when (this) {
-        is RouteSummaryResult.Ready -> RouteState.Ready(routeText(minutes, distanceMeters))
-        RouteSummaryResult.NoRoute, RouteSummaryResult.OutsideServiceArea -> RouteState.CantPlan
-        is RouteSummaryResult.Unavailable -> RouteState.Unavailable
     }
 
     private data class Ui(
@@ -142,6 +141,25 @@ class HomeViewModel(
         const val DC_LAT = 38.9072
         const val DC_LNG = -77.0369
     }
+}
+
+// The planners return every failure as a result; this is the last guard, so a bug there shows
+// "Can't check right now" instead of closing the app.
+@Suppress("TooGenericExceptionCaught")
+private suspend fun RoutePlanner.summaryOrUnavailable(here: LatLng, place: Place): RouteSummaryResult = try {
+    summary(here, place)
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    RouteSummaryResult.Unavailable(Reason.Error)
+}
+
+private fun RouteSummaryResult.toRouteState(): RouteState = when (this) {
+    is RouteSummaryResult.Ready -> RouteState.Ready(routeText(minutes, distanceMeters))
+    RouteSummaryResult.NoRoute, RouteSummaryResult.OutsideServiceArea -> RouteState.CantPlan
+    // A build with no key (web) can never get an answer, so Try again would be a dead end.
+    RouteSummaryResult.Unavailable(Reason.NoKey) -> RouteState.CantPlan
+    is RouteSummaryResult.Unavailable -> RouteState.Unavailable
 }
 
 /** Bundled places are read-only; Saved ones can be removed and Unsaved (typed) ones saved, in staff mode. */
@@ -168,7 +186,7 @@ sealed interface RouteState {
 
     data class Ready(val text: RouteText) : RouteState
 
-    /** No route, or outside the WMATA area: "Ask staff for help." */
+    /** No route, outside the WMATA area, or a build with no key: "Ask staff for help." */
     data object CantPlan : RouteState
 
     /** Offline, timed out or over quota: "Try again". */

@@ -18,6 +18,7 @@ import org.hack4impact.risedc.core.data.transit.RoutesPlannerFactory
 import org.hack4impact.risedc.core.data.transit.StationRepository
 import org.hack4impact.risedc.core.data.transit.StationSource
 import org.hack4impact.risedc.core.data.transit.TripStore
+import org.hack4impact.risedc.core.data.transit.appIdentityHeaders
 import org.koin.dsl.module
 
 /** Device-local stores and external API clients (decisions 0008/0009). */
@@ -29,7 +30,7 @@ val dataModule = module {
     single { GroceryListStore(get(), RiseJson) }
     single { TripStore(get(), RiseJson) }
     single { PlaceStore(get(), RiseJson) }
-    single { RoutesPlannerFactory(get()) }
+    single { RoutesPlannerFactory(get(), appIdentityHeaders()) }
     single<StationSource> { HttpStationSource(get()) }
     single { StationRepository(get(), get(), RiseJson, BundledStations.all) }
     single { GenerationBudget(get()) }

@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -101,6 +103,7 @@ import org.hack4impact.risedc.transit.resources.home_staff_tools
 import org.hack4impact.risedc.transit.resources.home_start
 import org.hack4impact.risedc.transit.resources.home_try_again
 import org.hack4impact.risedc.transit.resources.ic_navigation
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.hack4impact.risedc.core.ui.resources.Res as CoreRes
@@ -110,6 +113,7 @@ private const val PICTURE_ASPECT_RATIO = 8f / 5f
 
 /** Space between the sheet's header (search bar, or Back) and what's below it, kept in the collapsed sheet. */
 private val HeaderBottomGap = 8.dp
+private val DragHandleTargetWidth = 96.dp
 private val RoundedShape = RoundedCornerShape(8.dp)
 
 /** Home's callbacks. The ones marked staff mode are only offered when [HomeScreen]'s staffMode is on. */
@@ -174,8 +178,9 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
         var handlePx by remember { mutableIntStateOf(0) }
         var headerPx by remember { mutableIntStateOf(0) }
         val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        // Collapsed, the sheet shows its handle and the header (search bar, or Back on a place), above the nav bar.
-        val peekHeight = with(density) { (handlePx + headerPx).toDp() } + HeaderBottomGap + navigationBar
+        // Collapsed, the sheet shows its handle and the header (search bar, or Back on a place, measured with the
+        // gap below it), above the nav bar.
+        val peekHeight = with(density) { (handlePx + headerPx).toDp() } + navigationBar
         val scope = rememberCoroutineScope()
 
         // Picking a place opens the sheet all the way, so its summary and Start are in view.
@@ -189,7 +194,11 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
             sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
             sheetContainerColor = MaterialTheme.colorScheme.surface,
             sheetDragHandle = {
-                Box(Modifier.onSizeChanged { handlePx = it.height }) { BottomSheetDefaults.DragHandle() }
+                // Material makes this box the tap target, so it is widened past the 32dp bar to keep 48dp targets.
+                Box(
+                    Modifier.widthIn(min = DragHandleTargetWidth).onSizeChanged { handlePx = it.height },
+                    contentAlignment = Alignment.Center,
+                ) { BottomSheetDefaults.DragHandle() }
             },
             sheetContent = {
                 Column(
@@ -225,7 +234,11 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
                     here = state.here,
                     place = state.selected?.let { LatLng(it.lat, it.lng) },
                     // Frame the markers above where the sheet is settling, not where a drag happens to be.
-                    bottomInset = if (sheetState.targetValue == SheetValue.Expanded) sheetHeight else peekHeight,
+                    bottomInset = if (sheetState.targetValue == SheetValue.Expanded) {
+                        sheetHeight + with(density) { handlePx.toDp() }
+                    } else {
+                        peekHeight
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
                 RiseLogo(staffMode, actions.onOpenStaff, Modifier.align(Alignment.TopEnd))
@@ -249,11 +262,7 @@ private fun RiseLogo(staffMode: Boolean, onOpenStaff: () -> Unit, modifier: Modi
             .background(MaterialTheme.colorScheme.surface)
             .then(
                 if (staffMode) {
-                    Modifier.clickable(
-                        role = Role.Button,
-                        onClickLabel = staffLabel,
-                        onClick = onOpenStaff,
-                    )
+                    Modifier.clickable(role = Role.Button, onClick = onOpenStaff)
                 } else {
                     Modifier
                 },
@@ -262,24 +271,29 @@ private fun RiseLogo(staffMode: Boolean, onOpenStaff: () -> Unit, modifier: Modi
     )
 }
 
+// The prompt and the empty text are list items, so at large font sizes and in landscape they scroll with the
+// cards instead of squeezing them out; imePadding keeps the last cards reachable above the keyboard.
 @Composable
 private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askForLocation: () -> Unit) {
-    if (state.location == LocationState.NotAsked) {
-        LocationPrompt(askForLocation, Modifier.padding(top = 8.dp))
-    }
-    if (!state.loading && state.places.isEmpty()) {
-        Text(
-            stringResource(if (state.placeCount > 0) Res.string.home_no_matches else Res.string.home_no_saved_places),
-            modifier = Modifier.padding(top = 24.dp),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
+    val emptyText = if (state.placeCount > 0) Res.string.home_no_matches else Res.string.home_no_saved_places
     LazyColumn(
-        modifier = Modifier.weight(1f),
+        modifier = Modifier.weight(1f).imePadding(),
         contentPadding = PaddingValues(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (state.location == LocationState.NotAsked) {
+            item(key = "location") { LocationPrompt(askForLocation) }
+        }
+        if (!state.loading && state.places.isEmpty()) {
+            item(key = "empty") {
+                Text(
+                    stringResource(emptyText),
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
         items(state.places, key = { it.id }) { place ->
             PictureCard(
                 label = place.name,
@@ -357,6 +371,15 @@ private fun ColumnScope.PlaceDetail(
             color = MaterialTheme.colorScheme.onSurface,
         )
         TripSummary(state, actions, askForLocation, Modifier.padding(top = 4.dp, bottom = 16.dp))
+        if (state.confirmingRemove) {
+            // Announced, because the button that asked has just gone from under a screen reader's focus.
+            Text(
+                stringResource(Res.string.home_remove_confirm, place.name),
+                modifier = Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
     if (state.confirmingRemove) {
         RemoveConfirmation(place, actions)
@@ -385,59 +408,57 @@ private fun ColumnScope.PlaceDetail(
     }
 }
 
-/** The summary line: one row of task 19's state table, always in words, never just a spinner or a color. */
+/**
+ * The summary line: one row of task 19's state table, always in words, never just a spinner or a color.
+ *
+ * Every state shares one text node with a polite live region, so a screen reader hears each change (the time
+ * arriving, or "Can't check right now") without moving focus. A new node per state wouldn't be announced.
+ */
 @Composable
 private fun TripSummary(state: HomeState, actions: HomeActions, askForLocation: () -> Unit, modifier: Modifier) {
-    // Read out when it changes, so a screen reader hears the time arrive without moving focus.
-    val announce = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    if (state.location == LocationState.NotAsked) {
+        LocationPrompt(askForLocation, modifier)
+        return
+    }
+    val line = summaryLine(state)
     Column(modifier) {
-        when (state.location) {
-            LocationState.NotAsked -> LocationPrompt(askForLocation)
-            LocationState.Locating -> SummaryText(stringResource(Res.string.home_locating), announce)
-            LocationState.Off -> {
-                SummaryText(stringResource(Res.string.home_location_off), announce)
-                TextButton(onClick = askForLocation) { Text(stringResource(Res.string.home_location_button)) }
-            }
-            is LocationState.Found -> RouteSummary(state.route, actions, announce)
-        }
-    }
-}
-
-@Composable
-private fun RouteSummary(route: RouteState, actions: HomeActions, announce: Modifier) {
-    when (route) {
-        RouteState.Idle, RouteState.Loading -> SummaryText(stringResource(Res.string.home_route_loading), announce)
-        is RouteState.Ready -> SummaryText(
-            route.text.shown,
-            announce.semantics { contentDescription = route.text.spoken },
+        Text(
+            line.shown,
+            modifier = Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = line.spoken
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        RouteState.CantPlan -> SummaryText(stringResource(Res.string.home_route_cant_plan), announce)
-        RouteState.Unavailable -> {
-            SummaryText(stringResource(Res.string.home_route_unavailable), announce)
-            TextButton(onClick = actions.onRetryRoute) { Text(stringResource(Res.string.home_try_again)) }
+        when {
+            state.location == LocationState.Off ->
+                TextButton(onClick = askForLocation) { Text(stringResource(Res.string.home_location_button)) }
+            state.route == RouteState.Unavailable ->
+                TextButton(onClick = actions.onRetryRoute) { Text(stringResource(Res.string.home_try_again)) }
         }
     }
 }
 
 @Composable
-private fun SummaryText(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
+private fun summaryLine(state: HomeState): RouteText = when (state.location) {
+    LocationState.NotAsked, LocationState.Locating -> words(Res.string.home_locating)
+    LocationState.Off -> words(Res.string.home_location_off)
+    is LocationState.Found -> when (val route = state.route) {
+        RouteState.Idle, RouteState.Loading -> words(Res.string.home_route_loading)
+        is RouteState.Ready -> route.text
+        RouteState.CantPlan -> words(Res.string.home_route_cant_plan)
+        RouteState.Unavailable -> words(Res.string.home_route_unavailable)
+    }
 }
 
-/** Staff mode: asks inside the sheet, with the two answers where Start was (design rule 3: no popups). */
+/** A state shown and spoken the same way. */
+@Composable
+private fun words(text: StringResource): RouteText = stringResource(text).let { RouteText(it, it) }
+
+/** Staff mode: the two answers where Start was, under the question (design rule 3: no popups). */
 @Composable
 private fun RemoveConfirmation(place: Place, actions: HomeActions) {
-    Text(
-        stringResource(Res.string.home_remove_confirm, place.name),
-        modifier = Modifier.padding(bottom = 12.dp),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-    )
     RiseButton(
         text = stringResource(Res.string.home_remove_yes),
         onClick = { actions.onRemove(place) },

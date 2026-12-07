@@ -1,9 +1,11 @@
 package org.hack4impact.risedc.core.data.transit
 
 import io.ktor.client.HttpClient
+import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -13,8 +15,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.ContentConvertException
+import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 import kotlin.math.ceil
@@ -22,9 +26,15 @@ import kotlin.math.ceil
 /**
  * [RoutePlanner] over Google's Routes API (computeRoutes, transit mode), called from the app with its own
  * restricted key (decision 0008). Asks only for the total duration and distance, which bills at the
- * cheapest Routes tier.
+ * cheapest Routes tier. [appIdentity] names the app, so a key restricted to it is accepted.
+ *
+ * Never throws except for cancellation: whatever Google or the network does becomes a [RouteSummaryResult].
  */
-internal class GoogleRoutesPlanner(httpClient: HttpClient, private val apiKey: String) : RoutePlanner {
+internal class GoogleRoutesPlanner(
+    httpClient: HttpClient,
+    private val apiKey: String,
+    private val appIdentity: Map<String, String> = emptyMap(),
+) : RoutePlanner {
     private val http = httpClient.config {
         install(HttpTimeout) {
             requestTimeoutMillis = TIMEOUT_MILLIS
@@ -32,8 +42,8 @@ internal class GoogleRoutesPlanner(httpClient: HttpClient, private val apiKey: S
         }
     }
 
-    // The last catch has to be broad because a wasmJs fetch failure is a plain Error; anything that is not a
-    // network failure (including CancellationException) is rethrown unchanged, as in HttpStationSource.
+    // The catch has to be broad because a wasmJs fetch failure is a plain Error. Cancellation and programming
+    // errors are rethrown (toUnavailable); the ViewModel still guards against those.
     @Suppress("TooGenericExceptionCaught")
     override suspend fun summary(origin: LatLng, destination: Place): RouteSummaryResult {
         if (!WmataServiceArea.contains(origin.lat, origin.lng) ||
@@ -45,6 +55,7 @@ internal class GoogleRoutesPlanner(httpClient: HttpClient, private val apiKey: S
             val response = http.post(URL) {
                 expectSuccess = false
                 header("X-Goog-Api-Key", apiKey)
+                appIdentity.forEach { (name, value) -> header(name, value) }
                 header("X-Goog-FieldMask", "routes.duration,routes.distanceMeters")
                 contentType(ContentType.Application.Json)
                 setBody(
@@ -62,22 +73,30 @@ internal class GoogleRoutesPlanner(httpClient: HttpClient, private val apiKey: S
                 !response.status.isSuccess() -> RouteSummaryResult.Unavailable(Reason.Error)
                 else -> response.body<ComputeRoutesResponse>().toResult()
             }
-        } catch (_: HttpRequestTimeoutException) {
-            RouteSummaryResult.Unavailable(Reason.Timeout)
-        } catch (_: IOException) {
-            RouteSummaryResult.Unavailable(Reason.Offline)
-        } catch (_: ContentConvertException) {
-            // Google answered, but not with the JSON asked for.
-            RouteSummaryResult.Unavailable(Reason.Error)
         } catch (e: Throwable) {
-            if (e.isNonIoNetworkFailure()) RouteSummaryResult.Unavailable(Reason.Offline) else throw e
+            e.toUnavailable() ?: throw e
         }
+    }
+
+    /** What a failed call means for the summary, or null for cancellation and bugs, which are rethrown. */
+    private fun Throwable.toUnavailable(): RouteSummaryResult? = when (this) {
+        is CancellationException -> null
+        // Before IOException, which it extends.
+        is HttpRequestTimeoutException -> RouteSummaryResult.Unavailable(Reason.Timeout)
+        is IOException -> RouteSummaryResult.Unavailable(Reason.Offline)
+        // Google answered, but not with the JSON asked for: malformed, or not JSON at all (e.g. a Wi-Fi sign-in
+        // page), or an error status if expectSuccess ever applies.
+        is ContentConvertException, is NoTransformationFoundException, is SerializationException,
+        is ResponseException,
+        -> RouteSummaryResult.Unavailable(Reason.Error)
+        else -> if (isNonIoNetworkFailure()) RouteSummaryResult.Unavailable(Reason.Offline) else null
     }
 
     private fun ComputeRoutesResponse.toResult(): RouteSummaryResult {
         // An empty reply ({}) is how Routes says there is no transit route.
         val route = routes.firstOrNull()
-        val seconds = route?.duration?.removeSuffix("s")?.toDoubleOrNull()
+        // Routes leaves out zero values, so a missing duration is a zero-second trip.
+        val seconds = route?.let { (it.duration ?: "0s").removeSuffix("s").toDoubleOrNull() }
         return when {
             route == null -> RouteSummaryResult.NoRoute
             seconds == null -> RouteSummaryResult.Unavailable(Reason.Error)

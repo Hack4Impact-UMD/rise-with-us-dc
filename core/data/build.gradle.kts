@@ -49,7 +49,8 @@ buildkonfig {
     packageName = "org.hack4impact.risedc.core.data"
     defaultConfigs {
         buildConfigField(STRING, "GEMINI_API_KEY", apiKey("GEMINI_API_KEY"))
-        // Restrict this key to the Routes API in Google Cloud (task 19).
+        // Restrict this key in Google Cloud to the Routes API and to our Android package + signing cert and iOS
+        // bundle ID; GoogleRoutesPlanner sends the headers that check needs (task 19, decision 0008).
         buildConfigField(STRING, "GOOGLE_ROUTES_API_KEY", apiKey("GOOGLE_ROUTES_API_KEY"))
     }
     // The web bundle is public, so it never carries a key (decision 0008).
