@@ -32,7 +32,7 @@ val dataModule = module {
     single { GroceryListStore(get(), RiseJson) }
     single { TripStore(get(), RiseJson) }
     single { PlaceStore(get(), RiseJson) }
-    single { RoutesPlannerFactory(get(), appIdentityHeaders()) }
+    single { RoutesPlannerFactory(get(), appIdentityHeaders(), get(), get()) }
     single { TripCheckpointStore(get(), RiseJson) }
     single { TransitArrivals(get(), BuildKonfig.WMATA_API_KEY) }
     single<StationSource> { HttpStationSource(get()) }

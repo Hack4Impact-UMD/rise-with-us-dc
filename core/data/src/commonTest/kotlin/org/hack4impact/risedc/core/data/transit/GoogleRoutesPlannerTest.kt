@@ -61,6 +61,8 @@ class GoogleRoutesPlannerTest {
         assertEquals("routes.duration,routes.distanceMeters", sent.headers["X-Goog-FieldMask"])
         val body = (sent.body as TextContent).text
         assertTrue("\"travelMode\":\"TRANSIT\"" in body, body)
+        // The same kind of route the trip planner will plan: Metrobus and Metrorail only.
+        assertTrue("\"allowedTravelModes\":[\"BUS\",\"SUBWAY\"]" in body, body)
     }
 
     @Test

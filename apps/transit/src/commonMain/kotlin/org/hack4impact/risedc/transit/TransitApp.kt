@@ -11,10 +11,16 @@ import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 import org.hack4impact.risedc.core.data.transit.RoutesPlannerFactory
 import org.hack4impact.risedc.core.data.transit.TransitArrivals
+import org.hack4impact.risedc.core.data.transit.TripPlanResult
+import org.hack4impact.risedc.core.data.transit.TripPlanner
+import org.hack4impact.risedc.core.data.transit.TripStore
 import org.hack4impact.risedc.core.ui.theme.RiseTheme
 import org.hack4impact.risedc.transit.dev.DevRoutePlanner
+import org.hack4impact.risedc.transit.dev.DevTripPlanner
+import org.hack4impact.risedc.transit.dev.PracticeTripPlanner
 import org.hack4impact.risedc.transit.home.HomeViewModel
 import org.hack4impact.risedc.transit.navigation.TransitNavHost
+import org.hack4impact.risedc.transit.trip.PlanTripViewModel
 import org.hack4impact.risedc.transit.trip.TripSession
 import org.hack4impact.risedc.transit.trip.forStep
 import org.koin.core.module.dsl.viewModel
@@ -39,8 +45,8 @@ fun TransitApp(staffMode: Boolean = false) {
 /**
  * Transit-only bindings (ViewModels, repositories). Register them here.
  *
- * @param debugBuild binds the Dev page's route switcher, and sample trip times when the build has no
- *   Google Routes key. A release build without a key says it can't check instead.
+ * @param debugBuild binds the Dev page's route switcher, and sample trip times and the practice trip when the
+ *   build has no Google Routes key. A release build without a key says it can't check or plan instead.
  */
 @OptIn(ExperimentalUuidApi::class)
 fun transitModule(debugBuild: Boolean) = module {
@@ -51,6 +57,24 @@ fun transitModule(debugBuild: Boolean) = module {
         DevRoutePlanner(CachedRoutePlanner(get<RoutesPlannerFactory>().planner(whenNoKey = noKey)))
     }
     single<RoutePlanner> { get<DevRoutePlanner>() }
+    single<TripPlanner> {
+        val noKey = if (debugBuild) {
+            PracticeTripPlanner(newId = { Uuid.random().toString() })
+        } else {
+            TripPlanner { _, _ -> TripPlanResult.Unavailable(TripPlanResult.Unavailable.Reason.NoKey) }
+        }
+        DevTripPlanner(get<RoutesPlannerFactory>().tripPlanner(whenNoKey = noKey), get<DevRoutePlanner>().mode)
+    }
+    viewModel { (placeId: String?) ->
+        PlanTripViewModel(
+            placeId = placeId,
+            places = get(),
+            location = get(),
+            planner = get(),
+            trips = get(),
+            checkpoints = get(),
+        )
+    }
     viewModel {
         HomeViewModel(
             places = get(),
@@ -60,7 +84,10 @@ fun transitModule(debugBuild: Boolean) = module {
             newId = { Uuid.random().toString() },
         )
     }
-    single { TripSession(get(), get(), get<TransitArrivals>()::forStep) }
+    single {
+        val trips = get<TripStore>()
+        TripSession(get(), get(), get<TransitArrivals>()::forStep, forget = { trips.delete(it.id) })
+    }
 }
 
 /** @param debugBuild see [transitModule]; pass the same value as [TransitApp]'s staffMode. */

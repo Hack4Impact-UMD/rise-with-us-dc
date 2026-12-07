@@ -53,7 +53,7 @@ internal class GoogleRoutesPlanner(
             return RouteSummaryResult.OutsideServiceArea
         }
         return try {
-            val response = http.post(URL) {
+            val response = http.post(ROUTES_URL) {
                 expectSuccess = false
                 header("X-Goog-Api-Key", apiKey)
                 appIdentity.forEach { (name, value) -> header(name, value) }
@@ -64,6 +64,7 @@ internal class GoogleRoutesPlanner(
                         origin = Waypoint(Location(ApiLatLng(origin.lat, origin.lng))),
                         destination = Waypoint(Location(ApiLatLng(destination.lat, destination.lng))),
                         travelMode = "TRANSIT",
+                        transitPreferences = TransitPreferences(METRO_TRAVEL_MODES),
                     ),
                 )
             }
@@ -110,7 +111,6 @@ internal class GoogleRoutesPlanner(
     }
 
     private companion object {
-        const val URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
         const val TIMEOUT_MILLIS = 15_000L
         const val SECONDS_PER_MINUTE = 60.0
     }
@@ -118,7 +118,15 @@ internal class GoogleRoutesPlanner(
 
 /** No defaults here: RiseJson leaves default values out, and a missing travelMode means driving. */
 @Serializable
-private data class ComputeRoutesRequest(val origin: Waypoint, val destination: Waypoint, val travelMode: String)
+private data class ComputeRoutesRequest(
+    val origin: Waypoint,
+    val destination: Waypoint,
+    val travelMode: String,
+    val transitPreferences: TransitPreferences,
+)
+
+@Serializable
+private data class TransitPreferences(val allowedTravelModes: List<String>)
 
 @Serializable
 private data class Waypoint(val location: Location)

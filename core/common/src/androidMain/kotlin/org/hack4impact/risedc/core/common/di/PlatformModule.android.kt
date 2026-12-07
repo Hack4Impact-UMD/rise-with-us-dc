@@ -1,5 +1,7 @@
 package org.hack4impact.risedc.core.common.di
 
+import org.hack4impact.risedc.core.common.heading.AndroidHeadingProvider
+import org.hack4impact.risedc.core.common.heading.HeadingProvider
 import org.hack4impact.risedc.core.common.location.AndroidLocationProvider
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.speech.AndroidSpeaker
@@ -14,4 +16,5 @@ internal actual val platformModule: Module = module {
 
 fun androidLocationModule(): Module = module {
     single<LocationProvider> { AndroidLocationProvider(androidContext()) }
+    single<HeadingProvider> { AndroidHeadingProvider(androidContext()) }
 }

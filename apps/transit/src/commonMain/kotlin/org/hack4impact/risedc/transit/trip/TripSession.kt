@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.Trip
+import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.transit.Arrival
 import org.hack4impact.risedc.core.data.transit.ArrivalStatus
@@ -52,6 +53,8 @@ data class ActiveTrip(
     val practice: PracticeControls? = null,
     /** The soonest arrival for the wait step the person is on, if WMATA gave one. */
     val nextArrival: Arrival? = null,
+    /** "Leave this trip?" is open. Kept here, not on a screen, so it lasts while the step changes underneath. */
+    val confirmingLeave: Boolean = false,
 )
 
 data class PracticeControls(val speed: Int, val paused: Boolean = false)
@@ -69,6 +72,7 @@ private sealed interface Located {
  * foreground ([setInForeground]); background tracking would need a different permission (task 20).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
+@Suppress("TooManyFunctions") // one small function per thing the trip screens can do
 class TripSession(
     private val locationProvider: LocationProvider,
     private val checkpoints: TripCheckpointStore,
@@ -76,6 +80,11 @@ class TripSession(
     private val arrivalsFor: suspend (TripStep) -> ArrivalsResult?,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    /**
+     * Deletes a planned trip once it ends (arrived or left): its first walk names a street near where the person
+     * started, so it isn't kept after it's needed.
+     */
+    private val forget: suspend (Trip) -> Unit = {},
 ) {
     private var job: Job? = null
     private val inForeground = MutableStateFlow(true)
@@ -172,9 +181,16 @@ class TripSession(
     /** Leaves the trip and forgets it. Leaving a practice run keeps a real trip's checkpoint. */
     fun stop() {
         cancel()
-        if (mutableActive.value?.practice == null) checkpoints.clear()
+        val active = mutableActive.value
+        if (active?.practice == null) checkpoints.clear()
+        if (active != null && active.practice == null && active.trip.source == TripSource.AD_HOC) {
+            scope.launch { forget(active.trip) }
+        }
         mutableActive.value = null
     }
+
+    /** Opens or closes "Leave this trip?". */
+    fun askToLeave(asking: Boolean) = mutableActive.update { it?.copy(confirmingLeave = asking) }
 
     private fun cancel() {
         job?.cancel()
@@ -218,7 +234,10 @@ class TripSession(
         val progress = active.progress
         when {
             active.practice != null -> Unit
-            progress.phase == Phase.ARRIVED -> checkpoints.clear()
+            progress.phase == Phase.ARRIVED -> {
+                checkpoints.clear()
+                if (active.trip.source == TripSource.AD_HOC) scope.launch { forget(active.trip) }
+            }
             else -> checkpoints.save(active.checkpoint())
         }
     }

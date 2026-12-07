@@ -42,6 +42,12 @@ class StationRepository(
             ?: throw StationsUnavailableException("No stations with coordinates are available.")
     }
 
+    /**
+     * Every station, one entry per platform code, from the same sources as [nearest].
+     * @throws StationsUnavailableException if no station list is available from any source.
+     */
+    suspend fun all(): List<Station> = stations()
+
     private suspend fun stations(): List<Station> = mutex.withLock {
         loaded ?: fallback?.takeIf { it.retryAt.hasNotPassedNow() }?.stations ?: try {
             fetchAndSave().also {

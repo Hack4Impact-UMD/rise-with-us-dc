@@ -21,7 +21,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -53,7 +52,6 @@ import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.common.speech.Speaker
 import org.hack4impact.risedc.core.data.model.LatLng
-import org.hack4impact.risedc.core.data.model.Maneuver
 import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.transit.progress.Phase
@@ -76,7 +74,6 @@ import org.hack4impact.risedc.transit.resources.ic_train
 import org.hack4impact.risedc.transit.resources.ic_turn_left
 import org.hack4impact.risedc.transit.resources.ic_turn_right
 import org.hack4impact.risedc.transit.resources.ic_walk
-import org.hack4impact.risedc.transit.resources.ic_walk_direction
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
@@ -119,7 +116,6 @@ fun TripStepScreen(
 ) {
     val session = koinInject<TripSession>()
     val active by session.active.collectAsState()
-    var confirmingClose by remember { mutableStateOf(false) }
     val current = active
 
     LaunchedEffect(current == null, current?.progress?.stepIndex, current?.progress?.phase == Phase.ARRIVED) {
@@ -132,7 +128,7 @@ fun TripStepScreen(
     // Back asks before leaving the trip; on a message screen it leaves straight away.
     val showingMessage = current != null && (current.cantFollow || current.locationProblem != null)
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None)) {
-        if (showingMessage) session.stop() else confirmingClose = true
+        if (showingMessage) session.stop() else session.askToLeave(true)
     }
     if (current == null || current.progress.phase == Phase.ARRIVED) return
 
@@ -141,13 +137,15 @@ fun TripStepScreen(
             "This trip can't be followed yet.",
             "Ask staff for help.",
             onLeave = session::stop,
+            onHelp = onHelp,
         )
         current.locationProblem != null -> LocationProblem(
             current.locationProblem,
             onRetry = session::retry,
             onLeave = session::stop,
+            onHelp = onHelp,
         )
-        else -> StepContent(current, confirmingClose, { confirmingClose = it }, onHelp, session)
+        else -> StepContent(current, current.confirmingLeave, session::askToLeave, onHelp, session)
     }
 }
 
@@ -167,6 +165,8 @@ private fun StepContent(
 
     // Stops when the step changes.
     DisposableEffect(progress.stepIndex, progress.phase) { onDispose { speaker.stop() } }
+    val walkEnd = (active.trip.steps[progress.stepIndex] as? TripStep.Walk)?.end
+    val walkFrom = progress.here.takeIf { progress.positionKnown }
 
     TripStepScaffold(
         destination = active.trip.name,
@@ -174,7 +174,7 @@ private fun StepContent(
         headingIcon = painterResource(view.icon.drawable),
         line = taggedLine(view.line, view.tag),
         lineIcon = view.lineIcon?.let { painterResource(it.drawable) },
-        circle = { StepCircleView(view, changeKey = progress.stepIndex to progress.phase) },
+        circle = { StepCircleView(view, changeKey = progress.stepIndex to progress.phase, walkFrom, walkEnd) },
         timeLeft = timeLeft(active.trip, progress.stepIndex),
         legs = legs.map {
             TripLegProgress(painterResource(it.kind.icon), it.filled(active.trip, progress))
@@ -239,7 +239,7 @@ private fun taggedLine(line: String, tag: LineTag?): AnnotatedString {
 }
 
 @Composable
-private fun StepCircleView(view: StepView, changeKey: Any) {
+private fun StepCircleView(view: StepView, changeKey: Any, walkFrom: LatLng?, walkEnd: LatLng?) {
     val colors = when (view.tone) {
         StepTone.NEUTRAL -> NeutralRing
         StepTone.WAIT, StepTone.GET_READY -> WaitRing
@@ -260,8 +260,7 @@ private fun StepCircleView(view: StepView, changeKey: Any) {
             contentAlignment = Alignment.Center,
         ) {
             when (val circle = view.circle) {
-                is StepCircle.Arrow ->
-                    CircleIcon(Res.drawable.ic_walk_direction, colors.ink, ICON_SIZE, circle.maneuver.degrees)
+                is StepCircle.Arrow -> WalkArrow(circle.maneuver, walkFrom, walkEnd, colors.ink, ICON_SIZE)
                 StepCircle.Waiting -> CircleIcon(Res.drawable.ic_hourglass, colors.ink, ICON_SIZE)
                 StepCircle.Boarding -> CircleIcon(Res.drawable.ic_board, colors.ink, ICON_SIZE)
                 // Seated while far, standing to get ready, getting off at 0.
@@ -318,19 +317,6 @@ private fun CircleIcon(icon: DrawableResource, color: Color, size: Dp, degrees: 
     Icon(painterResource(icon), null, Modifier.size(size).rotate(degrees), tint = color)
 }
 
-/** A fixed turn icon; it doesn't rotate with the device. */
-private val Maneuver.degrees
-    get() = when (this) {
-        Maneuver.TURN_LEFT -> -90f
-        Maneuver.TURN_RIGHT -> 90f
-        Maneuver.TURN_SLIGHT_LEFT -> -45f
-        Maneuver.TURN_SLIGHT_RIGHT -> 45f
-        Maneuver.TURN_SHARP_LEFT -> -135f
-        Maneuver.TURN_SHARP_RIGHT -> 135f
-        Maneuver.UTURN_LEFT, Maneuver.UTURN_RIGHT -> 180f
-        Maneuver.DEPART, Maneuver.STRAIGHT, Maneuver.UNKNOWN -> 0f
-    }
-
 private val RailLine.color
     get() = when (this) {
         RailLine.RD -> Color(0xFFBF0D3E)
@@ -362,19 +348,25 @@ private fun PracticeControlsRow(controls: PracticeControls, onChange: (PracticeC
 }
 
 @Composable
-private fun LocationProblem(problem: LocationResult, onRetry: () -> Unit, onLeave: () -> Unit) {
+private fun LocationProblem(problem: LocationResult, onRetry: () -> Unit, onLeave: () -> Unit, onHelp: () -> Unit) {
     val permission = rememberLocationPermission()
     // A phone that won't ask again needs Settings, then Allow location.
     val allow = "Allow location" to { permission.request { onRetry() } }
     val settings = "Or turn it on in Settings."
     when (problem) {
         LocationResult.PermissionDenied ->
-            TripMessage("Turn on location to follow this trip.", settings, onLeave, allow)
+            TripMessage("Turn on location to follow this trip.", settings, onLeave, allow, onHelp = onHelp)
         LocationResult.ApproximateOnly ->
-            TripMessage("Turn on precise location to follow this trip.", settings, onLeave, allow)
+            TripMessage("Turn on precise location to follow this trip.", settings, onLeave, allow, onHelp = onHelp)
         is LocationResult.Unavailable if problem.reason == LocationResult.Unavailable.Reason.ServicesDisabled ->
-            TripMessage("Turn on location in Settings to follow this trip.", null, onLeave, "Try again" to onRetry)
-        else -> TripMessage("Location isn't working on this device.", "Ask staff for help.", onLeave)
+            TripMessage(
+                "Turn on location in Settings to follow this trip.",
+                null,
+                onLeave,
+                "Try again" to onRetry,
+                onHelp = onHelp,
+            )
+        else -> TripMessage("Location isn't working on this device.", "Ask staff for help.", onLeave, onHelp = onHelp)
     }
 }
 
