@@ -2,6 +2,7 @@ package org.hack4impact.risedc.transit.trip
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -9,8 +10,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -50,10 +56,19 @@ data class ActiveTrip(
 
 data class PracticeControls(val speed: Int, val paused: Boolean = false)
 
+/** A location update, or the end of updates because of a lasting problem (already recorded). */
+private sealed interface Located {
+    data class Result(val result: LocationResult) : Located
+
+    data object Ended : Located
+}
+
 /**
  * Follows one trip across the step screens: feeds the engine positions, arrivals and a clock tick each second,
- * and saves a checkpoint on each step change.
+ * and saves a checkpoint on each step change. Location and arrivals are only asked for while the app is in the
+ * foreground ([setInForeground]); background tracking would need a different permission (task 20).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TripSession(
     private val locationProvider: LocationProvider,
     private val checkpoints: TripCheckpointStore,
@@ -63,6 +78,7 @@ class TripSession(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) {
     private var job: Job? = null
+    private val inForeground = MutableStateFlow(true)
     private val mutableActive = MutableStateFlow<ActiveTrip?>(null)
     val active: StateFlow<ActiveTrip?> = mutableActive.asStateFlow()
 
@@ -86,7 +102,17 @@ class TripSession(
                 }
             }
             val arrivals = launch { followArrivals() }
-            locationProvider.locationUpdates().collect { result ->
+            // Cancelling the inner flow when the app leaves the foreground stops the device's updates.
+            inForeground.flatMapLatest { visible ->
+                if (visible) {
+                    locationProvider.locationUpdates().map<LocationResult, Located>(Located::Result)
+                        // Ended normally (not cancelled): the provider hit a lasting problem.
+                        .onCompletion { cause -> if (cause == null) emit(Located.Ended) }
+                } else {
+                    emptyFlow()
+                }
+            }.takeWhile { it is Located.Result }.collect { located ->
+                val result = (located as Located.Result).result
                 when (result) {
                     // The engine times fixes by when they arrive, so a stale cached one can't count as fresh.
                     is LocationResult.Success ->
@@ -136,6 +162,11 @@ class TripSession(
         }
     }
 
+    /** Called from the app's lifecycle: location and arrivals pause while the app isn't visible. */
+    fun setInForeground(visible: Boolean) {
+        inForeground.value = visible
+    }
+
     fun setPractice(controls: PracticeControls) = mutableActive.update { it?.copy(practice = controls) }
 
     /** Leaves the trip and forgets it. Leaving a practice run keeps a real trip's checkpoint. */
@@ -152,20 +183,21 @@ class TripSession(
 
     /** While on a wait step, asks for arrivals every 30 s; an arriving bus or train turns Wait into Get on. */
     private suspend fun followArrivals() {
-        mutableActive.map { it?.waitingAt() }.distinctUntilChanged().collectLatest { index ->
-            mutableActive.update { it?.copy(nextArrival = null) }
-            val step = index?.let { mutableActive.value?.trip?.steps?.get(it) } ?: return@collectLatest
-            while (true) {
-                val result = arrivalsFor(step) as? ArrivalsResult.Arrivals
-                val next = result?.list?.firstOrNull()
-                mutableActive.update { it?.copy(nextArrival = next) }
-                // A stale answer can still show its minutes, but it doesn't move the step on.
-                if (next != null && !result.stale && next.isArriving(step)) {
-                    handle(TripEvent.Arrivals(index, arriving = true))
+        combine(mutableActive.map { it?.waitingAt() }, inForeground) { index, visible -> index?.takeIf { visible } }
+            .distinctUntilChanged().collectLatest { index ->
+                mutableActive.update { it?.copy(nextArrival = null) }
+                val step = index?.let { mutableActive.value?.trip?.steps?.get(it) } ?: return@collectLatest
+                while (true) {
+                    val result = arrivalsFor(step) as? ArrivalsResult.Arrivals
+                    val next = result?.list?.firstOrNull()
+                    mutableActive.update { it?.copy(nextArrival = next) }
+                    // A stale answer can still show its minutes, but it doesn't move the step on.
+                    if (next != null && !result.stale && next.isArriving(step)) {
+                        handle(TripEvent.Arrivals(index, arriving = true))
+                    }
+                    delay(ARRIVALS_EVERY_MILLIS)
                 }
-                delay(ARRIVALS_EVERY_MILLIS)
             }
-        }
     }
 
     private fun handle(event: TripEvent) {

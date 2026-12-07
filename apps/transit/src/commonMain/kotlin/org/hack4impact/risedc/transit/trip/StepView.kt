@@ -73,7 +73,9 @@ data class StepView(
 )
 
 fun stepView(trip: Trip, progress: TripProgressState, nextArrival: Arrival? = null): StepView {
-    val finding = !progress.positionKnown
+    // A wait moves on by arrivals, so a missing position there isn't worth a message.
+    val waiting = progress.phase == Phase.WAIT || progress.phase == Phase.BOARD
+    val finding = !progress.positionKnown && !waiting
     return when (val step = trip.steps[progress.stepIndex]) {
         is TripStep.Walk -> walkView(step, trip.steps.drop(progress.stepIndex + 1).firstOrNull { it !is TripStep.Walk })
         is TripStep.WaitBus -> waitView(

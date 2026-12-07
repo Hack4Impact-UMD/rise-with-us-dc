@@ -2,6 +2,7 @@ package org.hack4impact.risedc.transit.trip
 
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -23,7 +24,9 @@ import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.progress.Phase
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 private class FakeLocation : LocationProvider {
@@ -67,6 +70,33 @@ class TripSessionTest {
         arriveAt(second)
         assertEquals(Phase.ARRIVED, session.active.value?.progress?.phase)
         assertNull(checkpoints.get())
+    }
+
+    @Test
+    fun locationStopsInTheBackgroundAndStartsAgainInTheForeground() = runTest {
+        val session = session()
+        session.start(trip, checkpoint = null)
+        runCurrent()
+        assertEquals(1, location.updates.subscriptionCount.value)
+        session.setInForeground(false)
+        runCurrent()
+        assertEquals(0, location.updates.subscriptionCount.value)
+        session.setInForeground(true)
+        runCurrent()
+        assertEquals(1, location.updates.subscriptionCount.value)
+        arriveAt(first)
+        assertEquals(1, session.active.value?.progress?.stepIndex)
+    }
+
+    @Test
+    fun aLastingLocationProblemStopsFollowing() = runTest {
+        val ending = object : LocationProvider by location {
+            override fun locationUpdates() = flowOf(LocationResult.PermissionDenied)
+        }
+        val session = TripSession(ending, checkpoints, { null }, { testScheduler.currentTime }, backgroundScope)
+        session.start(trip, checkpoint = null)
+        runCurrent()
+        assertEquals(LocationResult.PermissionDenied, session.active.value?.locationProblem)
     }
 
     @Test
@@ -119,6 +149,24 @@ class TripSessionTest {
         runCurrent()
         assertEquals(Phase.BOARD, session.active.value?.progress?.phase)
         assertEquals(1, session.active.value?.nextArrival?.minutes)
+    }
+
+    @Test
+    fun arrivalsAreNotAskedForInTheBackground() = runTest {
+        var calls = 0
+        val session = TripSession(location, checkpoints, {
+            calls++
+            bus(minutes = 5)
+        }, { 0L }, backgroundScope)
+        session.setInForeground(false)
+        session.start(busTrip, checkpoint = null)
+        runCurrent()
+        assertEquals(0, calls)
+        session.setInForeground(true)
+        runCurrent()
+        assertEquals(1, calls)
+        assertTrue(session.active.value?.nextArrival != null)
+        assertFalse(session.active.value?.progress?.phase == Phase.BOARD)
     }
 
     @Test

@@ -13,6 +13,7 @@ import org.hack4impact.risedc.core.data.transit.progress.Phase
 import org.hack4impact.risedc.core.data.transit.progress.TripProgressState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -123,6 +124,13 @@ class StepViewTest {
         assertNull(unknown.caption)
         assertEquals("Stay on the bus" to LineTag.Stop("Stop 4"), unknown.heading to unknown.tag)
         assertTrue(unknown.findingPosition)
+    }
+
+    @Test
+    fun waitingNeedsNoPositionSoSaysNothingAboutIt() {
+        listOf(Phase.WAIT, Phase.BOARD).forEach { phase ->
+            assertFalse(stepView(trip, at(2, phase, known = false)).findingPosition)
+        }
     }
 
     @Test

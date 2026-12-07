@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -44,6 +45,12 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
     val session = koinInject<TripSession>()
     val trips = koinInject<TripStore>()
     val scope = rememberCoroutineScope()
+
+    // The app's own lifecycle (outside the NavHost): a trip only uses location while the app is visible.
+    LifecycleStartEffect(session) {
+        session.setInForeground(true)
+        onStopOrDispose { session.setInForeground(false) }
+    }
 
     // Follows the trip from [checkpoint] (if it still fits) and opens the step the session starts on.
     fun openTrip(tripId: String, checkpoint: TripCheckpoint?, onMissing: () -> Unit = {}) {
