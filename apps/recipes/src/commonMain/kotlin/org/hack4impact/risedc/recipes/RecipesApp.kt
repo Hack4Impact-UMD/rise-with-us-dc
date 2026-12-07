@@ -17,6 +17,7 @@ import org.hack4impact.risedc.recipes.groceries.GroceriesHomeViewModel
 import org.hack4impact.risedc.recipes.groceries.GroceryDraftViewModel
 import org.hack4impact.risedc.recipes.groceries.ShoppingListViewModel
 import org.hack4impact.risedc.recipes.navigation.RecipesNavHost
+import org.hack4impact.risedc.recipes.recipe.RecipeViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
@@ -46,6 +47,8 @@ val recipesModule = module {
     single<CustomRecipeSource> { get<RecipeStore>().customRecipes() }
     viewModel { CookbookViewModel(get()) }
     viewModel { CustomRecipeViewModel(get(), newId = { Uuid.random().toString() }) }
+    // A recipe's checklist and steps (task 17).
+    viewModel { p -> RecipeViewModel(p.get(), get()) }
 }
 
 fun initRecipesKoin(config: KoinAppDeclaration = {}) = initKoin(dataModule, recipesModule, config = config)

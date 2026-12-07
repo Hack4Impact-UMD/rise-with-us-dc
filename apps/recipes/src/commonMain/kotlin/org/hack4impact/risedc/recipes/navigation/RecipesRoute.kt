@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Every screen in the Recipes app (spec: Screens). Participant flow:
- *   Home → Library → GetReady → Cook(step 0..n) → Done
+ *   Home → Library → GetReady → Cook(step 0..n); Finish on the last step closes the recipe
  *   Home → Snap → WhatISee → PickAMeal → GetReady
  *   Home → GroceriesHome → GroceryDraft[GroceryEdit → GroceryQuantities] → ShoppingList
  *   Home → Cookbook → CustomRecipeDraft[CustomRecipeInfo → CustomRecipeSteps]; Cookbook → GetReady
@@ -39,12 +39,12 @@ sealed interface RecipesRoute {
     @Serializable
     data class GetReady(val recipeId: String) : RecipesRoute
 
-    /** One destination per step, so system Back goes to the previous step. [step] is zero-based. */
+    /**
+     * One destination per step, so system Back goes to the previous step. [step] is zero-based. There is
+     * no Done screen (the design has none): Finish on the last step closes the recipe.
+     */
     @Serializable
     data class Cook(val recipeId: String, val step: Int) : RecipesRoute
-
-    @Serializable
-    data class Done(val recipeId: String) : RecipesRoute
 
     @Serializable
     data object Snap : RecipesRoute
