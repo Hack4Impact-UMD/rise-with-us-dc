@@ -75,7 +75,7 @@ class PlanTripViewModel(
     private suspend fun planFrom(origin: LatLng, place: Place): PlanState =
         when (val result = planner.planOrUnavailable(origin, place)) {
             is TripPlanResult.Planned -> {
-                trips.save(result.trip)
+                trips.savePlanned(result.trip)
                 PlanState.Ready(result.trip.id)
             }
             is TripPlanResult.Unavailable -> PlanState.Failed(result.reason.toProblem())
