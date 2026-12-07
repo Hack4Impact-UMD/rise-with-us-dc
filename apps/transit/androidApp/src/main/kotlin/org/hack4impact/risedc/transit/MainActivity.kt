@@ -1,6 +1,5 @@
 package org.hack4impact.risedc.transit
 
-import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,9 +15,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        val debugBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         setContent {
-            TransitApp(staffMode = debugBuild)
+            TransitApp(staffMode = isDebugBuild)
         }
     }
 }

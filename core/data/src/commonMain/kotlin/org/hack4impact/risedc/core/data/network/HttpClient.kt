@@ -7,8 +7,8 @@ import kotlinx.serialization.json.Json
 import io.ktor.serialization.kotlinx.json.json as jsonContent
 
 /**
- * Where the backend (functions/) lives. The app never calls Google, WMATA or Gemini directly;
- * every external call goes through the backend, which holds the API keys.
+ * Where the backend (functions/) lives. Gemini and Google Routes are called from the app with their own
+ * restricted, build-time keys (decision 0008); calls to absolute URLs ignore this base.
  */
 data class ApiConfig(val baseUrl: String) {
     companion object {

@@ -10,6 +10,6 @@ import kotlin.native.Platform
 @OptIn(ExperimentalNativeApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 fun MainViewController(): UIViewController {
-    initTransitKoin { modules(iosLocationModule()) }
+    initTransitKoin(debugBuild = Platform.isDebugBinary) { modules(iosLocationModule()) }
     return ComposeUIViewController { TransitApp(staffMode = Platform.isDebugBinary) }
 }

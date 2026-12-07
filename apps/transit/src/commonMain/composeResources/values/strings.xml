@@ -6,12 +6,23 @@
     <string name="home_no_saved_places">No places yet. Ask staff to add one.</string>
     <string name="home_no_matches">No places match your search.</string>
     <string name="home_back_to_places">Back to places</string>
-    <!-- TODO(maps): real time and distance from RoutePlanner (task 19). -->
-    <string name="home_estimate_placeholder">26 min (4.2 mi)</string>
-    <string name="home_save">Save</string>
-    <string name="home_remove">Remove from saved</string>
     <string name="home_start">Start</string>
+    <!-- Location (explain, then ask) -->
+    <string name="home_location_explain">We use your location to plan your trip.</string>
+    <string name="home_location_button">Use my location</string>
+    <string name="home_location_off">Turn on location to see how long it takes.</string>
+    <string name="home_locating">Finding where you are…</string>
+    <!-- Trip summary -->
+    <string name="home_route_loading">Finding the way…</string>
+    <string name="home_route_cant_plan">We can\'t plan this trip. Ask staff for help.</string>
+    <string name="home_route_unavailable">Can\'t check right now.</string>
+    <string name="home_try_again">Try again</string>
     <!-- Staff mode (debug builds) -->
+    <string name="home_save">Save</string>
+    <string name="home_remove">Remove from places</string>
+    <string name="home_remove_confirm">Remove %1$s from places?</string>
+    <string name="home_remove_yes">Yes, remove</string>
+    <string name="home_remove_keep">Keep it</string>
     <string name="home_staff">Staff</string>
     <string name="home_dev">Dev</string>
 </resources>

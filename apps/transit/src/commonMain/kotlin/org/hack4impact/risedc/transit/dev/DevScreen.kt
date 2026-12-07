@@ -1,25 +1,31 @@
 package org.hack4impact.risedc.transit.dev
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.transit.NearestStation
 import org.hack4impact.risedc.core.data.transit.StationRepository
 import org.hack4impact.risedc.core.data.transit.StationsUnavailableException
+import org.hack4impact.risedc.core.data.transit.hasRoutesKey
 import org.hack4impact.risedc.transit.speech.ReadAloudDemo
 import org.koin.compose.koinInject
 import kotlin.coroutines.cancellation.CancellationException
@@ -87,6 +93,8 @@ fun DevScreen(onBack: () -> Unit) {
 
         Text(result)
 
+        RouteModePicker()
+
         ReadAloudDemo()
     }
 }
@@ -115,4 +123,20 @@ private fun LocationResult.describe(): String = when (this) {
     LocationResult.PermissionDenied -> "Permission denied (on Android this also means never asked)"
     LocationResult.ApproximateOnly -> "Approximate location only"
     is LocationResult.Unavailable -> "Unavailable: $reason${detail?.let { " ($it)" } ?: ""}"
+}
+
+/** Forces each row of task 19's trip-summary table on Transit Home. Debug builds only. */
+@Composable
+private fun RouteModePicker(planner: DevRoutePlanner = koinInject()) {
+    val mode by planner.mode.collectAsState()
+    Text("Trip summary on Home: ${mode.label}${if (hasRoutesKey) "" else " (sample times: no Routes key)"}")
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DevRouteMode.entries.forEach { option ->
+            FilterChip(
+                selected = option == mode,
+                onClick = { planner.mode.value = option },
+                label = { Text(option.label) },
+            )
+        }
+    }
 }

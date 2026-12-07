@@ -2,55 +2,140 @@ package org.hack4impact.risedc.transit.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.hack4impact.risedc.core.common.location.LocationProvider
+import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.transit.LatLng
+import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
+import org.hack4impact.risedc.core.data.transit.RoutePlanner
+import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 
-/** Transit Home: saved places filtered by the search text, and the place picked to go to. */
-class HomeViewModel(private val places: PlaceStore, private val newId: () -> String) : ViewModel() {
-    private val query = MutableStateFlow("")
-    private val selected = MutableStateFlow<Place?>(null)
+/**
+ * Transit Home (task 19): the places to go, the one picked, where the participant is, and how long the trip takes.
+ * The position is asked for once and only kept in memory (decision 0008). Each selection makes at most one
+ * planner call, cancelled if the sheet goes back to the list.
+ */
+class HomeViewModel(
+    private val places: PlaceSource,
+    private val store: PlaceStore,
+    private val location: LocationProvider,
+    private val routes: RoutePlanner,
+    private val newId: () -> String,
+) : ViewModel() {
+    private val ui = MutableStateFlow(Ui())
+    private var routeJob: Job? = null
 
     val state: StateFlow<HomeState> =
-        combine(places.observeAll(), query, selected) { saved, text, place ->
+        combine(places.observeAll(), ui) { all, ui ->
+            val text = ui.query.trim()
             HomeState(
                 loading = false,
-                hasSavedPlaces = saved.isNotEmpty(),
-                places = saved.filter { it.name.contains(text.trim(), ignoreCase = true) },
-                query = text,
-                selected = place,
-                selectedIsSaved = saved.any { it.id == place?.id },
+                placeCount = all.size,
+                places = all.filter { it.name.contains(text, ignoreCase = true) },
+                query = ui.query,
+                selected = ui.selected,
+                selectedKind = ui.selected?.let { place ->
+                    when {
+                        places.isBundled(place.id) -> PlaceKind.Bundled
+                        all.any { it.id == place.id } -> PlaceKind.Saved
+                        else -> PlaceKind.Unsaved
+                    }
+                } ?: PlaceKind.Unsaved,
+                location = ui.location,
+                route = ui.route,
+                confirmingRemove = ui.confirmingRemove,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeState())
 
     fun setQuery(text: String) {
-        query.value = text
+        ui.update { it.copy(query = text) }
     }
 
     fun select(place: Place?) {
-        selected.value = place
+        ui.update { it.copy(selected = place, confirmingRemove = false, route = RouteState.Idle) }
+        planRoute()
     }
+
+    /** Finds where the participant is, once per visit (task 19: "once, on open"). Off can try again. */
+    fun locate() {
+        val now = ui.value.location
+        if (now is LocationState.Locating || now is LocationState.Found) return
+        ui.update { it.copy(location = LocationState.Locating) }
+        viewModelScope.launch {
+            val found = when (val result = location.currentLocation()) {
+                is LocationResult.Success -> LocationState.Found(LatLng(result.lat, result.lng))
+                else -> LocationState.Off
+            }
+            ui.update { it.copy(location = found) }
+            planRoute()
+        }
+    }
+
+    /** The participant said no to location, so the summary explains how to turn it on. */
+    fun locationDenied() {
+        ui.update { it.copy(location = LocationState.Off) }
+    }
+
+    /** Try again after "Can't check right now." */
+    fun retryRoute() = planRoute()
 
     /** Staff mode only: opens the typed address as an unsaved place. */
     fun searchAddress() {
-        val address = query.value.trim()
+        val address = ui.value.query.trim()
         if (address.isEmpty()) return
         // TODO(maps): PlaceSearch (task 19). Until then every typed address points at downtown DC.
-        selected.value = Place(newId(), address, DC_LAT, DC_LNG)
+        select(Place(newId(), address, DC_LAT, DC_LNG))
     }
 
     fun save(place: Place) {
-        viewModelScope.launch { places.save(place) }
+        viewModelScope.launch { store.save(place) }
+    }
+
+    /** Staff mode: the first tap asks inside the sheet (design rule 3: no popups), [remove] does it. */
+    fun askToRemove(confirming: Boolean) {
+        ui.update { it.copy(confirmingRemove = confirming) }
     }
 
     fun remove(place: Place) {
-        viewModelScope.launch { places.delete(place.id) }
+        if (places.isBundled(place.id)) return
+        ui.update { it.copy(confirmingRemove = false) }
+        viewModelScope.launch { store.delete(place.id) }
     }
+
+    private fun planRoute() {
+        routeJob?.cancel()
+        val current = ui.value
+        val place = current.selected ?: return
+        val here = (current.location as? LocationState.Found)?.at ?: return
+        ui.update { it.copy(route = RouteState.Loading) }
+        routeJob = viewModelScope.launch {
+            val result = routes.summary(here, place)
+            ui.update { if (it.selected == place) it.copy(route = result.toRouteState()) else it }
+        }
+    }
+
+    private fun RouteSummaryResult.toRouteState(): RouteState = when (this) {
+        is RouteSummaryResult.Ready -> RouteState.Ready(routeText(minutes, distanceMeters))
+        RouteSummaryResult.NoRoute, RouteSummaryResult.OutsideServiceArea -> RouteState.CantPlan
+        is RouteSummaryResult.Unavailable -> RouteState.Unavailable
+    }
+
+    private data class Ui(
+        val query: String = "",
+        val selected: Place? = null,
+        val location: LocationState = LocationState.NotAsked,
+        val route: RouteState = RouteState.Idle,
+        val confirmingRemove: Boolean = false,
+    )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -59,14 +144,54 @@ class HomeViewModel(private val places: PlaceStore, private val newId: () -> Str
     }
 }
 
+/** Bundled places are read-only; Saved ones can be removed and Unsaved (typed) ones saved, in staff mode. */
+enum class PlaceKind { Bundled, Saved, Unsaved }
+
+sealed interface LocationState {
+    /** Before the explain-then-ask step. */
+    data object NotAsked : LocationState
+
+    data object Locating : LocationState
+
+    data class Found(val at: LatLng) : LocationState
+
+    /** Denied, approximate only, or unavailable: the list works, the trip summary can't. */
+    data object Off : LocationState
+}
+
+/** The summary line under the place's name (task 19's state table). */
+sealed interface RouteState {
+    /** Nothing asked yet: no place picked, or no position. */
+    data object Idle : RouteState
+
+    data object Loading : RouteState
+
+    data class Ready(val text: RouteText) : RouteState
+
+    /** No route, or outside the WMATA area: "Ask staff for help." */
+    data object CantPlan : RouteState
+
+    /** Offline, timed out or over quota: "Try again". */
+    data object Unavailable : RouteState
+}
+
 data class HomeState(
     val loading: Boolean = true,
-    /** False shows the "ask staff" empty state; true with no [places] means the search matched nothing. */
-    val hasSavedPlaces: Boolean = false,
-    /** Saved places whose name contains [query]. */
+    /** Every place, before the search filter. */
+    val placeCount: Int = 0,
+    /** Places whose name contains [query]. */
     val places: List<Place> = emptyList(),
     val query: String = "",
     /** Null shows the list; otherwise the place's details with Start. */
     val selected: Place? = null,
-    val selectedIsSaved: Boolean = false,
-)
+    val selectedKind: PlaceKind = PlaceKind.Unsaved,
+    val location: LocationState = LocationState.NotAsked,
+    val route: RouteState = RouteState.Idle,
+    val confirmingRemove: Boolean = false,
+) {
+    /** Start opens the trip only once its summary is in. */
+    val canStart: Boolean get() = selected != null && route is RouteState.Ready
+
+    /** Where the participant is, for the map. */
+    val here: LatLng? get() = (location as? LocationState.Found)?.at
+}
