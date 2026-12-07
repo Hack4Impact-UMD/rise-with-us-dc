@@ -23,3 +23,6 @@ internal fun distanceMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Doub
         cos(lat1.toRadians()) * cos(lat2.toRadians()) * sin(deltaLng / 2).let { it * it }
     return 2 * EARTH_RADIUS_METERS * asin(sqrt(min(1.0, a)))
 }
+
+/** Straight-line distance in meters between two points; see [distanceMeters]. */
+fun distanceMetersBetween(a: LatLng, b: LatLng): Double = distanceMeters(a.lat, a.lng, b.lat, b.lng)
