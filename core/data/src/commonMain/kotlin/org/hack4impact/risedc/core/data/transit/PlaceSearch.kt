@@ -6,8 +6,20 @@ import org.hack4impact.risedc.core.data.model.Place
 /** A match for typed text: [name] ("Eastern Market") and, when known, the rest of its address. */
 data class PlaceSuggestion(val id: String, val name: String, val address: String?)
 
-/** An image to show, and the name Google says must be shown with it. */
-class PlacePhoto(val bytes: ByteArray, val credit: String?)
+sealed interface PlacePosition {
+    data class Found(val at: LatLng) : PlacePosition
+
+    /** Google no longer knows the place (an old id), or it's now outside the area: it can't be planned to. */
+    data object Gone : PlacePosition
+
+    /** Google couldn't be asked (no network, no key, a server error): try again later. */
+    data object Unreachable : PlacePosition
+}
+
+/** An image to show, and who Google says must be credited with it (each with a link, when given). */
+class PlacePhoto(val bytes: ByteArray, val credits: List<PhotoCredit>)
+
+data class PhotoCredit(val name: String, val uri: String?)
 
 /** Finds places for text typed in staff mode (task 19). Searches only the WMATA area. */
 interface PlaceSearch {
@@ -27,8 +39,8 @@ interface PlaceSearch {
      */
     suspend fun photo(googlePlaceId: String): PlacePhoto?
 
-    /** Where the place Google knows as [googlePlaceId] is now; null if it couldn't be looked up. */
-    suspend fun position(googlePlaceId: String): LatLng?
+    /** Where the place Google knows as [googlePlaceId] is now. */
+    suspend fun position(googlePlaceId: String): PlacePosition
 
     companion object {
         const val MAX_SUGGESTIONS = 5

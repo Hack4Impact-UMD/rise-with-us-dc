@@ -4,9 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import coil3.compose.rememberAsyncImagePainter
 import io.github.vinceglb.filekit.PlatformFile
 import org.hack4impact.risedc.core.data.model.PhotoRef
+import org.hack4impact.risedc.core.data.transit.PhotoCredit
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_photo_credit
 import org.hack4impact.risedc.transit.resources.home_photo_google
@@ -26,6 +30,9 @@ interface PlacePhotoStore {
     suspend fun bytes(ref: PhotoRef): ByteArray?
 
     suspend fun delete(ref: PhotoRef)
+
+    /** Deletes every kept photo not in [used]: files left behind by a closed app or a failed save. */
+    suspend fun keepOnly(used: Set<PhotoRef>)
 }
 
 /** This platform's store. */
@@ -50,7 +57,24 @@ internal fun rememberBytes(bytes: ByteArray?): Painter? {
     return if (bytes != null) painter else null
 }
 
-/** The credit Google requires with its photos. */
+/** The credit Google requires with its photos: "Photo: A, B, Google Maps". */
 @Composable
-internal fun googleCredit(author: String?): String =
-    author?.let { stringResource(Res.string.home_photo_credit, it) } ?: stringResource(Res.string.home_photo_google)
+internal fun googleCredit(credits: List<PhotoCredit>): String = if (credits.isEmpty()) {
+    stringResource(Res.string.home_photo_google)
+} else {
+    stringResource(Res.string.home_photo_credit, credits.joinToString { it.name })
+}
+
+/** [googleCredit] with each name linked to the page Google gives for it, as its terms ask. */
+@Composable
+internal fun googleCreditLinks(credits: List<PhotoCredit>): AnnotatedString {
+    val text = googleCredit(credits)
+    return buildAnnotatedString {
+        append(text)
+        for (credit in credits) {
+            val uri = credit.uri ?: continue
+            val start = text.indexOf(credit.name)
+            if (start >= 0) addLink(LinkAnnotation.Url(uri), start, start + credit.name.length)
+        }
+    }
+}

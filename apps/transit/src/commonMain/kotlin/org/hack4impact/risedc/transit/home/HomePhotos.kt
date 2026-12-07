@@ -20,13 +20,14 @@ import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.ui.components.PictureWell
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
-import org.hack4impact.risedc.transit.photos.googleCredit
+import org.hack4impact.risedc.transit.photos.googleCreditLinks
 import org.hack4impact.risedc.transit.photos.rememberBytes
 import org.hack4impact.risedc.transit.photos.rememberCamera
 import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_choose_photo
 import org.hack4impact.risedc.transit.resources.home_photo_failed
+import org.hack4impact.risedc.transit.resources.home_photo_guidance
 import org.hack4impact.risedc.transit.resources.home_remove_photo
 import org.hack4impact.risedc.transit.resources.home_take_photo
 import org.jetbrains.compose.resources.stringResource
@@ -43,7 +44,7 @@ internal fun PlacePicture(place: Place, googlePhoto: PlacePhoto?, modifier: Modi
         PictureWell(own ?: google, modifier)
         if (own == null && google != null && googlePhoto != null) {
             Text(
-                googleCredit(googlePhoto.credit),
+                googleCreditLinks(googlePhoto.credits),
                 modifier = Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -58,6 +59,12 @@ internal fun PhotoButtons(place: Place, state: HomeState, actions: HomeActions) 
     val camera = rememberCamera(actions.onAddPhoto)
     val files = rememberFilePickerLauncher(type = FileKitType.Image) { picked -> picked?.let(actions.onAddPhoto) }
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The project's rule: no participant photos anywhere.
+        Text(
+            stringResource(Res.string.home_photo_guidance),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             camera?.let {
                 RiseButton(

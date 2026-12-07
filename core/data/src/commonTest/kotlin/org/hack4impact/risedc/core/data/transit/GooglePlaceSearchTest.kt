@@ -89,7 +89,7 @@ class GooglePlaceSearchTest {
         val sent = requests.single()
         assertTrue(sent.url.encodedPath.endsWith("/v1/places/ChIJY8iLSTK4t4kRODLIp7hlw1Q"), sent.url.toString())
         assertEquals("session-1", sent.url.parameters["sessionToken"])
-        assertEquals("id,displayName,location,photos", sent.headers["X-Goog-FieldMask"])
+        assertEquals("id,location,photos", sent.headers["X-Goog-FieldMask"])
     }
 
     @Test
@@ -103,7 +103,7 @@ class GooglePlaceSearchTest {
     private val photoName = "places/p1/photos/AUc1"
     private val details = """{"id":"p1","location":{"latitude":38.8864481,"longitude":-76.996479},
         "displayName":{"text":"Eastern Market"},
-        "photos":[{"name":"$photoName","authorAttributions":[{"displayName":"A Photographer"}]}]}"""
+        "photos":[{"name":"$photoName","authorAttributions":[{"displayName":"A Photographer","uri":"//maps.example/contrib/1"}]}]}"""
 
     private fun replies(request: HttpRequestData) = when {
         request.url.encodedPath.endsWith("/media") -> """{"name":"$photoName/media","photoUri":"//lh3.example/photo"}"""
@@ -117,7 +117,7 @@ class GooglePlaceSearchTest {
         search.place(PlaceSuggestion("p1", "Eastern Market", null), "s", "id")
         val photo = search.photo("p1")
         assertEquals("jpeg-bytes", photo?.bytes?.decodeToString())
-        assertEquals("A Photographer", photo?.credit)
+        assertEquals(listOf(PhotoCredit("A Photographer", "https://maps.example/contrib/1")), photo?.credits)
 
         val (lookup, media, image) = requests
         assertTrue(lookup.url.encodedPath.endsWith("/places/p1"))
@@ -150,8 +150,15 @@ class GooglePlaceSearchTest {
     @Test
     fun aPositionIsLookedUpWithTheLocationOnly() = runTest {
         val search = search { """{"location":{"latitude":38.8864481,"longitude":-76.996479}}""" }
-        assertEquals(LatLng(38.8864481, -76.996479), search.position("p1"))
+        assertEquals(PlacePosition.Found(LatLng(38.8864481, -76.996479)), search.position("p1"))
         assertEquals("location", requests.single().headers["X-Goog-FieldMask"])
-        assertNull(search { """{"location":{"latitude":39.2904,"longitude":-76.6122}}""" }.position("far"))
+        // Outside the area, or an id Google no longer knows: gone. A server error or no network: try later.
+        assertEquals(
+            PlacePosition.Gone,
+            search { """{"location":{"latitude":39.2904,"longitude":-76.6122}}""" }.position("far"),
+        )
+        assertEquals(PlacePosition.Gone, search(HttpStatusCode.NotFound) { "{}" }.position("old"))
+        assertEquals(PlacePosition.Unreachable, search(HttpStatusCode.ServiceUnavailable) { "{}" }.position("p1"))
+        assertEquals(PlacePosition.Unreachable, search { throw IOException("offline") }.position("p1"))
     }
 }

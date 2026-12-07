@@ -106,9 +106,11 @@ class TripSession(
             mutableActive.value = ActiveTrip(trip, progress, cantFollow = true)
             return
         }
-        mutableActive.value = ActiveTrip(trip, progress)
+        // Starting the same trip again (Try again, a part again) keeps the photo it has: one fetch per trip.
+        val photo = mutableActive.value?.takeIf { it.trip.id == trip.id && trip.coverPhoto == null }?.destinationPhoto
+        mutableActive.value = ActiveTrip(trip, progress, destinationPhoto = photo)
         save()
-        showDestinationPhoto(trip)
+        if (photo == null) showDestinationPhoto(trip)
         job = scope.launch {
             val ticks = launch {
                 while (isActive) {

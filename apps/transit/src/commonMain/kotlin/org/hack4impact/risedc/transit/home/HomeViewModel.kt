@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -13,11 +14,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.transit.GooglePositions
 import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
@@ -79,11 +82,14 @@ class HomeViewModel(
                 googlePhoto = ui.googlePhoto,
                 canAddPhotos = photos?.canKeep == true,
                 photoFailed = ui.photoFailed,
+                mapPlace = ui.selected?.takeIf { GooglePositions.usable(it, now()) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeState())
 
     fun setQuery(text: String) {
         ui.update { it.copy(query = text) }
+        // A cleared box ends the search: the next one is billed as a new session.
+        if (text.isBlank()) session = newId()
         if (findAddresses) findAddresses(text, waitFirst = true)
     }
 
@@ -92,8 +98,11 @@ class HomeViewModel(
         val text = ui.value.query.trim()
         if (text.isEmpty()) return
         val found = ui.value.addresses as? AddressSearch.Found
+        val retry = ui.value.lastPick.takeIf { ui.value.addresses == AddressSearch.Failed }
         when {
             search == null -> ui.update { it.copy(addresses = AddressSearch.Unavailable) }
+            // Try again after a failed pick opens the same address, not the first match.
+            retry != null -> pickAddress(retry)
             found != null && found.matches.isNotEmpty() -> pickAddress(found.matches.first())
             else -> findAddresses(text, waitFirst = false, openFirst = true)
         }
@@ -103,7 +112,7 @@ class HomeViewModel(
     fun pickAddress(match: PlaceSuggestion) {
         val search = search ?: return
         searchJob?.cancel()
-        ui.update { it.copy(addresses = AddressSearch.Searching) }
+        ui.update { it.copy(addresses = AddressSearch.Searching, lastPick = match) }
         searchJob = viewModelScope.launch {
             val place = search.place(match, session, newId())?.copy(positionFetchedAtMillis = now())
             if (place == null) {
@@ -112,8 +121,8 @@ class HomeViewModel(
             }
             // The pick ends this search session; the next search is billed as a new one.
             session = newId()
-            ui.update { it.copy(addresses = AddressSearch.Idle) }
-            select(place)
+            ui.update { it.copy(addresses = AddressSearch.Idle, lastPick = null) }
+            show(place)
         }
     }
 
@@ -139,6 +148,12 @@ class HomeViewModel(
     }
 
     fun select(place: Place?) {
+        // A pick still loading would replace the place opened now.
+        searchJob?.cancel()
+        show(place)
+    }
+
+    private fun show(place: Place?) {
         val previous = ui.value.selected
         ui.update {
             it.copy(
@@ -150,8 +165,23 @@ class HomeViewModel(
             )
         }
         if (previous != null && previous.id != place?.id) forgetUnsavedPhoto(previous)
-        planRoute()
+        if (place != null && !GooglePositions.usable(place, now())) refreshPosition(place) else planRoute()
         showGooglePhoto()
+    }
+
+    /** A saved Google place whose coordinates are too old (or cleared) gets fresh ones before they're used. */
+    private fun refreshPosition(place: Place) {
+        routeJob?.cancel()
+        ui.update { it.copy(route = RouteState.Loading) }
+        routeJob = viewModelScope.launch {
+            val fresh = GooglePositions.fresh(place, search, store, now()) as? GooglePositions.Fresh.Ready
+            if (fresh == null) {
+                ui.update { if (it.selected?.id == place.id) it.copy(route = RouteState.Unavailable) else it }
+                return@launch
+            }
+            ui.update { if (it.selected?.id == place.id) it.copy(selected = fresh.place) else it }
+            planRoute()
+        }
     }
 
     /** Staff mode: [picked] (camera or file) becomes the open place's photo, in place of any before it. */
@@ -161,11 +191,12 @@ class HomeViewModel(
         photoJob?.cancel()
         photoJob = viewModelScope.launch {
             val kept = photos.keep(picked)
-            if (kept == null) {
-                ui.update { it.copy(photoFailed = true) }
-                return@launch
+            when {
+                kept == null -> ui.update { it.copy(photoFailed = true) }
+                // Staff moved on while it was being resized: don't attach it to another place, and don't leave it.
+                ui.value.selected?.id != place.id -> withContext(NonCancellable) { photos.delete(kept) }
+                else -> replacePhoto(place, kept)
             }
-            replacePhoto(place, kept)
         }
     }
 
@@ -181,8 +212,8 @@ class HomeViewModel(
 
     // Saved places are saved again at once; an unsaved one keeps it until Save. The old file goes.
     private suspend fun replacePhoto(place: Place, photo: PhotoRef?) {
-        val updated = place.copy(photo = photo)
-        if (store.get(place.id) != null) store.save(updated)
+        // From the stored copy, in one write: a refresh running meanwhile can't put the old photo back.
+        val updated = store.update(place.id) { it.copy(photo = photo) } ?: place.copy(photo = photo)
         ui.update {
             if (it.selected?.id ==
                 place.id
@@ -192,7 +223,7 @@ class HomeViewModel(
                 it
             }
         }
-        place.photo?.let { photos?.delete(it) }
+        place.photo?.let { withContext(NonCancellable) { photos?.delete(it) } }
     }
 
     /** A place picked from search but never saved leaves no photo file behind. */
@@ -274,6 +305,11 @@ class HomeViewModel(
         val here = (current.location as? LocationState.Found)?.at ?: return
         ui.update { it.copy(route = RouteState.Loading) }
         routeJob = viewModelScope.launch {
+            // Google coordinates over 30 days old aren't used (they're refreshed first; see refreshPosition).
+            if (!GooglePositions.usable(place, now())) {
+                ui.update { it.copy(route = RouteState.Unavailable) }
+                return@launch
+            }
             val result = routes.summaryOrUnavailable(here, place)
             ui.update { if (it.selected == place) it.copy(route = result.toRouteState()) else it }
         }
@@ -288,6 +324,8 @@ class HomeViewModel(
         val addresses: AddressSearch = AddressSearch.Idle,
         val googlePhoto: PlacePhoto? = null,
         val photoFailed: Boolean = false,
+        /** The match being opened, so Try again after a failure opens the same one. */
+        val lastPick: PlaceSuggestion? = null,
     )
 
     private companion object {
@@ -368,6 +406,8 @@ data class HomeState(
     val canAddPhotos: Boolean = false,
     /** The last photo couldn't be read or kept. */
     val photoFailed: Boolean = false,
+    /** [selected], when its coordinates may be shown on the map (Google's only for 30 days). */
+    val mapPlace: Place? = null,
 ) {
     /** Start opens the trip only once its summary is in. */
     val canStart: Boolean get() = selected != null && route is RouteState.Ready

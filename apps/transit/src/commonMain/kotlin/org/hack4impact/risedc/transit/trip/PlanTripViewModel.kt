@@ -92,9 +92,17 @@ class PlanTripViewModel(
         // The saved copy wins (it may have been renamed); an unsaved pick is planned as it was found.
         val saved = placeId?.let { places.get(it) } ?: unsaved ?: return PlanState.Failed(PlanProblem.NoPlace)
         // Google's coordinates are fetched fresh; old ones can't be used after 30 days.
-        val place = if (store != null) GooglePositions.fresh(saved, search, store, now()) else saved
+        val fresh = if (store !=
+            null
+        ) {
+            GooglePositions.fresh(saved, search, store, now())
+        } else {
+            GooglePositions.Fresh.Ready(saved)
+        }
+        val place = (fresh as? GooglePositions.Fresh.Ready)?.place
         val found = place?.let { location.currentLocation() }
         return when {
+            fresh == GooglePositions.Fresh.Gone -> PlanState.Failed(PlanProblem.NoPlace)
             place == null -> PlanState.Failed(PlanProblem.NoNetwork)
             found is LocationResult.Success -> planFrom(LatLng(found.lat, found.lng), place)
             else -> PlanState.Failed(

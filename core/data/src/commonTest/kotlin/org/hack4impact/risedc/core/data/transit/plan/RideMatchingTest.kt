@@ -116,6 +116,8 @@ class RideMatchingTest {
         // A headsign that names nothing ahead (or a station behind) falls back to the terminal.
         assertEquals("D13", railRide(path, "D04", "D05", BundledStations.all, "Somewhere Else")?.toward?.code)
         assertEquals("D13", railRide(path, "D04", "D05", BundledStations.all, "Vienna")?.toward?.code)
+        // A train that ends at the exit station is named by it.
+        assertEquals("D09", railRide(path, "D04", "D09", BundledStations.all, "Minnesota Ave")?.toward?.code)
     }
 
     @Test

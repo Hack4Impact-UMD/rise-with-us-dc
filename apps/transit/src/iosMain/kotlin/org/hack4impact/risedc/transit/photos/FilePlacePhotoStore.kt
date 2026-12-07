@@ -1,5 +1,8 @@
 package org.hack4impact.risedc.transit.photos
 
+// Kept the same in androidMain and iosMain (iOS also keeps the folder out of backups): a shared source set
+// for the two turns off Kotlin's default hierarchy (iOS would lose its other source files).
+
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.ImageFormat
 import io.github.vinceglb.filekit.PlatformFile
@@ -9,10 +12,13 @@ import io.github.vinceglb.filekit.delete
 import io.github.vinceglb.filekit.div
 import io.github.vinceglb.filekit.exists
 import io.github.vinceglb.filekit.filesDir
+import io.github.vinceglb.filekit.list
+import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.write
 import kotlinx.coroutines.CancellationException
 import org.hack4impact.risedc.core.data.model.PhotoRef
+import platform.Foundation.NSURLIsExcludedFromBackupKey
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -33,6 +39,8 @@ internal object FilePlacePhotoStore : PlacePhotoStore {
     override suspend fun keep(picked: PlatformFile): PhotoRef? = orNull {
         val bytes = FileKit.compressImage(picked, ImageFormat.JPEG, QUALITY, MAX_SIZE_PX, MAX_SIZE_PX)
         folder.createDirectories()
+        // iOS backs up an app's files to iCloud and computers unless told not to; staff photos stay on the device.
+        folder.nsUrl.setResourceValue(true, forKey = NSURLIsExcludedFromBackupKey, error = null)
         val name = "${Uuid.random()}.jpg"
         (folder / name).write(bytes)
         PhotoRef("$FOLDER/$name")
@@ -42,6 +50,13 @@ internal object FilePlacePhotoStore : PlacePhotoStore {
 
     override suspend fun delete(ref: PhotoRef) {
         orNull { fileOf(ref).delete(mustExist = false) }
+    }
+
+    override suspend fun keepOnly(used: Set<PhotoRef>) {
+        val names = used.map { it.path.substringAfterLast('/') }.toSet()
+        orNull {
+            if (folder.exists()) folder.list().filter { it.name !in names }.forEach { it.delete(mustExist = false) }
+        }
     }
 
     // A photo that can't be read or written is no photo; the place still works without one.

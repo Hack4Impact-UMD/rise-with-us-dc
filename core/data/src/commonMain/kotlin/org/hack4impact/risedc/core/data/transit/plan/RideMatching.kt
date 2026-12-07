@@ -134,7 +134,8 @@ internal fun railRide(
     val codes = if (forward) path.subList(from, to + 1) else path.subList(to, from + 1).reversed()
     val byCode = stations.associateBy { it.code }
     val stops = codes.mapNotNull { byCode[it] }.takeIf { it.size == codes.size }
-    val ahead = (if (forward) path.subList(to + 1, path.size) else path.subList(0, to).reversed()).mapNotNull {
+    // From the exit station on: a train can end there, and its headsign then names it.
+    val ahead = (if (forward) path.subList(to, path.size) else path.subList(0, to + 1).reversed()).mapNotNull {
         byCode[it]
     }
 

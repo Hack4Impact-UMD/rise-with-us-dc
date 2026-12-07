@@ -30,6 +30,7 @@ import org.hack4impact.risedc.core.data.transit.WmataServiceArea
 import org.hack4impact.risedc.core.data.transit.distanceMetersBetween
 import org.hack4impact.risedc.core.data.transit.isNonIoNetworkFailure
 import org.hack4impact.risedc.core.data.transit.progress.TripProgress
+import kotlin.math.ceil
 import kotlin.time.Instant
 
 /** Ends planning with [reason]. Only thrown and caught inside this package. */
@@ -39,8 +40,9 @@ internal class PlanFailure(val reason: Reason) : Exception(reason.name)
  * [TripPlanner] over Google Routes (the route and its walking steps) and WMATA (every stop on each ride),
  * both called from the app with this build's keys (decision 0008). The origin goes only to Google.
  *
- * Only Metrobus and Metrorail rides can be followed: any other ride, or one WMATA doesn't match, makes the
- * trip [Reason.CantFollow]. So does a trip missing a position the trip engine needs.
+ * Metrobus and Metrorail rides are followed stop by stop with WMATA's data, and one WMATA doesn't match makes
+ * the trip [Reason.CantFollow]; another agency's ride is followed along Google's line alone (WaitOther,
+ * RideOther). A trip missing a position the trip engine needs is CantFollow too.
  *
  * Never throws except for cancellation and bugs: whatever Google, WMATA or the network does becomes a result.
  */
@@ -156,7 +158,7 @@ internal class GoogleTripPlanner(
      */
     private fun other(ride: Ride, step: ApiStep, details: ApiTransitDetails?): List<TripStep> {
         val stops = details?.stopDetails
-        val line = (ride.line?.nameShort ?: ride.line?.name)?.takeIf { it.isNotBlank() }.orCantFollow()
+        val line = listOfNotNull(ride.line?.nameShort, ride.line?.name).firstOrNull { it.isNotBlank() }.orCantFollow()
         val board = TransitStop(stops?.departureStop?.name.orCantFollow(), ride.board)
         val exit = TransitStop(stops?.arrivalStop?.name.orCantFollow(), ride.exit)
         val vehicle = if (ride.line?.vehicle?.type.orEmpty() in BUS_TYPES) Vehicle.BUS else Vehicle.TRAIN
@@ -242,25 +244,26 @@ internal class GoogleTripPlanner(
     )
 
     /**
-     * [line]'s points from [board] to [exit], without near-duplicates; just the two stops without a line. The
-     * ends are always the stops themselves, so "Get off now" is at the exit stop.
+     * [line]'s points from [board] to [exit], without near-duplicates and with no gap over [PATH_GAP_METERS]
+     * (points are added along long straight stretches), so progress along it is measured finely; just the two
+     * stops without a line. The ends are always the stops themselves, so "Get off now" is at the exit stop.
      */
     private fun pathBetween(board: LatLng, line: List<LatLng>?, exit: LatLng): List<LatLng> {
-        val kept = (listOf(board) + line.orEmpty()).fold(emptyList<LatLng>()) { kept, point ->
-            if (kept.isNotEmpty() &&
-                distanceMetersBetween(kept.last(), point) < PATH_STEP_METERS
-            ) {
-                kept
-            } else {
-                kept + point
+        val kept = mutableListOf(board)
+        for (point in line.orEmpty() + exit) {
+            val last = kept.last()
+            val gap = distanceMetersBetween(last, point)
+            if (gap < PATH_STEP_METERS) continue
+            val parts = ceil(gap / PATH_GAP_METERS).toInt()
+            for (k in 1 until parts) {
+                val f = k.toDouble() / parts
+                kept += LatLng(last.lat + (point.lat - last.lat) * f, last.lng + (point.lng - last.lng) * f)
             }
+            kept += point
         }
-        val beforeExit = if (kept.size > 1 && distanceMetersBetween(kept.last(), exit) < PATH_STEP_METERS) {
-            kept.dropLast(1)
-        } else {
-            kept
-        }
-        return beforeExit + exit
+        // The exit stop closes the line even when the last point was within a few meters of it.
+        if (kept.last() != exit) kept[kept.lastIndex] = exit
+        return if (kept.size >= 2) kept else listOf(board, exit)
     }
 
     private fun ApiStep.seconds(): Double = secondsOf(staticDuration) ?: throw PlanFailure(Reason.BadResponse)
@@ -280,6 +283,9 @@ internal class GoogleTripPlanner(
 
         /** Path points this close to the one before add nothing. */
         const val PATH_STEP_METERS = 5.0
+
+        /** Longest stretch of a ride's line without a point. */
+        const val PATH_GAP_METERS = 25.0
 
         val BUS_TYPES = setOf("BUS", "TROLLEYBUS")
 

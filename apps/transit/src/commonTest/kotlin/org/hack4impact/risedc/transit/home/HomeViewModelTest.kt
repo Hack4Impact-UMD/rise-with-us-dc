@@ -19,7 +19,9 @@ import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
+import org.hack4impact.risedc.core.data.transit.PhotoCredit
 import org.hack4impact.risedc.core.data.transit.PlacePhoto
+import org.hack4impact.risedc.core.data.transit.PlacePosition
 import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
@@ -328,6 +330,10 @@ class HomeViewModelTest {
     /** Answers any text with the Smithsonian Castle; records what it was asked. */
     private class FakeSearch(var fail: Boolean = false) : PlaceSearch {
         val asked = mutableListOf<Pair<String, String>>()
+
+        /** When set, picks wait for it, so a test can act while one is loading. */
+        var gate: CompletableDeferred<Unit>? = null
+        val picked = mutableListOf<String>()
         val sessions = mutableListOf<String>()
 
         override suspend fun suggest(text: String, session: String): List<PlaceSuggestion>? {
@@ -337,16 +343,18 @@ class HomeViewModelTest {
 
         override suspend fun place(suggestion: PlaceSuggestion, session: String, newId: String): Place? {
             sessions += session
+            picked += suggestion.id
+            gate?.await()
             return if (fail) null else Place(newId, suggestion.name, 38.8888, -77.026, googlePlaceId = suggestion.id)
         }
 
         val photosAsked = mutableListOf<String>()
 
-        override suspend fun position(googlePlaceId: String): LatLng? = null
+        override suspend fun position(googlePlaceId: String): PlacePosition = PlacePosition.Unreachable
 
         override suspend fun photo(googlePlaceId: String): PlacePhoto? {
             photosAsked += googlePlaceId
-            return PlacePhoto(byteArrayOf(1), "A Photographer")
+            return PlacePhoto(byteArrayOf(1), listOf(PhotoCredit("A Photographer", null)))
         }
     }
 
@@ -362,6 +370,8 @@ class HomeViewModelTest {
         override suspend fun delete(ref: PhotoRef) {
             deleted += ref
         }
+
+        override suspend fun keepOnly(used: Set<PhotoRef>) = Unit
     }
 
     @Test
@@ -371,7 +381,7 @@ class HomeViewModelTest {
         vm.setQuery("Smithsonian Castle")
         vm.state.first { it.addresses is AddressSearch.Found }
         vm.pickAddress(castle)
-        assertEquals("A Photographer", vm.state.first { it.googlePhoto != null }.googlePhoto?.credit)
+        assertEquals("A Photographer", vm.state.first { it.googlePhoto != null }.googlePhoto?.credits?.single()?.name)
         assertEquals(listOf("castle"), search.photosAsked)
 
         // A saved place with a staff photo never asks Google.
@@ -520,5 +530,30 @@ class HomeViewModelTest {
         assertNull(vm.state.value.here)
         vm.locate()
         assertIs<LatLng>(vm.state.first { it.here != null }.here)
+    }
+
+    @Test
+    fun openingAPlaceWhileAPickLoadsKeepsThatPlace() = runTest {
+        val search = FakeSearch().apply { gate = CompletableDeferred() }
+        val vm = home(search = search)
+        vm.pickAddress(castle)
+        vm.select(unionStation)
+        search.gate?.complete(Unit)
+        assertEquals(unionStation, vm.state.first { it.selected == unionStation }.selected)
+        assertEquals(unionStation, vm.state.value.selected)
+    }
+
+    @Test
+    fun tryAgainAfterAFailedPickOpensTheSameAddress() = runTest {
+        val other = PlaceSuggestion("other", "Other place", null)
+        val search = FakeSearch(fail = true)
+        val vm = home(search = search)
+        vm.setQuery("Smithsonian")
+        vm.pickAddress(other)
+        vm.state.first { it.addresses == AddressSearch.Failed }
+        search.fail = false
+        vm.searchAddress()
+        assertEquals("Other place", vm.state.first { it.selected != null }.selected?.name)
+        assertEquals(listOf("other", "other"), search.picked)
     }
 }

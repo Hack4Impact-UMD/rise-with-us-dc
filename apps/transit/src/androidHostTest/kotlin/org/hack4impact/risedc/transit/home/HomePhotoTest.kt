@@ -44,6 +44,8 @@ class HomePhotoTest {
         override suspend fun delete(ref: PhotoRef) {
             deleted += ref
         }
+
+        override suspend fun keepOnly(used: Set<PhotoRef>) = Unit
     }
 
     private object NoLocation : LocationProvider {

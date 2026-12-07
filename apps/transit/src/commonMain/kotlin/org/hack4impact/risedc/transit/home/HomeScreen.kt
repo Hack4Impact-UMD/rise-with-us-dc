@@ -245,7 +245,7 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
             Box(Modifier.fillMaxSize()) {
                 MapBackdrop(
                     here = state.here,
-                    place = state.selected?.let { LatLng(it.lat, it.lng) },
+                    place = state.mapPlace?.let { LatLng(it.lat, it.lng) },
                     // Frame the markers above where the sheet is settling, not where a drag happens to be.
                     bottomInset = if (sheetState.targetValue == SheetValue.Expanded) {
                         sheetHeight + with(density) { handlePx.toDp() }

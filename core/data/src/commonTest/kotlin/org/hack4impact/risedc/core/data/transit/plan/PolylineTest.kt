@@ -17,7 +17,11 @@ class PolylineTest {
     }
 
     @Test
-    fun aCutOffLineIsNull() {
+    fun aCutOffOrBrokenLineIsNull() {
         assertNull(decodePolyline("_p~iF~ps|U_ulL"))
+        // A character outside the format, a value that never ends, a point off the globe.
+        assertNull(decodePolyline("_p~iF~ps|U\n"))
+        assertNull(decodePolyline("~".repeat(20)))
+        assertNull(decodePolyline("_gjaR?")) // 100 degrees north
     }
 }

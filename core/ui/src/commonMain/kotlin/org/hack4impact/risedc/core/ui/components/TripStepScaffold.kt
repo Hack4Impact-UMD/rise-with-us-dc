@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -292,8 +293,8 @@ private fun TopBar(destination: String, picture: Painter?, credit: String?, onCl
                             it,
                             style = MaterialTheme.typography.bodySmall,
                             color = RiseNavy,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            // Never cut off: Google's terms require the whole credit.
+                            modifier = Modifier.semantics { invisibleToUser() },
                         )
                     }
                 }

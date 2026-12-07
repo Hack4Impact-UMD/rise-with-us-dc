@@ -26,6 +26,7 @@ import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.BundledStations
 import org.hack4impact.risedc.core.data.transit.TripPlanResult
 import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
+import org.hack4impact.risedc.core.data.transit.distanceMetersBetween
 import org.hack4impact.risedc.core.data.transit.progress.Phase
 import org.hack4impact.risedc.core.data.transit.progress.TrackBuilder
 import org.hack4impact.risedc.core.data.transit.progress.TripEvent
@@ -253,10 +254,11 @@ class GoogleTripPlannerTest {
         assertEquals(Instant.parse("2026-12-07T15:05:00Z").toEpochMilliseconds(), wait.departsAtMillis)
         assertEquals("Independence Av SW & 3 St SW", ride.exitAt.name)
         assertEquals(5, ride.stopCount)
-        // Google's line, from the boarding stop to the exit stop.
-        assertEquals(6, ride.path.size)
+        // Google's line, from the boarding stop to the exit stop, with a point at least every 25 m.
         assertEquals(wait.stop.position, ride.path.first())
         assertEquals(ride.exitAt.position, ride.path.last())
+        assertTrue(ride.path.zipWithNext().all { (a, b) -> distanceMetersBetween(a, b) <= 25.5 })
+        assertTrue(ride.path.size > 6)
         // WMATA isn't asked about it.
         assertTrue(fake.requests.none { it.url.host == "api.wmata.com" })
         assertEquals(emptyList(), TripProgress.missingPositions(trip))
@@ -354,8 +356,9 @@ class GoogleTripPlannerTest {
         val streetcar = Fake(routes("900s", WALK_TO_RAIL, railRideStep(vehicle = "TRAM"), WALK_TO_PLACE))
         val trip = assertIs<TripPlanResult.Planned>(planner(streetcar).plan(FREEDOM_PLAZA, EASTERN_MARKET)).trip
         assertEquals(Vehicle.TRAIN, assertIs<TripStep.WaitOther>(trip.steps[1]).vehicle)
-        // No line from Google: just the two stops.
-        assertEquals(2, assertIs<TripStep.RideOther>(trip.steps[2]).path.size)
+        // No line from Google: a straight line between the two stops.
+        val path = assertIs<TripStep.RideOther>(trip.steps[2]).path
+        assertEquals(listOf(path.first(), path.last()), path.filterIndexed { i, _ -> i == 0 || i == path.lastIndex })
 
         val unknownLine = Fake(routes("900s", WALK_TO_RAIL, railRideStep(lineName = "Metrorail"), WALK_TO_PLACE))
         assertEquals(

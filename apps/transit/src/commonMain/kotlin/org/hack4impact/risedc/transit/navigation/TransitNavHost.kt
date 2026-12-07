@@ -15,6 +15,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.coroutines.launch
+import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.TripStore
@@ -23,6 +24,7 @@ import org.hack4impact.risedc.transit.dev.DevScreen
 import org.hack4impact.risedc.transit.home.HomeActions
 import org.hack4impact.risedc.transit.home.HomeScreen
 import org.hack4impact.risedc.transit.home.HomeViewModel
+import org.hack4impact.risedc.transit.home.PlaceKind
 import org.hack4impact.risedc.transit.trip.PlanTripActions
 import org.hack4impact.risedc.transit.trip.PlanTripScreen
 import org.hack4impact.risedc.transit.trip.PlanTripViewModel
@@ -68,7 +70,11 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
     ) {
         scope.launch {
             val trip = trips.load(tripId) ?: return@launch onMissing()
-            if (!stillWanted()) return@launch
+            if (!stillWanted()) {
+                // Left before it opened: a planned trip isn't kept for nothing.
+                if (trip.source == TripSource.AD_HOC) trips.delete(trip.id)
+                return@launch
+            }
             session.start(trip, checkpoint)
             val index = session.active.value?.progress?.stepIndex ?: 0
             // Planning (TripOverview) is left behind, so leaving the trip goes back to Home, not to a new plan.
@@ -99,7 +105,10 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                 actions = HomeActions(
                     onQueryChange = viewModel::setQuery,
                     onSelect = viewModel::select,
-                    onStart = { place -> navController.navigate(TransitRoute.TripOverview.to(place)) },
+                    onStart = { place ->
+                        val saved = state.selectedKind != PlaceKind.Unsaved
+                        navController.navigate(TransitRoute.TripOverview.to(place, saved))
+                    },
                     onLocate = viewModel::locate,
                     onLocationDenied = viewModel::locationDenied,
                     onRetryRoute = viewModel::retryRoute,
@@ -145,7 +154,7 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                     links = listOf("Start trip" to { openTrip(route.tripId, checkpoint = null) }),
                 )
             } else {
-                val viewModel = koinViewModel<PlanTripViewModel> { parametersOf(route.placeId, route.unsavedPlace) }
+                val viewModel = koinViewModel<PlanTripViewModel> { parametersOf(route.placeId, route.unsaved) }
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 PlanTripScreen(
                     state,
@@ -157,7 +166,8 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                             openTrip(
                                 tripId,
                                 checkpoint = null,
-                                stillWanted = { entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+                                // Back to Home destroys this entry; only being in the background doesn't.
+                                stillWanted = { entry.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED) },
                                 onMissing = viewModel::couldNotOpen,
                             )
                         },

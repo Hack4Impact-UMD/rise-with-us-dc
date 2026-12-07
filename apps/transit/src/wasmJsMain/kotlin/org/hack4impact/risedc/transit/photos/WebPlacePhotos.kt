@@ -13,6 +13,8 @@ private object NoPlacePhotos : PlacePhotoStore {
     override suspend fun bytes(ref: PhotoRef): ByteArray? = null
 
     override suspend fun delete(ref: PhotoRef) = Unit
+
+    override suspend fun keepOnly(used: Set<PhotoRef>) = Unit
 }
 
 internal actual fun placePhotoStore(): PlacePhotoStore = NoPlacePhotos

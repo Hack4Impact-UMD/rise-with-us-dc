@@ -21,32 +21,15 @@ sealed interface TransitRoute {
 
     /**
      * Either a saved trip ([tripId]) or a new route to a place ([placeId]). A place picked from address search
-     * and not saved isn't in the place list, so it comes with its [placeName] and position too.
+     * and not saved isn't in the place list, so it comes whole, as [unsaved] (with its Google id and photo).
      */
     @Serializable
-    data class TripOverview(
-        val tripId: String? = null,
-        val placeId: String? = null,
-        val placeName: String? = null,
-        val placeLat: Double? = null,
-        val placeLng: Double? = null,
-    ) : TransitRoute {
-        /** The place this route carries itself, or null if it only has an id. */
-        val unsavedPlace: Place?
-            get() {
-                val id = placeId ?: return null
-                val name = placeName ?: return null
-                return if (placeLat != null && placeLng != null) Place(id, name, placeLat, placeLng) else null
-            }
-
+    data class TripOverview(val tripId: String? = null, val placeId: String? = null, val unsaved: Place? = null) :
+        TransitRoute {
         companion object {
-            /** Planning to [place], saved or not. */
-            fun to(place: Place) = TripOverview(
-                placeId = place.id,
-                placeName = place.name,
-                placeLat = place.lat,
-                placeLng = place.lng,
-            )
+            /** Planning to [place]: a saved place by id, so planning uses its current copy (or finds it gone). */
+            fun to(place: Place, saved: Boolean) =
+                if (saved) TripOverview(placeId = place.id) else TripOverview(placeId = place.id, unsaved = place)
         }
     }
 

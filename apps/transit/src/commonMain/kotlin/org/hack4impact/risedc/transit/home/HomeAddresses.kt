@@ -29,6 +29,7 @@ import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_addresses
 import org.hack4impact.risedc.transit.resources.home_addresses_failed
+import org.hack4impact.risedc.transit.resources.home_addresses_google
 import org.hack4impact.risedc.transit.resources.home_addresses_none
 import org.hack4impact.risedc.transit.resources.home_addresses_searching
 import org.hack4impact.risedc.transit.resources.home_addresses_unavailable
@@ -46,13 +47,21 @@ internal fun LazyListScope.addressItems(addresses: AddressSearch, actions: HomeA
         is AddressSearch.Found -> if (addresses.matches.isEmpty()) Res.string.home_addresses_none else null
     }
     item(key = "addresses") {
-        Text(
-            stringResource(Res.string.home_addresses),
-            modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Column {
+            Text(
+                stringResource(Res.string.home_addresses),
+                modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            // Google's attribution for Places results shown without a Google map.
+            Text(
+                stringResource(Res.string.home_addresses_google),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     if (status != null) {
         item(key = "addressStatus") { AddressStatus(status, addresses, actions) }

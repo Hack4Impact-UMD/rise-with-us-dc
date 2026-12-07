@@ -20,8 +20,12 @@ class RoutesPlannerFactory internal constructor(
      * Google Places search with this build's Google Maps key (the Routes key, which is also enabled for Places),
      * or null when the build has none (always on web).
      */
-    fun placeSearch(): PlaceSearch? =
+    fun placeSearch(): PlaceSearch? = placeSearch
+
+    // One for the app: one HTTP client, and one in-memory photo hand-over between a pick and its sheet.
+    private val placeSearch: PlaceSearch? by lazy {
         if (hasRoutesKey) GooglePlaceSearch(http, BuildKonfig.GOOGLE_ROUTES_API_KEY, appIdentity) else null
+    }
 
     /** Google Routes with this build's key, or [whenNoKey] when the build has none. */
     fun planner(whenNoKey: RoutePlanner): RoutePlanner =

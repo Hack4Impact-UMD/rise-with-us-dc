@@ -38,6 +38,8 @@ data class Thresholds(
     val staleMillis: Long = 30_000,
     /** Fixes closer together than this give no speed. */
     val minSpeedMillis: Long = 1_000,
+    /** On a ride followed along a line (not stop by stop), how far ahead a fix may match. */
+    val pathAheadMeters: Double = 500.0,
 )
 
 data class TripProgressState(
@@ -204,11 +206,13 @@ private class Rules(val trip: Trip, val state: TripProgressState, val fix: Fix, 
 
     private fun onRide(j: Int): Target? {
         val stops = trip.steps[j].stopPoints().takeIf { it.size > 1 && null !in it }?.requireNoNulls() ?: return null
-        val nearStop = (1..stops.lastIndex).lastOrNull { distanceMetersBetween(here, stops[it]) <= t.nearStopMeters }
+        val window = window(j, stops)
+        val nearStop = (maxOf(1, window.first)..window.last)
+            .lastOrNull { distanceMetersBetween(here, stops[it]) <= t.nearStopMeters }
         // Straight lines between stops.
-        val segmentDistances = (0 until stops.lastIndex).map { segmentDistanceMeters(here, stops[it], stops[it + 1]) }
-        val closest = segmentDistances.indices.minBy { segmentDistances[it] }
-        val onSegment = closest.takeIf { segmentDistances[it] <= t.nearStopMeters }
+        val segments = window.first until window.last
+        val closest = segments.minByOrNull { segmentDistanceMeters(here, stops[it], stops[it + 1]) }
+        val onSegment = closest?.takeIf { segmentDistanceMeters(here, stops[it], stops[it + 1]) <= t.nearStopMeters }
         val passed = listOfNotNull(nearStop, onSegment).maxOrNull()
         val moving = (speed ?: 0.0) > t.vehicleSpeedMps
         return when {
@@ -219,6 +223,23 @@ private class Rules(val trip: Trip, val state: TripProgressState, val fix: Fix, 
             state.stepIndex < j && !moving -> null
             else -> Target(j, Phase.RIDE, passed)
         }
+    }
+
+    /**
+     * The points of ride [j] this fix may match. A WMATA ride has a few stops, all of them. A [TripStep.RideOther]
+     * is a dense line that can loop or come back near itself, so only a stretch ahead counts: on the current ride,
+     * [Thresholds.pathAheadMeters] past the last point passed; on a later ride, its first stretch only.
+     */
+    private fun window(j: Int, points: List<LatLng>): IntRange {
+        if (trip.steps[j] !is TripStep.RideOther) return points.indices
+        val from = if (j == state.stepIndex && state.phase == Phase.RIDE) state.lastStopPassed ?: 0 else 0
+        var meters = 0.0
+        var to = from
+        while (to < points.lastIndex && meters <= t.pathAheadMeters) {
+            meters += distanceMetersBetween(points[to], points[to + 1])
+            to++
+        }
+        return from..to
     }
 
     /** At the exit stop with 0 to go, then slowed to walking speed there, or walking away from it. */

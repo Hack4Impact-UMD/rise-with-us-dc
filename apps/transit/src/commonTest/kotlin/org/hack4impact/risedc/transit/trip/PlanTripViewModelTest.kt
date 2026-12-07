@@ -13,13 +13,18 @@ import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Maneuver
+import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.network.RiseJson
+import org.hack4impact.risedc.core.data.transit.PlacePhoto
+import org.hack4impact.risedc.core.data.transit.PlacePosition
+import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
+import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.TripPlanResult
@@ -27,6 +32,7 @@ import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reaso
 import org.hack4impact.risedc.core.data.transit.TripPlanner
 import org.hack4impact.risedc.core.data.transit.TripStore
 import org.hack4impact.risedc.core.data.transit.progress.Phase
+import org.hack4impact.risedc.transit.navigation.TransitRoute
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -72,6 +78,7 @@ class PlanTripViewModelTest {
         location: LocationResult = freedomPlaza,
         placeId: String? = easternMarket.id,
         unsaved: Place? = null,
+        search: PlaceSearch? = null,
     ) = PlanTripViewModel(
         placeId,
         PlaceSource(PlaceStore(settings, RiseJson), listOf(easternMarket)),
@@ -80,6 +87,9 @@ class PlanTripViewModelTest {
         trips,
         checkpoints,
         unsaved,
+        search = search,
+        store = PlaceStore(settings, RiseJson),
+        now = { 1_000L },
     )
 
     /** The state once planning is over: the store and planner may finish on another dispatcher. */
@@ -194,5 +204,44 @@ class PlanTripViewModelTest {
         val vm = viewModel(planner, placeId = stamp.id, unsaved = stamp)
         vm.plan()
         assertEquals(PlanState.Ready("planned"), vm.settled())
+    }
+
+    private class Positions(val answer: PlacePosition) : PlaceSearch {
+        override suspend fun suggest(text: String, session: String): List<PlaceSuggestion>? = null
+
+        override suspend fun place(suggestion: PlaceSuggestion, session: String, newId: String): Place? = null
+
+        override suspend fun photo(googlePlaceId: String): PlacePhoto? = null
+
+        override suspend fun position(googlePlaceId: String): PlacePosition = answer
+    }
+
+    @Test
+    fun anUnsavedPickKeepsItsGoogleIdAndPhotoOnTheTrip() = runTest {
+        val picked = Place(
+            "picked",
+            "Eastern Market",
+            38.8865,
+            -76.9965,
+            PhotoRef("place-photos/p.jpg"),
+            googlePlaceId = "gid",
+            positionFetchedAtMillis = 1_000L,
+        )
+        // Through the route, as Start sends it.
+        val carried = TransitRoute.TripOverview.to(picked, saved = false).unsaved
+        val vm = viewModel(placeId = picked.id, unsaved = carried, search = Positions(PlacePosition.Unreachable))
+        vm.plan()
+        assertEquals(PlanState.Ready("planned"), vm.settled())
+        val trip = trips.get("planned")
+        assertEquals("gid", trip?.googlePlaceId)
+        assertEquals(PhotoRef("place-photos/p.jpg"), trip?.coverPhoto)
+    }
+
+    @Test
+    fun aPlaceGoogleNoLongerKnowsCantBeFound() = runTest {
+        val gone = Place("g", "Gone", 38.9, -77.0, googlePlaceId = "old", positionFetchedAtMillis = 1_000L)
+        val vm = viewModel(placeId = gone.id, unsaved = gone, search = Positions(PlacePosition.Gone))
+        vm.plan()
+        assertEquals(PlanState.Failed(PlanProblem.NoPlace), vm.settled())
     }
 }

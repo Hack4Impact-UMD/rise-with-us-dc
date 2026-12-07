@@ -31,8 +31,9 @@ internal class GooglePlaceSearch(
     private val apiKey: String,
     private val appIdentity: Map<String, String> = emptyMap(),
 ) : PlaceSearch {
-    // The photo from the last lookup of each place, held only until it's shown (never saved).
-    private val photoNames = mutableMapOf<String, ApiPhoto?>()
+    // The photo from the last lookup of each place, held only until it's shown (never saved). Callers are on the
+    // main thread (ViewModels, TripSession); the map isn't safe from several threads at once.
+    private val photoNames = mutableMapOf<String, ApiPhoto>()
 
     private val http = httpClient.config {
         install(HttpTimeout) {
@@ -67,18 +68,19 @@ internal class GooglePlaceSearch(
         val response = http.get("$DETAILS_URL/${suggestion.id.encodeURLPathPart()}") {
             expectSuccess = false
             identify()
-            // photos is in Google's free IDs Only group; asking now saves a second lookup to show one.
-            header("X-Goog-FieldMask", "id,displayName,location,photos")
+            // id and photos are Google's free IDs Only group, location its Essentials group (10,000 free a month).
+            // The name comes from the match: displayName would make it a Pro lookup.
+            header("X-Goog-FieldMask", "id,location,photos")
             parameter("sessionToken", session)
         }
         val details = response.bodyIfOk<PlaceDetails>() ?: return@orNull null
         val at = details.location ?: return@orNull null
         // A place outside the area can't be planned to; Autocomplete shouldn't offer one, but check.
         if (!WmataServiceArea.contains(at.latitude, at.longitude)) return@orNull null
-        photoNames[suggestion.id] = details.photos.firstOrNull()
+        details.photos.firstOrNull()?.let { photoNames[suggestion.id] = it }
         Place(
             newId,
-            details.displayName?.text ?: suggestion.name,
+            suggestion.name,
             at.latitude,
             at.longitude,
             googlePlaceId = suggestion.id,
@@ -100,19 +102,29 @@ internal class GooglePlaceSearch(
         // Google's examples include addresses without the scheme ("//lh3.googleusercontent.com/...").
         val image = http.get(if (media.startsWith("//")) "https:$media" else media) { expectSuccess = false }
         if (!image.status.isSuccess()) return@orNull null
-        PlacePhoto(image.body(), photo.authorAttributions.firstOrNull()?.displayName)
+        val credits = photo.authorAttributions.mapNotNull { author ->
+            val uri = author.uri?.let { if (it.startsWith("//")) "https:$it" else it }
+            author.displayName?.let { PhotoCredit(it, uri) }
+        }
+        PlacePhoto(image.body(), credits)
     }
 
     // Location only: Google's Essentials group (10,000 free a month).
-    override suspend fun position(googlePlaceId: String): LatLng? = orNull {
-        http.get("$DETAILS_URL/${googlePlaceId.encodeURLPathPart()}") {
+    override suspend fun position(googlePlaceId: String): PlacePosition = orNull {
+        val response = http.get("$DETAILS_URL/${googlePlaceId.encodeURLPathPart()}") {
             expectSuccess = false
             identify()
             header("X-Goog-FieldMask", "location")
-        }.bodyIfOk<PlaceDetails>()?.location
-            ?.takeIf { WmataServiceArea.contains(it.latitude, it.longitude) }
-            ?.let { LatLng(it.latitude, it.longitude) }
-    }
+        }
+        // 404 (NOT_FOUND) and 400 (INVALID_REQUEST) are how Places answers an id it no longer knows.
+        if (response.status.value == NOT_FOUND || response.status.value == BAD_REQUEST) return@orNull PlacePosition.Gone
+        val at = response.bodyIfOk<PlaceDetails>()?.location ?: return@orNull PlacePosition.Unreachable
+        if (WmataServiceArea.contains(at.latitude, at.longitude)) {
+            PlacePosition.Found(LatLng(at.latitude, at.longitude))
+        } else {
+            PlacePosition.Gone
+        }
+    } ?: PlacePosition.Unreachable
 
     /** The place's first photo, from a fresh lookup (only the photos field: Google's free IDs Only group). */
     private suspend fun photoOf(googlePlaceId: String): ApiPhoto? = http.get(
@@ -145,6 +157,8 @@ internal class GooglePlaceSearch(
         const val DETAILS_URL = "https://places.googleapis.com/v1/places"
         const val TIMEOUT_MILLIS = 10_000L
         const val PHOTO_WIDTH_PX = 800
+        const val NOT_FOUND = 404
+        const val BAD_REQUEST = 400
         val SERVICE_AREA = Rectangle(LatLngLiteral(38.70, -77.55), LatLngLiteral(39.20, -76.75))
     }
 }
@@ -208,7 +222,7 @@ private data class PlaceDetails(
 private data class ApiPhoto(val name: String? = null, val authorAttributions: List<ApiAuthor> = emptyList())
 
 @Serializable
-private data class ApiAuthor(val displayName: String? = null)
+private data class ApiAuthor(val displayName: String? = null, val uri: String? = null)
 
 @Serializable
 private data class PhotoMedia(val photoUri: String? = null)

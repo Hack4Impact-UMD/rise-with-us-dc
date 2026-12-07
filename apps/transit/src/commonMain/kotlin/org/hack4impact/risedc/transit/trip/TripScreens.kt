@@ -176,7 +176,13 @@ private fun StepContent(
     TripStepScaffold(
         destination = active.trip.name,
         picture = own ?: google,
-        pictureCredit = if (own == null && google != null) googleCredit(active.destinationPhoto?.credit) else null,
+        pictureCredit = if (own == null &&
+            google != null
+        ) {
+            googleCredit(active.destinationPhoto?.credits.orEmpty())
+        } else {
+            null
+        },
         heading = view.heading,
         headingIcon = painterResource(view.icon.drawable),
         line = taggedLine(view.line, view.tag),

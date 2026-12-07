@@ -18,6 +18,11 @@ class TripStore private constructor(private val store: SettingsJsonStore<Trip>) 
      * walk names a street near where the person started, so planned trips are also deleted when they end
      * (TripSession).
      */
+    /** Deletes every planned trip except [keep] (the one "Keep going" points at), in one write. */
+    suspend fun deletePlanned(keep: String?) = store.edit { trips ->
+        trips.filterNot { it.source == TripSource.AD_HOC && it.id != keep }
+    }
+
     suspend fun savePlanned(trip: Trip, keep: String? = null) = store.edit { trips ->
         trips.filterNot { it.id == trip.id || (it.source == TripSource.AD_HOC && it.id != keep) } + trip
     }

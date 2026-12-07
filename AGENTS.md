@@ -37,6 +37,6 @@ iOS: open `iosApp/Recipes/iosApp.xcodeproj` (or Transit) in Xcode on macOS and r
 
 ## Rules
 
-- API keys come from `local.properties` (or CI secrets) through BuildKonfig; never commit or print one. External APIs (Gemini, Google Routes, WMATA) are called from `core/data` (decision 0008).
+- API keys come from `local.properties` (or CI secrets) through BuildKonfig; never commit or print one. External APIs (Gemini, Google Routes, Google Places, WMATA) are called from `core/data` (decisions 0008, 0014). Google's terms limit what may be stored: place ids for good, Places coordinates 30 days, photos not at all.
 - No participant names, photos, health or behavior details anywhere: code, fixtures, screenshots, commits.
 - Accessibility rules in `../rise-dc-wiki/wiki/client/design-rules.md` are decisions, not suggestions.

@@ -6,39 +6,62 @@ import kotlin.time.Duration.Companion.days
 
 /**
  * Google's terms let an app keep coordinates from the Places API for 30 days at most (place ids for good).
- * Saved places found by address search are refreshed before then, and a trip is always planned to fresh
- * coordinates when Google can be reached.
+ * Saved places found by address search are refreshed before then; when a refresh can't happen in time, their
+ * coordinates are cleared (kept as 0, 0 with no fetch time) until Google can be asked again. A trip is always
+ * planned to fresh coordinates when Google can be reached.
  */
 object GooglePositions {
-    /** Google's limit. Older coordinates aren't used. */
+    /** Google's limit. Older coordinates aren't used, and are cleared. */
     val MAX_AGE_MILLIS = 30.days.inWholeMilliseconds
 
-    /** Refreshed when opened after this, leaving days to spare for a tablet that's off for a while. */
+    /** Refreshed when the app starts after this, leaving days to spare for a tablet that's off for a while. */
     val REFRESH_AFTER_MILLIS = 25.days.inWholeMilliseconds
 
-    /** [place] can still use its saved coordinates at [now]: not from Google, or fetched under 30 days ago. */
+    /** [place]'s coordinates can be used at [now]: not from Google, or fetched no more than 30 days ago. */
     fun usable(place: Place, now: Long): Boolean = place.googlePlaceId == null ||
         place.positionFetchedAtMillis?.let { now - it in 0..MAX_AGE_MILLIS } == true
 
+    /** [place] with its Google coordinates removed, for when they can't be kept any longer. */
+    fun cleared(place: Place): Place = place.copy(lat = 0.0, lng = 0.0, positionFetchedAtMillis = null)
+
+    sealed interface Fresh {
+        data class Ready(val place: Place) : Fresh
+
+        /** Google no longer knows the place. */
+        data object Gone : Fresh
+
+        /** Google couldn't be asked, and the saved coordinates are too old to use. */
+        data object Unreachable : Fresh
+    }
+
     /**
-     * [place] with Google's current coordinates, saved in [store] if it's saved there; [place] itself if it isn't
-     * Google's. Null if they couldn't be fetched and the saved ones are too old to use.
+     * [place] with Google's current coordinates, also saved in [store] if it's saved there; [place] itself if it
+     * isn't Google's.
      */
-    suspend fun fresh(place: Place, search: PlaceSearch?, store: PlaceStore, now: Long): Place? {
-        val at = place.googlePlaceId?.let { search?.position(it) }
-        return when {
-            place.googlePlaceId == null -> place
-            at == null -> place.takeIf { usable(it, now) }
-            else -> place.copy(lat = at.lat, lng = at.lng, positionFetchedAtMillis = now).also { updated ->
-                if (store.get(place.id) != null) store.save(updated)
+    suspend fun fresh(place: Place, search: PlaceSearch?, store: PlaceStore, now: Long): Fresh {
+        val id = place.googlePlaceId ?: return Fresh.Ready(place)
+        return when (val position = search?.position(id) ?: PlacePosition.Unreachable) {
+            is PlacePosition.Found -> {
+                val at = position.at
+                val change = { p: Place -> p.copy(lat = at.lat, lng = at.lng, positionFetchedAtMillis = now) }
+                Fresh.Ready(store.update(place.id, change) ?: change(place))
             }
+            PlacePosition.Gone -> Fresh.Gone
+            PlacePosition.Unreachable -> if (usable(place, now)) Fresh.Ready(place) else Fresh.Unreachable
         }
     }
 
-    /** Refreshes every saved Google place fetched over 25 days ago (on opening Home). */
-    suspend fun refreshSaved(store: PlaceStore, search: PlaceSearch, now: Long) {
-        store.observeAll().first()
+    /**
+     * On app start: refreshes every saved Google place fetched over 25 days ago, and clears the coordinates of any
+     * that can't be refreshed and are over 30 days old (or that Google no longer knows).
+     */
+    suspend fun refreshSaved(store: PlaceStore, search: PlaceSearch?, now: Long) {
+        val due = store.observeAll().first()
             .filter { it.googlePlaceId != null && now - (it.positionFetchedAtMillis ?: 0) > REFRESH_AFTER_MILLIS }
-            .forEach { fresh(it, search, store, now) }
+        for (place in due) {
+            if (fresh(place, search, store, now) !is Fresh.Ready) {
+                store.update(place.id) { if (usable(it, now)) it else cleared(it) }
+            }
+        }
     }
 }

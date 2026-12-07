@@ -4,7 +4,8 @@ package org.hack4impact.risedc.core.data.transit
 internal const val ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
 /**
- * Only Metrobus and Metrorail can be followed, so both calls ask for bus and subway only: Home's time then
- * comes from the same kind of route the planner will plan.
+ * Both calls ask for bus and subway only, so Home's time comes from the same kind of route the planner plans.
+ * Buses of any agency come back (another agency's are followed with Google's data alone); commuter rail and
+ * streetcars don't, as their modes (TRAIN, RAIL, LIGHT_RAIL) aren't asked for.
  */
 internal val METRO_TRAVEL_MODES = listOf("BUS", "SUBWAY")

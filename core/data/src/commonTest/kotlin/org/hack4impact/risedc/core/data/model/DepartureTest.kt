@@ -1,6 +1,7 @@
 package org.hack4impact.risedc.core.data.model
 
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -18,7 +19,8 @@ class DepartureTest {
 
     @Test
     fun googlesTimeIsShownOnTheLocalClock() {
-        val dc = TimeZone.of("America/New_York")
+        // A fixed offset: the web build has no time-zone database. (DC in winter.)
+        val dc = UtcOffset(hours = -5).asTimeZone()
         assertEquals("3:05 PM", at("2026-12-07T20:05:00Z").departureClock(dc))
         assertEquals("12:00 AM", at("2026-12-08T05:00:00Z").departureClock(dc))
         assertEquals("12:30 PM", at("2026-12-07T17:30:00Z").departureClock(dc))

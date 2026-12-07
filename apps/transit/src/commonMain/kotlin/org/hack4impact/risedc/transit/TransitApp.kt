@@ -7,9 +7,7 @@ import org.hack4impact.risedc.core.data.di.dataModule
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
 import org.hack4impact.risedc.core.data.transit.FakeRoutePlanner
-import org.hack4impact.risedc.core.data.transit.GooglePositions
 import org.hack4impact.risedc.core.data.transit.PlaceSource
-import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
@@ -33,7 +31,6 @@ import org.koin.compose.koinInject
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
-import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -45,14 +42,9 @@ import kotlin.uuid.Uuid
  */
 @Composable
 fun TransitApp(staffMode: Boolean = false) {
-    val places = koinInject<PlaceStore>()
-    val factory = koinInject<RoutesPlannerFactory>()
-    // Google's coordinates may be kept 30 days at most: on each launch, refresh saved places found by search.
-    LaunchedEffect(Unit) {
-        factory.placeSearch()?.let {
-            GooglePositions.refreshSaved(places, it, Clock.System.now().toEpochMilliseconds())
-        }
-    }
+    val startup = koinInject<TransitStartup>()
+    // Once per app start, however often this screen is recreated (TransitStartup).
+    LaunchedEffect(Unit) { startup.runOnce() }
     RiseTheme {
         TransitNavHost(staffMode = staffMode)
     }
@@ -68,6 +60,7 @@ fun TransitApp(staffMode: Boolean = false) {
 fun transitModule(debugBuild: Boolean) = module {
     single { PlaceSource(get()) }
     single<PlacePhotoStore> { placePhotoStore() }
+    single { TransitStartup(get(), get<RoutesPlannerFactory>().placeSearch(), get(), get(), get()) }
     single {
         val noKey = if (debugBuild) FakeRoutePlanner() else RoutePlanner { _, _ -> Unavailable(Reason.NoKey) }
         // Only the Dev page changes its mode, and only debug builds can open the Dev page.

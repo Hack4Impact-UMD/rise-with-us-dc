@@ -20,6 +20,7 @@ import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.Arrival
 import org.hack4impact.risedc.core.data.transit.ArrivalStatus
 import org.hack4impact.risedc.core.data.transit.ArrivalsResult
+import org.hack4impact.risedc.core.data.transit.PhotoCredit
 import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
@@ -241,12 +242,16 @@ class TripSessionTest {
             backgroundScope,
             googlePhoto = { id ->
                 asked += id
-                PlacePhoto(byteArrayOf(1), "A Photographer")
+                PlacePhoto(byteArrayOf(1), listOf(PhotoCredit("A Photographer", null)))
             },
         )
         session.start(trip.copy(googlePlaceId = "gid"), checkpoint = null)
         runCurrent()
-        assertEquals("A Photographer", session.active.value?.destinationPhoto?.credit)
+        assertEquals("A Photographer", session.active.value?.destinationPhoto?.credits?.single()?.name)
+        // Starting the same trip again (Try again) keeps it: one fetch per trip.
+        session.start(trip.copy(googlePlaceId = "gid"), checkpoint = null)
+        runCurrent()
+        assertEquals(listOf("gid"), asked)
         session.start(
             trip.copy(googlePlaceId = "gid", coverPhoto = PhotoRef("place-photos/own.jpg")),
             checkpoint = null,
