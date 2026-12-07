@@ -62,6 +62,7 @@ import org.hack4impact.risedc.core.ui.theme.RiseNavy
 import org.hack4impact.risedc.core.ui.theme.RiseSlate
 import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
+import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.ic_board
 import org.hack4impact.risedc.transit.resources.ic_bus
@@ -170,6 +171,7 @@ private fun StepContent(
 
     TripStepScaffold(
         destination = active.trip.name,
+        picture = rememberPhoto(active.trip.coverPhoto),
         heading = view.heading,
         headingIcon = painterResource(view.icon.drawable),
         line = taggedLine(view.line, view.tag),

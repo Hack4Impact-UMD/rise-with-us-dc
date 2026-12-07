@@ -21,6 +21,8 @@ import org.hack4impact.risedc.transit.dev.DevTripPlanner
 import org.hack4impact.risedc.transit.dev.PracticeTripPlanner
 import org.hack4impact.risedc.transit.home.HomeViewModel
 import org.hack4impact.risedc.transit.navigation.TransitNavHost
+import org.hack4impact.risedc.transit.photos.PlacePhotoStore
+import org.hack4impact.risedc.transit.photos.placePhotoStore
 import org.hack4impact.risedc.transit.trip.PlanTripViewModel
 import org.hack4impact.risedc.transit.trip.TripSession
 import org.hack4impact.risedc.transit.trip.forStep
@@ -52,6 +54,7 @@ fun TransitApp(staffMode: Boolean = false) {
 @OptIn(ExperimentalUuidApi::class)
 fun transitModule(debugBuild: Boolean) = module {
     single { PlaceSource(get()) }
+    single<PlacePhotoStore> { placePhotoStore() }
     single {
         val noKey = if (debugBuild) FakeRoutePlanner() else RoutePlanner { _, _ -> Unavailable(Reason.NoKey) }
         // Only the Dev page changes its mode, and only debug builds can open the Dev page.
@@ -87,6 +90,7 @@ fun transitModule(debugBuild: Boolean) = module {
             search = get<RoutesPlannerFactory>().placeSearch(),
             // Address search is staff-only, and staff mode is on exactly when this is (initTransitKoin).
             findAddresses = debugBuild,
+            photos = get(),
         )
     }
     single {

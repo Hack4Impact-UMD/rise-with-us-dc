@@ -80,12 +80,15 @@ class GooglePlaceSearchTest {
             """{"id":"ChIJY8iLSTK4t4kRODLIp7hlw1Q","location":{"latitude":38.8864481,"longitude":-76.996479},
             "displayName":{"text":"Eastern Market","languageCode":"en"}}"""
         }.place(match, "session-1", newId = "new-place")
-        assertEquals(Place("new-place", "Eastern Market", 38.8864481, -76.996479), place)
+        assertEquals(
+            Place("new-place", "Eastern Market", 38.8864481, -76.996479, googlePlaceId = "ChIJY8iLSTK4t4kRODLIp7hlw1Q"),
+            place,
+        )
 
         val sent = requests.single()
         assertTrue(sent.url.encodedPath.endsWith("/v1/places/ChIJY8iLSTK4t4kRODLIp7hlw1Q"), sent.url.toString())
         assertEquals("session-1", sent.url.parameters["sessionToken"])
-        assertEquals("id,displayName,location", sent.headers["X-Goog-FieldMask"])
+        assertEquals("id,displayName,location,photos", sent.headers["X-Goog-FieldMask"])
     }
 
     @Test
@@ -94,5 +97,52 @@ class GooglePlaceSearchTest {
         assertNull(search { """{"displayName":{"text":"Somewhere"}}""" }.place(match, "s", "id"))
         val baltimore = """{"location":{"latitude":39.2904,"longitude":-76.6122}}"""
         assertNull(search { baltimore }.place(match, "s", "id"))
+    }
+
+    private val photoName = "places/p1/photos/AUc1"
+    private val details = """{"id":"p1","location":{"latitude":38.8864481,"longitude":-76.996479},
+        "displayName":{"text":"Eastern Market"},
+        "photos":[{"name":"$photoName","authorAttributions":[{"displayName":"A Photographer"}]}]}"""
+
+    private fun replies(request: HttpRequestData) = when {
+        request.url.encodedPath.endsWith("/media") -> """{"name":"$photoName/media","photoUri":"//lh3.example/photo"}"""
+        request.url.host == "lh3.example" -> "jpeg-bytes"
+        else -> details
+    }
+
+    @Test
+    fun aPickedPlacesPhotoIsShownWithoutASecondLookupAndCredited() = runTest {
+        val search = search(reply = ::replies)
+        search.place(PlaceSuggestion("p1", "Eastern Market", null), "s", "id")
+        val photo = search.photo("p1")
+        assertEquals("jpeg-bytes", photo?.bytes?.decodeToString())
+        assertEquals("A Photographer", photo?.credit)
+
+        val (lookup, media, image) = requests
+        assertTrue(lookup.url.encodedPath.endsWith("/places/p1"))
+        assertEquals("/v1/$photoName/media", media.url.encodedPath)
+        assertEquals("800", media.url.parameters["maxWidthPx"])
+        assertEquals("true", media.url.parameters["skipHttpRedirect"])
+        assertEquals("maps-key", media.headers["X-Goog-Api-Key"])
+        // The image server gets no key.
+        assertEquals("https://lh3.example/photo", image.url.toString())
+        assertNull(image.headers["X-Goog-Api-Key"])
+    }
+
+    @Test
+    fun aSavedPlacesPhotoIsLookedUpFreshEachTime() = runTest {
+        val search = search(reply = ::replies)
+        search.photo("p1")
+        search.photo("p1")
+        val lookups = requests.filter { it.url.encodedPath.endsWith("/places/p1") }
+        // Google's photo names expire and mustn't be kept, so each showing asks again, for photos only.
+        assertEquals(2, lookups.size)
+        assertTrue(lookups.all { it.headers["X-Goog-FieldMask"] == "photos" })
+    }
+
+    @Test
+    fun noPhotoOrAFailureIsNull() = runTest {
+        assertNull(search { """{"id":"p1"}""" }.photo("p1"))
+        assertNull(search(HttpStatusCode.Forbidden) { "{}" }.photo("p1"))
     }
 }

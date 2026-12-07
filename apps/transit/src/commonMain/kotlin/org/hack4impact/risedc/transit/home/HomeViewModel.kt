@@ -2,6 +2,7 @@ package org.hack4impact.risedc.transit.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,7 +16,9 @@ import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
+import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
@@ -23,6 +26,7 @@ import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
+import org.hack4impact.risedc.transit.photos.PlacePhotoStore
 
 /**
  * Transit Home (task 19): the places to go, the one picked, where the participant is, and how long the trip takes.
@@ -40,7 +44,9 @@ class HomeViewModel(
     private val search: PlaceSearch? = null,
     /** Staff mode: typed text also searches addresses. */
     private val findAddresses: Boolean = false,
+    private val photos: PlacePhotoStore? = null,
 ) : ViewModel() {
+    private var photoJob: Job? = null
     private val ui = MutableStateFlow(Ui())
     private var routeJob: Job? = null
     private var locateJob: Job? = null
@@ -67,6 +73,9 @@ class HomeViewModel(
                 route = ui.route,
                 confirmingRemove = ui.confirmingRemove,
                 addresses = ui.addresses,
+                googlePhoto = ui.googlePhoto,
+                canAddPhotos = photos?.canKeep == true,
+                photoFailed = ui.photoFailed,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeState())
 
@@ -127,8 +136,89 @@ class HomeViewModel(
     }
 
     fun select(place: Place?) {
-        ui.update { it.copy(selected = place, confirmingRemove = false, route = RouteState.Idle) }
+        val previous = ui.value.selected
+        ui.update {
+            it.copy(
+                selected = place,
+                confirmingRemove = false,
+                route = RouteState.Idle,
+                googlePhoto = null,
+                photoFailed = false,
+            )
+        }
+        if (previous != null && previous.id != place?.id) forgetUnsavedPhoto(previous)
         planRoute()
+        showGooglePhoto()
+    }
+
+    /** Staff mode: [picked] (camera or file) becomes the open place's photo, in place of any before it. */
+    fun addPhoto(picked: PlatformFile) {
+        val place = ui.value.selected ?: return
+        val photos = photos ?: return
+        photoJob?.cancel()
+        photoJob = viewModelScope.launch {
+            val kept = photos.keep(picked)
+            if (kept == null) {
+                ui.update { it.copy(photoFailed = true) }
+                return@launch
+            }
+            replacePhoto(place, kept)
+        }
+    }
+
+    /** Staff mode: the open place goes back to no photo of its own. */
+    fun removePhoto() {
+        val place = ui.value.selected?.takeIf { it.photo != null } ?: return
+        photoJob?.cancel()
+        photoJob = viewModelScope.launch {
+            replacePhoto(place, null)
+            showGooglePhoto()
+        }
+    }
+
+    // Saved places are saved again at once; an unsaved one keeps it until Save. The old file goes.
+    private suspend fun replacePhoto(place: Place, photo: PhotoRef?) {
+        val updated = place.copy(photo = photo)
+        if (store.get(place.id) != null) store.save(updated)
+        ui.update {
+            if (it.selected?.id ==
+                place.id
+            ) {
+                it.copy(selected = updated, googlePhoto = null, photoFailed = false)
+            } else {
+                it
+            }
+        }
+        place.photo?.let { photos?.delete(it) }
+    }
+
+    /** A place picked from search but never saved leaves no photo file behind. */
+    private fun forgetUnsavedPhoto(place: Place) {
+        val photo = place.photo ?: return
+        viewModelScope.launch { if (store.get(place.id) == null) photos?.delete(photo) }
+    }
+
+    /**
+     * Google's photo of the open place, when it has none of its own: on the sheet only, and fetched each time
+     * (Google's terms don't allow keeping it). The list's cards show staff photos only, to keep the cost down.
+     */
+    private fun showGooglePhoto() {
+        val place = ui.value.selected
+        val id = place?.googlePlaceId?.takeIf { place.photo == null }
+        val search = search
+        if (place == null || id == null || search == null) return
+        viewModelScope.launch {
+            val photo = search.photo(id) ?: return@launch
+            ui.update {
+                if (it.selected?.id == place.id &&
+                    it.selected.photo == null
+                ) {
+                    it.copy(googlePhoto = photo)
+                } else {
+                    it
+                }
+            }
+        }
     }
 
     /** Finds where the participant is, once per visit (task 19: "once, on open"). Off can try again. */
@@ -168,7 +258,10 @@ class HomeViewModel(
     fun remove(place: Place) {
         if (places.isBundled(place.id)) return
         if (ui.value.selected?.id == place.id) select(null) else ui.update { it.copy(confirmingRemove = false) }
-        viewModelScope.launch { store.delete(place.id) }
+        viewModelScope.launch {
+            store.delete(place.id)
+            place.photo?.let { photos?.delete(it) }
+        }
     }
 
     private fun planRoute() {
@@ -190,6 +283,8 @@ class HomeViewModel(
         val route: RouteState = RouteState.Idle,
         val confirmingRemove: Boolean = false,
         val addresses: AddressSearch = AddressSearch.Idle,
+        val googlePhoto: PlacePhoto? = null,
+        val photoFailed: Boolean = false,
     )
 
     private companion object {
@@ -264,6 +359,12 @@ data class HomeState(
     val confirmingRemove: Boolean = false,
     /** Staff mode: addresses matching [query]. */
     val addresses: AddressSearch = AddressSearch.Idle,
+    /** Google's photo of [selected], when it has none of its own; shown with its credit, never stored. */
+    val googlePhoto: PlacePhoto? = null,
+    /** Staff mode: this device can keep photos (not the browser). */
+    val canAddPhotos: Boolean = false,
+    /** The last photo couldn't be read or kept. */
+    val photoFailed: Boolean = false,
 ) {
     /** Start opens the trip only once its summary is in. */
     val canStart: Boolean get() = selected != null && route is RouteState.Ready

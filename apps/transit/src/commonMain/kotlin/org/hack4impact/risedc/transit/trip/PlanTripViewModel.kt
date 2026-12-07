@@ -95,7 +95,8 @@ class PlanTripViewModel(
         when (val result = planner.planOrUnavailable(origin, place)) {
             is TripPlanResult.Planned -> {
                 // A trip "Keep going" can still resume stays until that trip ends.
-                trips.savePlanned(result.trip, keep = checkpoints.get()?.tripId)
+                // The place's staff photo is the trip's picture (a Google photo can't be kept with it).
+                trips.savePlanned(result.trip.copy(coverPhoto = place.photo), keep = checkpoints.get()?.tripId)
                 PlanState.Ready(result.trip.id)
             }
             is TripPlanResult.Unavailable -> PlanState.Failed(result.reason.toProblem())

@@ -69,19 +69,20 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.ui.components.BackButton
 import org.hack4impact.risedc.core.ui.components.PictureCard
-import org.hack4impact.risedc.core.ui.components.PictureWell
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
 import org.hack4impact.risedc.core.ui.resources.ic_search
 import org.hack4impact.risedc.core.ui.resources.rise_logo
 import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
+import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_back_to_places
 import org.hack4impact.risedc.transit.resources.home_keep_going
@@ -132,6 +133,10 @@ class HomeActions(
     val onSearchAddress: () -> Unit,
     /** Staff mode: open an address match as a place. */
     val onPickAddress: (PlaceSuggestion) -> Unit,
+    /** Staff mode: a photo from the camera or a file, for the open place. */
+    val onAddPhoto: (PlatformFile) -> Unit,
+    /** Staff mode: the open place goes back to no photo. */
+    val onRemovePhoto: () -> Unit,
     /** Staff mode. */
     val onSave: (Place) -> Unit,
     /** Staff mode: true shows the in-sheet confirmation, false cancels it. */
@@ -317,7 +322,8 @@ private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askFor
         items(state.places, key = { it.id }) { place ->
             PictureCard(
                 label = place.name,
-                painter = null, // TODO(photos): load place.photo
+                // Staff photos only: Google's are shown on the open place, not on every card.
+                painter = rememberPhoto(place.photo),
                 onClick = { actions.onSelect(place) },
                 modifier = Modifier.fillMaxWidth(),
                 horizontal = true,
@@ -392,10 +398,14 @@ private fun ColumnScope.PlaceDetail(
 ) {
     // Scrolls at large font sizes and in landscape so the buttons below always stay on screen.
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-        PictureWell(
-            painter = null,
-            modifier = Modifier.fillMaxWidth().aspectRatio(PICTURE_ASPECT_RATIO).clip(RoundedShape),
+        PlacePicture(
+            place,
+            state.googlePhoto,
+            Modifier.fillMaxWidth().aspectRatio(PICTURE_ASPECT_RATIO).clip(RoundedShape),
         )
+        if (staffMode && state.canAddPhotos && state.selectedKind != PlaceKind.Bundled) {
+            PhotoButtons(place, state, actions)
+        }
         Text(
             place.name,
             modifier = Modifier.padding(top = 16.dp).semantics { heading() },

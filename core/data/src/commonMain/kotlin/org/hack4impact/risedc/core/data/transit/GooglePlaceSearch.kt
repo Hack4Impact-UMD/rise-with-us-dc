@@ -30,6 +30,9 @@ internal class GooglePlaceSearch(
     private val apiKey: String,
     private val appIdentity: Map<String, String> = emptyMap(),
 ) : PlaceSearch {
+    // The photo from the last lookup of each place, held only until it's shown (never saved).
+    private val photoNames = mutableMapOf<String, ApiPhoto?>()
+
     private val http = httpClient.config {
         install(HttpTimeout) {
             requestTimeoutMillis = TIMEOUT_MILLIS
@@ -63,15 +66,50 @@ internal class GooglePlaceSearch(
         val response = http.get("$DETAILS_URL/${suggestion.id.encodeURLPathPart()}") {
             expectSuccess = false
             identify()
-            header("X-Goog-FieldMask", "id,displayName,location")
+            // photos is in Google's free IDs Only group; asking now saves a second lookup to show one.
+            header("X-Goog-FieldMask", "id,displayName,location,photos")
             parameter("sessionToken", session)
         }
         val details = response.bodyIfOk<PlaceDetails>() ?: return@orNull null
         val at = details.location ?: return@orNull null
         // A place outside the area can't be planned to; Autocomplete shouldn't offer one, but check.
         if (!WmataServiceArea.contains(at.latitude, at.longitude)) return@orNull null
-        Place(newId, details.displayName?.text ?: suggestion.name, at.latitude, at.longitude)
+        photoNames[suggestion.id] = details.photos.firstOrNull()
+        Place(
+            newId,
+            details.displayName?.text ?: suggestion.name,
+            at.latitude,
+            at.longitude,
+            googlePlaceId = suggestion.id,
+        )
     }
+
+    override suspend fun photo(googlePlaceId: String): PlacePhoto? = orNull {
+        val photo = photoNames[googlePlaceId] ?: photoOf(googlePlaceId) ?: return@orNull null
+        // Used once: Google's photo names expire and mustn't be kept.
+        photoNames.remove(googlePlaceId)
+        val name = photo.name ?: return@orNull null
+        val media = http.get("https://places.googleapis.com/v1/$name/media") {
+            expectSuccess = false
+            identify()
+            parameter("maxWidthPx", PHOTO_WIDTH_PX)
+            // Returns the image's address instead of the image, so the key isn't sent to the image server.
+            parameter("skipHttpRedirect", true)
+        }.bodyIfOk<PhotoMedia>()?.photoUri ?: return@orNull null
+        // Google's examples include addresses without the scheme ("//lh3.googleusercontent.com/...").
+        val image = http.get(if (media.startsWith("//")) "https:$media" else media) { expectSuccess = false }
+        if (!image.status.isSuccess()) return@orNull null
+        PlacePhoto(image.body(), photo.authorAttributions.firstOrNull()?.displayName)
+    }
+
+    /** The place's first photo, from a fresh lookup (only the photos field: Google's free IDs Only group). */
+    private suspend fun photoOf(googlePlaceId: String): ApiPhoto? = http.get(
+        "$DETAILS_URL/${googlePlaceId.encodeURLPathPart()}",
+    ) {
+        expectSuccess = false
+        identify()
+        header("X-Goog-FieldMask", "photos")
+    }.bodyIfOk<PlaceDetails>()?.photos?.firstOrNull()
 
     private fun io.ktor.client.request.HttpRequestBuilder.identify() {
         header("X-Goog-Api-Key", apiKey)
@@ -94,6 +132,7 @@ internal class GooglePlaceSearch(
         const val AUTOCOMPLETE_URL = "https://places.googleapis.com/v1/places:autocomplete"
         const val DETAILS_URL = "https://places.googleapis.com/v1/places"
         const val TIMEOUT_MILLIS = 10_000L
+        const val PHOTO_WIDTH_PX = 800
         val SERVICE_AREA = Rectangle(LatLngLiteral(38.70, -77.55), LatLngLiteral(39.20, -76.75))
     }
 }
@@ -146,4 +185,18 @@ private data class ApiStructuredFormat(val mainText: ApiText? = null, val second
 private data class ApiText(val text: String? = null)
 
 @Serializable
-private data class PlaceDetails(val displayName: ApiText? = null, val location: LatLngLiteral? = null)
+private data class PlaceDetails(
+    val displayName: ApiText? = null,
+    val location: LatLngLiteral? = null,
+    val photos: List<ApiPhoto> = emptyList(),
+)
+
+/** [name] is the photo's resource name; it expires and mustn't be stored. */
+@Serializable
+private data class ApiPhoto(val name: String? = null, val authorAttributions: List<ApiAuthor> = emptyList())
+
+@Serializable
+private data class ApiAuthor(val displayName: String? = null)
+
+@Serializable
+private data class PhotoMedia(val photoUri: String? = null)

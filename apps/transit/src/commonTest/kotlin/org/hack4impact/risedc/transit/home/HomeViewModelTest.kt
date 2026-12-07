@@ -1,6 +1,7 @@
 package org.hack4impact.risedc.transit.home
 
 import com.russhwolf.settings.MapSettings
+import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -14,9 +15,11 @@ import kotlinx.coroutines.test.setMain
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
+import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
+import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
@@ -24,6 +27,7 @@ import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
+import org.hack4impact.risedc.transit.photos.PlacePhotoStore
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -89,6 +93,7 @@ class HomeViewModelTest {
         location: LocationProvider = FixedLocation(metroCenter),
         routes: RoutePlanner = CountingPlanner(),
         search: PlaceSearch? = FakeSearch(),
+        photos: PlacePhotoStore = FakePhotos(),
     ): HomeViewModel {
         var n = 0
         val vm = HomeViewModel(
@@ -99,6 +104,7 @@ class HomeViewModelTest {
             newId = { "typed-${++n}" },
             search = search,
             findAddresses = true,
+            photos = photos,
         )
         vm.state.first { !it.loading }
         return vm
@@ -328,8 +334,77 @@ class HomeViewModelTest {
 
         override suspend fun place(suggestion: PlaceSuggestion, session: String, newId: String): Place? {
             sessions += session
-            return if (fail) null else Place(newId, suggestion.name, 38.8888, -77.026)
+            return if (fail) null else Place(newId, suggestion.name, 38.8888, -77.026, googlePlaceId = suggestion.id)
         }
+
+        val photosAsked = mutableListOf<String>()
+
+        override suspend fun photo(googlePlaceId: String): PlacePhoto? {
+            photosAsked += googlePlaceId
+            return PlacePhoto(byteArrayOf(1), "A Photographer")
+        }
+    }
+
+    /** Keeps nothing; records what was deleted. */
+    private class FakePhotos : PlacePhotoStore {
+        override val canKeep = true
+        val deleted = mutableListOf<PhotoRef>()
+
+        override suspend fun keep(picked: PlatformFile): PhotoRef? = null
+
+        override suspend fun bytes(ref: PhotoRef): ByteArray? = null
+
+        override suspend fun delete(ref: PhotoRef) {
+            deleted += ref
+        }
+    }
+
+    @Test
+    fun aSearchedPlaceShowsGooglesPhotoUnlessItHasItsOwn() = runTest {
+        val search = FakeSearch()
+        val vm = home(search = search)
+        vm.setQuery("Smithsonian Castle")
+        vm.state.first { it.addresses is AddressSearch.Found }
+        vm.pickAddress(castle)
+        assertEquals("A Photographer", vm.state.first { it.googlePhoto != null }.googlePhoto?.credit)
+        assertEquals(listOf("castle"), search.photosAsked)
+
+        // A saved place with a staff photo never asks Google.
+        val own = Place("own", "Own photo", 38.9, -77.0, PhotoRef("place-photos/own.jpg"), googlePlaceId = "g")
+        vm.select(own)
+        assertNull(vm.state.first { it.selected == own }.googlePhoto)
+        assertEquals(listOf("castle"), search.photosAsked)
+    }
+
+    @Test
+    fun removingAPhotoOrItsPlaceDeletesTheFile() = runTest {
+        val photos = FakePhotos()
+        val vm = home(photos = photos)
+        val ref = PhotoRef("place-photos/a.jpg")
+        val place = Place("saved", "Saved place", 38.9, -77.0, ref)
+        store.save(place)
+        vm.select(place)
+        vm.removePhoto()
+        assertNull(vm.state.first { it.selected?.photo == null }.selected?.photo)
+        assertNull(store.get("saved")?.photo)
+        assertEquals(listOf(ref), photos.deleted)
+
+        val other = PhotoRef("place-photos/b.jpg")
+        store.save(place.copy(photo = other))
+        vm.remove(place.copy(photo = other))
+        vm.state.first { it.selected == null }
+        assertEquals(listOf(ref, other), photos.deleted)
+    }
+
+    @Test
+    fun anUnsavedPlacesPhotoIsDeletedWhenLeftUnsaved() = runTest {
+        val photos = FakePhotos()
+        val vm = home(photos = photos)
+        val ref = PhotoRef("place-photos/c.jpg")
+        vm.select(Place("unsaved", "Not saved", 38.9, -77.0, ref))
+        vm.select(null)
+        vm.state.first { it.selected == null }
+        assertEquals(listOf(ref), photos.deleted)
     }
 
     @Test
@@ -353,7 +428,7 @@ class HomeViewModelTest {
         vm.state.first { it.addresses is AddressSearch.Found }
         vm.pickAddress(castle)
         val picked = vm.state.first { it.selected != null }.selected!!
-        assertEquals(Place(picked.id, "Smithsonian Castle", 38.8888, -77.026), picked)
+        assertEquals(Place(picked.id, "Smithsonian Castle", 38.8888, -77.026, googlePlaceId = "castle"), picked)
         assertEquals(search.asked.single().second, search.sessions.single())
 
         vm.select(null)
