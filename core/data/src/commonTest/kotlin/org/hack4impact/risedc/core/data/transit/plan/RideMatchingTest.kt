@@ -82,6 +82,9 @@ class RideMatchingTest {
         assertEquals(RailLine.SV, railLineOf(null, "SV"))
         assertNull(railLineOf("Metrorail", null))
         assertNull(railLineOf("Blue/Orange", null))
+        // Google's names for DC on 2026-12-07: "Red Line"/"Red", and "Green Line"/"G".
+        assertEquals(RailLine.RD, railLineOf("Red Line", "Red"))
+        assertEquals(RailLine.GR, railLineOf("Green Line", "G"))
         // "or" is a word, not the Orange line, unless it is the whole short name.
         assertEquals(RailLine.RD, railLineOf("Red line to Shady Grove or Glenmont", null))
     }
