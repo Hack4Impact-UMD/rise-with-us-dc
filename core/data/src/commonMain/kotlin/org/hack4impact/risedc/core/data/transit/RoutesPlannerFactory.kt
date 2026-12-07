@@ -14,6 +14,7 @@ class RoutesPlannerFactory internal constructor(
     private val http: HttpClient,
     private val appIdentity: Map<String, String>,
     private val stations: StationRepository,
+    private val arrivals: TransitArrivals,
 ) {
     /** Google Routes with this build's key, or [whenNoKey] when the build has none. */
     fun planner(whenNoKey: RoutePlanner): RoutePlanner =
@@ -31,6 +32,7 @@ class RoutesPlannerFactory internal constructor(
             wmataKey = BuildKonfig.WMATA_API_KEY,
             appIdentity = appIdentity,
             stations = stations::all,
+            lineStations = arrivals::lineStations,
             newId = { Uuid.random().toString() },
         )
     } else {

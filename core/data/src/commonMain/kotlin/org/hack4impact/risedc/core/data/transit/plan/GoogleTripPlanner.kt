@@ -7,10 +7,15 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.ResponseException
 import io.ktor.serialization.ContentConvertException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
+import org.hack4impact.risedc.core.data.model.BusStop
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.Station
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripSource
@@ -42,6 +47,9 @@ internal class GoogleTripPlanner(
     appIdentity: Map<String, String>,
     /** WMATA's station list, one entry per platform code (see StationRepository). */
     private val stations: suspend () -> List<Station>,
+    /** Station codes along a Metro line, terminal to terminal, or null if WMATA couldn't say (TransitArrivals). */
+    private val lineStations: suspend (RailLine) -> List<String>?,
+    private val overallTimeoutMillis: Long = OVERALL_TIMEOUT_MILLIS,
     private val newId: () -> String,
 ) : TripPlanner {
     private val http = httpClient.config {
@@ -57,7 +65,10 @@ internal class GoogleTripPlanner(
         routesKey.isBlank() -> TripPlanResult.Unavailable(Reason.NoKey)
         !WmataServiceArea.contains(origin.lat, origin.lng) || !WmataServiceArea.contains(place.lat, place.lng) ->
             TripPlanResult.Unavailable(Reason.NoRoute)
-        else -> request(origin, place)
+        // Several calls run one after another; past this, "no connection" beats a spinner that never ends. On
+        // Default, so the limit is real time wherever plan() is called from.
+        else -> withContext(Dispatchers.Default) { withTimeoutOrNull(overallTimeoutMillis) { request(origin, place) } }
+            ?: TripPlanResult.Unavailable(Reason.NoNetwork)
     }
 
     // The catch has to be broad because a wasmJs fetch failure is a plain Error; cancellation and bugs are
@@ -117,11 +128,16 @@ internal class GoogleTripPlanner(
             board = details?.stopDetails?.departureStop?.location.toLatLng().orCantFollow(),
             exit = details?.stopDetails?.arrivalStop?.location.toLatLng().orCantFollow(),
             line = details?.transitLine,
+            headsign = details?.headsign,
             stopCount = details?.stopCount,
             waitMinutes = waitSeconds?.let(::minutesFor),
             minutes = minutesFor(step.seconds()),
             meters = (step.distanceMeters ?: 0).coerceAtLeast(0),
         )
+        // Another agency's bus (DASH, Ride On, ART, ...) can't be matched to WMATA's stops. A reply without
+        // agencies is let through: the stop matching below still has to fit.
+        val agencies = ride.line?.agencies.orEmpty()
+        if (agencies.isNotEmpty() && agencies.none { it.isWmata() }) throw PlanFailure(Reason.CantFollow)
         return when (ride.line?.vehicle?.type.orEmpty()) {
             in BUS_TYPES -> bus(ride)
             in RAIL_TYPES -> rail(ride)
@@ -132,15 +148,28 @@ internal class GoogleTripPlanner(
     private suspend fun bus(ride: Ride): List<TripStep> {
         val nearBoard = wmata.stopsNear(ride.board, BUS_STOP_RADIUS_METERS)
         val nearExit = wmata.stopsNear(ride.exit, BUS_STOP_RADIUS_METERS)
-        val routeId = busRouteId(ride.line?.nameShort ?: ride.line?.name, nearBoard, nearExit).orCantFollow()
-        val stops = sliceRide(
-            wmata.routeDetails(routeId),
-            idsByDistance(nearBoard, ride.board),
-            idsByDistance(nearExit, ride.exit),
-            ride.stopCount,
-        ).orCantFollow()
+        val route = busRouteId(ride.line?.nameShort ?: ride.line?.name, nearBoard, nearExit).orCantFollow()
+        val boardIds = idsByDistance(nearBoard, ride.board)
+        val exitIds = idsByDistance(nearExit, ride.exit)
+        // The route as named, then its variants (other stop patterns), keeping the one closest to Google's count.
+        val gap = { stops: List<BusStop> -> stopCountGap(stops, ride.stopCount) }
+        val best = (listOf(route.id) + variantsAtBothEnds(route.id, nearBoard, nearExit))
+            .fold<String, List<BusStop>?>(null) { best, id ->
+                if (best != null && gap(best) == 0) return@fold best
+                val slice = sliceRide(wmata.routeDetails(id), boardIds, exitIds, ride.stopCount)
+                listOfNotNull(best, slice).minByOrNull(gap)
+            }
+        val stops = best.orCantFollow()
+        // A wrong count would show a wrong "stops to go" all ride, and a route picked only because it serves
+        // both ends has to be confirmed by the count.
+        val confirmed = if (route.byName) {
+            stopCountGap(stops, ride.stopCount) <= BUS_STOP_COUNT_TOLERANCE
+        } else {
+            ride.stopCount != null && stopCountGap(stops, ride.stopCount) == 0
+        }
+        if (!confirmed) throw PlanFailure(Reason.CantFollow)
         return listOf(
-            TripStep.WaitBus(stops.first(), routeId, minutes = ride.waitMinutes, meters = 0),
+            TripStep.WaitBus(stops.first(), route.id, minutes = ride.waitMinutes, meters = 0),
             TripStep.RideBus(stops, stops.last(), minutes = ride.minutes, meters = ride.meters),
         )
     }
@@ -150,7 +179,10 @@ internal class GoogleTripPlanner(
         val line = railLineOf(ride.line?.name, ride.line?.nameShort).orCantFollow()
         val from = all.platformNear(ride.board, line, STATION_RADIUS_METERS).orCantFollow()
         val to = all.platformNear(ride.exit, line, STATION_RADIUS_METERS).orCantFollow()
-        val ridden = railRide(wmata.linePath(line).orCantFollow(), from.code, to.code, all).orCantFollow()
+        val path = lineStations(line) ?: throw PlanFailure(Reason.NoNetwork)
+        val ridden = railRide(path, from.code, to.code, all, ride.headsign).orCantFollow()
+        // Every Metro train stops at every station, so the counts must agree exactly.
+        if (stopCountGap(ridden.stops, ride.stopCount) != 0) throw PlanFailure(Reason.CantFollow)
         return listOf(
             TripStep.WaitRail(ridden.stops.first(), line, ridden.toward, minutes = ride.waitMinutes, meters = 0),
             TripStep.RideRail(ridden.stops, ridden.stops.last(), minutes = ride.minutes, meters = ride.meters),
@@ -162,6 +194,7 @@ internal class GoogleTripPlanner(
         val board: LatLng,
         val exit: LatLng,
         val line: ApiTransitLine?,
+        val headsign: String?,
         val stopCount: Int?,
         val waitMinutes: Int?,
         val minutes: Int,
@@ -172,6 +205,10 @@ internal class GoogleTripPlanner(
 
     private companion object {
         const val TIMEOUT_MILLIS = 15_000L
+        const val OVERALL_TIMEOUT_MILLIS = 30_000L
+
+        /** WMATA's list and Google's count can differ by a stop or two (timing points, a moved stop). */
+        const val BUS_STOP_COUNT_TOLERANCE = 1
 
         /** Google's stop and WMATA's are the same GTFS stop, so they should be meters apart. */
         const val BUS_STOP_RADIUS_METERS = 100

@@ -11,14 +11,14 @@ import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import org.hack4impact.risedc.core.data.model.LatLng
-import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
 
 /**
- * The WMATA data a planned trip needs that Google doesn't give: every stop on a ride. Endpoints and JSON
- * shapes are from WMATA's developer docs (Bus Route and Stop Methods, Rail Station Information) and match
- * [org.hack4impact.risedc.core.data.transit.TransitArrivals], which already calls jLines and jPath.
+ * The WMATA bus data a planned trip needs that Google doesn't give: every stop on a ride. developer.wmata.com
+ * refused automated fetches, so the JSON shapes are from a copy of WMATA's Bus Route OpenAPI description and a
+ * client library's docs (task 21); fix the DTOs below if a live reply differs. Rail lines come from
+ * [org.hack4impact.risedc.core.data.transit.TransitArrivals.lineStations].
  *
  * [stopsNear] sends a stop's position (Google's boarding or exit stop), never the person's.
  *
@@ -41,23 +41,6 @@ internal class WmataRouteData(private val http: HttpClient, private val apiKey: 
             .apply { parameters.append("RouteID", routeId) }
             .buildString()
         return get(url, WmataRouteDetails.serializer())
-    }
-
-    /**
-     * Every station code on [line], from its start terminal to its end terminal (Rail.svc jLines, then jPath
-     * between the two). Null if WMATA doesn't list the line.
-     */
-    suspend fun linePath(line: RailLine): List<String>? {
-        val info = get("$BASE_URL/Rail.svc/json/jLines", WmataLinesResponse.serializer()).lines
-            .firstOrNull { it.lineCode == line.name } ?: return null
-        val url = URLBuilder("$BASE_URL/Rail.svc/json/jPath").apply {
-            parameters.append("FromStationCode", info.startStationCode)
-            parameters.append("ToStationCode", info.endStationCode)
-        }.buildString()
-        return get(url, WmataPathResponse.serializer()).path
-            .sortedBy { it.seqNum }
-            .map { it.stationCode }
-            .takeIf { it.isNotEmpty() }
     }
 
     private suspend fun <T> get(url: String, deserializer: DeserializationStrategy<T>): T {
@@ -102,23 +85,4 @@ internal data class WmataRouteDetails(
 internal data class WmataDirection(
     @SerialName("DirectionNum") val directionNum: String = "",
     @SerialName("Stops") val stops: List<WmataStop> = emptyList(),
-)
-
-@Serializable
-private data class WmataLinesResponse(@SerialName("Lines") val lines: List<WmataLine> = emptyList())
-
-@Serializable
-private data class WmataLine(
-    @SerialName("LineCode") val lineCode: String = "",
-    @SerialName("StartStationCode") val startStationCode: String = "",
-    @SerialName("EndStationCode") val endStationCode: String = "",
-)
-
-@Serializable
-private data class WmataPathResponse(@SerialName("Path") val path: List<WmataPathStation> = emptyList())
-
-@Serializable
-private data class WmataPathStation(
-    @SerialName("StationCode") val stationCode: String = "",
-    @SerialName("SeqNum") val seqNum: Int = 0,
 )

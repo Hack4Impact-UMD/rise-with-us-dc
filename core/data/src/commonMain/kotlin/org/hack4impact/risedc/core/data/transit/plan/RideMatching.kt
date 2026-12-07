@@ -13,18 +13,32 @@ private val VARIANT = Regex("""v\d+$""")
 /** [routeId] without its variant suffix: "D10v1" is "D10". */
 internal fun baseRoute(routeId: String): String = routeId.replace(VARIANT, "")
 
+/** The WMATA bus route for a ride; [byName] is false when it was picked only as the one route serving both ends. */
+internal data class BusRoute(val id: String, val byName: Boolean)
+
 /**
  * WMATA's id for the bus route Google named [googleName], given the stops near the boarding and exit points.
  * Only routes that serve both ends count. Google's name wins when WMATA lists it (in WMATA's spelling);
- * otherwise, if exactly one route serves both ends, that is the bus (WMATA renamed many routes in 2025, and
- * the name on the bus is WMATA's). Null when it can't tell.
+ * otherwise, if exactly one route serves both ends, that may be the bus under its new name (WMATA renamed many
+ * routes in 2025), so the caller must confirm it by the stop count. Null when it can't tell.
  */
-internal fun busRouteId(googleName: String?, nearBoard: List<WmataStop>, nearExit: List<WmataStop>): String? {
+internal fun busRouteId(googleName: String?, nearBoard: List<WmataStop>, nearExit: List<WmataStop>): BusRoute? {
     fun routesAt(stops: List<WmataStop>) = stops.flatMap { it.routes }.map(::baseRoute).toSet()
     val both = routesAt(nearBoard) intersect routesAt(nearExit)
-    return both.firstOrNull { googleName != null && it.equals(googleName.trim(), ignoreCase = true) }
-        ?: both.singleOrNull()
+    val named = both.firstOrNull { googleName != null && it.equals(googleName.trim(), ignoreCase = true) }
+    return named?.let { BusRoute(it, byName = true) } ?: both.singleOrNull()?.let { BusRoute(it, byName = false) }
 }
+
+/** The variants of [routeId] (e.g. "D10v1") listed at both ends: other stop patterns the bus may run. */
+internal fun variantsAtBothEnds(routeId: String, nearBoard: List<WmataStop>, nearExit: List<WmataStop>): List<String> {
+    fun variantsAt(stops: List<WmataStop>) =
+        stops.flatMap { it.routes }.filter { it != routeId && baseRoute(it) == routeId }.toSet()
+    return (variantsAt(nearBoard) intersect variantsAt(nearExit)).sorted()
+}
+
+/** How far a ride of [stops] is from Google's [googleStopCount] (which leaves out the boarding stop); 0 if unknown. */
+internal fun stopCountGap(stops: List<*>, googleStopCount: Int?): Int =
+    googleStopCount?.let { abs(stops.size - 1 - it) } ?: 0
 
 /**
  * The stops ridden on one route, from a stop in [boardIds] to a later stop in [exitIds], in travel order.
@@ -40,9 +54,7 @@ internal fun sliceRide(
     googleStopCount: Int?,
 ): List<BusStop>? = listOfNotNull(route.direction0, route.direction1)
     .mapNotNull { direction -> direction.slice(boardIds, exitIds) }
-    .minWithOrNull(
-        compareBy<List<WmataStop>>({ slice -> googleStopCount?.let { abs(slice.size - 1 - it) } ?: 0 }, { it.size }),
-    )
+    .minWithOrNull(compareBy<List<WmataStop>>({ stopCountGap(it, googleStopCount) }, { it.size }))
     ?.map { it.toBusStop() ?: return null }
 
 private fun WmataDirection.slice(boardIds: List<String>, exitIds: List<String>): List<WmataStop>? {
@@ -73,11 +85,13 @@ internal fun idsByDistance(stops: List<WmataStop>, point: LatLng): List<String> 
 
 /**
  * The Metro line Google named. Google's names aren't confirmed for DC, so this looks for the color word
- * ("Red", "Red Line") or a WMATA line code in either name; null if neither names exactly one line.
+ * ("Red", "Red Line") in either name, or a WMATA line code ("RD") as the whole short name; null if that doesn't
+ * name exactly one line. Codes are only taken from the short name: "or" is also an English word.
  */
 internal fun railLineOf(name: String?, nameShort: String?): RailLine? {
     val words = listOfNotNull(name, nameShort).flatMap { it.lowercase().split(Regex("""\W+""")) }.toSet()
-    val found = RailLine.entries.filter { line -> line.name.lowercase() in words || LINE_WORDS.getValue(line) in words }
+    val code = nameShort?.trim()?.uppercase()
+    val found = RailLine.entries.filter { line -> line.name == code || LINE_WORDS.getValue(line) in words }
     return found.singleOrNull()
 }
 
@@ -103,9 +117,16 @@ internal fun List<Station>.platformNear(point: LatLng, line: RailLine, radiusMet
 
 /**
  * The stations ridden from [board] to [exit] on a line whose stations, terminal to terminal, are [path], and
- * the terminal the train is heading to. Null if either isn't on the path, or a station isn't in [stations].
+ * where the train is heading: the station past [exit] that Google's [headsign] names (a train can end before
+ * the terminal), or else the terminal. Null if either isn't on the path, or a station isn't in [stations].
  */
-internal fun railRide(path: List<String>, board: String, exit: String, stations: List<Station>): RailRide? {
+internal fun railRide(
+    path: List<String>,
+    board: String,
+    exit: String,
+    stations: List<Station>,
+    headsign: String? = null,
+): RailRide? {
     val from = path.indexOf(board)
     val to = path.indexOf(exit)
     if (from < 0 || to < 0 || from == to) return null
@@ -113,7 +134,12 @@ internal fun railRide(path: List<String>, board: String, exit: String, stations:
     val codes = if (forward) path.subList(from, to + 1) else path.subList(to, from + 1).reversed()
     val byCode = stations.associateBy { it.code }
     val stops = codes.mapNotNull { byCode[it] }.takeIf { it.size == codes.size }
-    val toward = byCode[if (forward) path.last() else path.first()]
+    val ahead = (if (forward) path.subList(to + 1, path.size) else path.subList(0, to).reversed()).mapNotNull {
+        byCode[it]
+    }
+
+    val toward = ahead.namedBy(headsign)
+        ?: byCode[if (forward) path.last() else path.first()]
     return if (stops != null && toward != null) RailRide(stops, toward) else null
 }
 

@@ -17,7 +17,7 @@ class RideMatchingTest {
     fun googlesRouteNameIsUsedInWmatasSpellingWhenBothEndsServeIt() {
         val board = listOf(stopAt("1", "D10", "D10v1", "32"))
         val exit = listOf(stopAt("2", "D10", "V4"))
-        assertEquals("D10", busRouteId("d10", board, exit))
+        assertEquals(BusRoute("D10", byName = true), busRouteId("d10", board, exit))
     }
 
     @Test
@@ -25,7 +25,7 @@ class RideMatchingTest {
         // Google still says the old name; WMATA lists only the new one at both ends.
         val board = listOf(stopAt("1", "C61", "32"))
         val exit = listOf(stopAt("2", "C61v1", "V4"))
-        assertEquals("C61", busRouteId("D6", board, exit))
+        assertEquals(BusRoute("C61", byName = false), busRouteId("D6", board, exit))
     }
 
     @Test
@@ -82,6 +82,8 @@ class RideMatchingTest {
         assertEquals(RailLine.SV, railLineOf(null, "SV"))
         assertNull(railLineOf("Metrorail", null))
         assertNull(railLineOf("Blue/Orange", null))
+        // "or" is a word, not the Orange line, unless it is the whole short name.
+        assertEquals(RailLine.RD, railLineOf("Red line to Shady Grove or Glenmont", null))
     }
 
     @Test
@@ -102,5 +104,21 @@ class RideMatchingTest {
         assertEquals(listOf("D06", "D05", "D04"), west?.stops?.map { it.code })
         assertEquals("K08", west?.toward?.code)
         assertNull(railRide(path, "D04", "A01", BundledStations.all))
+    }
+
+    @Test
+    fun aHeadsignPastTheExitNamesWhereTheTrainEnds() {
+        val path = listOf("K08", "C05", "D01", "D04", "D05", "D06", "D09", "D13")
+        assertEquals("D09", railRide(path, "D04", "D05", BundledStations.all, "Minnesota Ave")?.toward?.code)
+        // A headsign that names nothing ahead (or a station behind) falls back to the terminal.
+        assertEquals("D13", railRide(path, "D04", "D05", BundledStations.all, "Somewhere Else")?.toward?.code)
+        assertEquals("D13", railRide(path, "D04", "D05", BundledStations.all, "Vienna")?.toward?.code)
+    }
+
+    @Test
+    fun variantsAreTheRoutesOtherPatternsAtBothEnds() {
+        val board = listOf(stopAt("1", "D10", "D10v1", "D10v2"))
+        val exit = listOf(stopAt("2", "D10", "D10v1"))
+        assertEquals(listOf("D10v1"), variantsAtBothEnds("D10", board, exit))
     }
 }

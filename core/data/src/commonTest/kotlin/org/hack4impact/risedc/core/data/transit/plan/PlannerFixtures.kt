@@ -2,6 +2,7 @@ package org.hack4impact.risedc.core.data.transit.plan
 
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.model.RailLine
 
 /*
  * Hand-written replies in the shapes Google Routes v2 (computeRoutes) and WMATA document, for a trip between
@@ -59,7 +60,12 @@ const val WALK_TO_RAIL = """{
   "navigationInstruction": {"maneuver": "TURN_RIGHT", "instructions": "Turn right onto 3rd St SW\nDestination will be on the left"}
 }"""
 
-fun railRideStep(vehicle: String = "SUBWAY", lineName: String = "Orange Line") = """{
+fun railRideStep(
+    vehicle: String = "SUBWAY",
+    lineName: String = "Orange Line",
+    stopCount: Int = 2,
+    headsign: String = "New Carrollton",
+) = """{
   "travelMode": "TRANSIT",
   "distanceMeters": 1782,
   "staticDuration": "240s",
@@ -72,9 +78,9 @@ fun railRideStep(vehicle: String = "SUBWAY", lineName: String = "Orange Line") =
       "arrivalStop": {"name": "Eastern Market", "location": $EASTERN_MARKET_STATION},
       "arrivalTime": "2026-12-07T15:23:00Z"
     },
-    "headsign": "New Carrollton",
+    "headsign": "$headsign",
     "transitLine": {"name": "$lineName", "color": "#ed8b00", "vehicle": {"name": {"text": "Subway"}, "type": "$vehicle"}},
-    "stopCount": 2
+    "stopCount": $stopCount
   }
 }"""
 
@@ -144,16 +150,23 @@ val D10_DETAILS = """{
     "Shape": [], "Stops": [${D10_WEST.joinToString(",")}]}
 }"""
 
-const val LINES = """{"Lines":[
-  {"DisplayName":"Orange","EndStationCode":"D13","InternalDestination1":"","InternalDestination2":"","LineCode":"OR","StartStationCode":"K08"},
-  {"DisplayName":"Red","EndStationCode":"B11","InternalDestination1":"A11","InternalDestination2":"B08","LineCode":"RD","StartStationCode":"A15"}
-]}"""
+/** The D10v1 pattern: fewer stops between the same two. Made up, to test picking a variant. */
+val D10V1_DETAILS = """{
+  "RouteID": "D10v1",
+  "Direction0": {"DirectionNum": "0", "Stops": [${D10_EAST[1]},${D10_EAST[4]},${D10_EAST[6]}]},
+  "Direction1": {"DirectionNum": "1", "Stops": [${D10_WEST.joinToString(",")}]}
+}"""
+
+private val D10_EAST_EXIT_WITH_VARIANT =
+    stop("1000729", "Independence Av SW+3 St SW", 38.88745, -77.016068, "\"D10\",\"D10v1\"")
+
+/** As above, with D10v1 listed at both ends. */
+val STOPS_NEAR_BOARD_WITH_VARIANT = """{"Stops":[${D10_EAST[1]}]}"""
+val STOPS_NEAR_EXIT_WITH_VARIANT = """{"Stops":[$D10_EAST_EXIT_WITH_VARIANT]}"""
 
 // Shortened: the real Orange line has every K and C station between Vienna and Federal Triangle.
 private val ORANGE = listOf("K08", "C05", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D13")
 
-val ORANGE_PATH = """{"Path":[${
-    ORANGE.mapIndexed { i, code ->
-        """{"DistanceToPrev":0,"LineCode":"OR","SeqNum":${i + 1},"StationCode":"$code","StationName":""}"""
-    }.joinToString(",")
-}]}"""
+/** Stands in for TransitArrivals.lineStations: WMATA's Orange line path, and no other line. */
+@Suppress("RedundantSuspendModifier")
+suspend fun orangeOnly(line: RailLine): List<String>? = ORANGE.takeIf { line == RailLine.OR }

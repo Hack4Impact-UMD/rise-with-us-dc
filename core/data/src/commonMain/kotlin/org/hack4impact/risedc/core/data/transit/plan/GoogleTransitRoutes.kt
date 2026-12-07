@@ -12,6 +12,8 @@ import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.isValidCoordinate
+import org.hack4impact.risedc.core.data.transit.METRO_TRAVEL_MODES
+import org.hack4impact.risedc.core.data.transit.ROUTES_URL
 import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
 
 /**
@@ -27,7 +29,7 @@ internal class GoogleTransitRoutes(
     private val appIdentity: Map<String, String>,
 ) {
     suspend fun route(origin: LatLng, destination: LatLng): ApiRoute? {
-        val response = http.post(URL) {
+        val response = http.post(ROUTES_URL) {
             expectSuccess = false
             header("X-Goog-Api-Key", apiKey)
             appIdentity.forEach { (name, value) -> header(name, value) }
@@ -38,17 +40,16 @@ internal class GoogleTransitRoutes(
                     origin = ApiWaypoint(ApiLocation(ApiLatLng(origin.lat, origin.lng))),
                     destination = ApiWaypoint(ApiLocation(ApiLatLng(destination.lat, destination.lng))),
                     travelMode = "TRANSIT",
-                    transitPreferences = ApiTransitPreferences(allowedTravelModes = listOf("BUS", "SUBWAY")),
+                    transitPreferences = ApiTransitPreferences(allowedTravelModes = METRO_TRAVEL_MODES),
                 ),
             )
         }
-        if (!response.status.isSuccess()) throw PlanFailure(Reason.BadResponse)
+        if (!response.status.isSuccess()) throw PlanFailure(Reason.BadResponse) // including 429 (quota)
         // An empty reply ({}) is how Routes says there is no transit route.
         return response.body<ApiRoutesResponse>().routes.firstOrNull()
     }
 
     private companion object {
-        const val URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
         private const val STEP = "routes.legs.steps"
 
         // Only what the trip needs: each step's mode, instruction, end, distance, time and ride details,
@@ -62,6 +63,8 @@ internal class GoogleTransitRoutes(
             "$STEP.distanceMeters",
             "$STEP.staticDuration",
             "$STEP.transitDetails",
+            // transitDetails covers transitLine, but agencies is named so a narrower mask can't drop it.
+            "$STEP.transitDetails.transitLine.agencies",
         ).joinToString(",")
     }
 }
@@ -137,11 +140,22 @@ internal data class ApiTransitStop(val name: String? = null, val location: ApiLo
 /** [color] is a hex string like "#bf0d3e". */
 @Serializable
 internal data class ApiTransitLine(
+    val agencies: List<ApiTransitAgency> = emptyList(),
     val name: String? = null,
     val nameShort: String? = null,
     val color: String? = null,
     val vehicle: ApiTransitVehicle? = null,
 )
+
+/** TransitAgency. */
+@Serializable
+internal data class ApiTransitAgency(val name: String? = null, val uri: String? = null)
+
+/** True for WMATA (Metrobus, Metrorail), by its web address or name. */
+internal fun ApiTransitAgency.isWmata(): Boolean = uri?.contains("wmata.com", ignoreCase = true) == true ||
+    name?.let { WMATA_NAME.containsMatchIn(it) } == true
+
+private val WMATA_NAME = Regex("WMATA|Metrobus|Metrorail|Washington Metropolitan Area Transit", RegexOption.IGNORE_CASE)
 
 /** [type] is a TransitVehicleType, e.g. BUS or SUBWAY. */
 @Serializable

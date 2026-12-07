@@ -12,6 +12,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import org.hack4impact.risedc.core.data.model.LatLng
@@ -40,7 +41,9 @@ class GoogleTripPlannerTest {
     /** A fake Google and WMATA, answering by path. Records every request. */
     private class Fake(var google: String) {
         var stopsNearBoard = STOPS_NEAR_BOARD
+        var stopsNearExit = STOPS_NEAR_EXIT
         var routeDetails = D10_DETAILS
+        val routeDetailsById = mutableMapOf<String, String>()
         val requests = mutableListOf<HttpRequestData>()
         var failWith: Throwable? = null
     }
@@ -57,7 +60,9 @@ class GoogleTripPlannerTest {
             install(ContentNegotiation) { json(RiseJson) }
             expectSuccess = true
         }
-        return GoogleTripPlanner(client, routesKey, wmataKey, emptyMap(), { BundledStations.all }, { "new-id" })
+        return GoogleTripPlanner(client, routesKey, wmataKey, emptyMap(), { BundledStations.all }, ::orangeOnly) {
+            "new-id"
+        }
     }
 
     private fun MockRequestHandleScope.handle(fake: Fake, request: HttpRequestData): HttpResponseData {
@@ -67,10 +72,9 @@ class GoogleTripPlannerTest {
         val body = when {
             path.endsWith("computeRoutes") -> fake.google
             path.endsWith("jStops") ->
-                if (request.url.parameters["Lat"] == "38.895071") fake.stopsNearBoard else STOPS_NEAR_EXIT
-            path.endsWith("jRouteDetails") -> fake.routeDetails
-            path.endsWith("jLines") -> LINES
-            path.endsWith("jPath") -> ORANGE_PATH
+                if (request.url.parameters["Lat"] == "38.895071") fake.stopsNearBoard else fake.stopsNearExit
+            path.endsWith("jRouteDetails") -> fake.routeDetailsById[request.url.parameters["RouteID"]]
+                ?: fake.routeDetails
             else -> return respond("not found", HttpStatusCode.NotFound)
         }
         return respond(body, HttpStatusCode.OK, jsonHeaders)
@@ -202,9 +206,93 @@ class GoogleTripPlannerTest {
     }
 
     @Test
-    fun aStopCountMismatchStillPlansWithWmatasStops() = runTest {
-        val trip = planned(Fake(routes("960s", WALK_TO_BUS, busRide(stopCount = 9), WALK_TO_RAIL)))
+    fun aStopCountOffByOneStillPlansWithWmatasStops() = runTest {
+        val trip = planned(Fake(routes("960s", WALK_TO_BUS, busRide(stopCount = 6), WALK_TO_RAIL)))
         assertEquals(6, assertIs<TripStep.RideBus>(trip.steps[2]).stops.size)
+    }
+
+    @Test
+    fun aStopCountFarFromWmatasCantBeFollowed() = runTest {
+        // A wrong "stops to go" all ride is worse than asking staff.
+        assertEquals(
+            TripPlanResult.Unavailable(Reason.CantFollow),
+            planner(Fake(routes("960s", WALK_TO_BUS, busRide(stopCount = 9), WALK_TO_RAIL)))
+                .plan(FREEDOM_PLAZA, EASTERN_MARKET),
+        )
+    }
+
+    @Test
+    fun aVariantThatFitsGooglesCountIsUsed() = runTest {
+        // D10 runs 5 stops here, but Google counts 2: the D10v1 pattern (fewer stops) is the bus Google means.
+        val fake = Fake(routes("960s", WALK_TO_BUS, busRide(stopCount = 2), WALK_TO_RAIL)).apply {
+            stopsNearBoard = STOPS_NEAR_BOARD_WITH_VARIANT
+            stopsNearExit = STOPS_NEAR_EXIT_WITH_VARIANT
+            routeDetailsById["D10v1"] = D10V1_DETAILS
+        }
+        val ride = assertIs<TripStep.RideBus>(planned(fake).steps[2])
+        assertEquals(listOf("1000976", "1000889", "1000729"), ride.stops.map { it.id })
+        assertEquals("D10", assertIs<TripStep.WaitBus>(planned(fake).steps[1]).route)
+    }
+
+    @Test
+    fun anotherAgencysBusCantBeFollowed() = runTest {
+        val dash =
+            busRide(line = """"nameShort": "D10", "agencies": [{"name": "DASH", "uri": "https://www.dashbus.com"}]""")
+        assertEquals(
+            TripPlanResult.Unavailable(Reason.CantFollow),
+            planner(Fake(routes("960s", WALK_TO_BUS, dash, WALK_TO_RAIL))).plan(FREEDOM_PLAZA, EASTERN_MARKET),
+        )
+        val metrobus = busRide(
+            line = """"nameShort": "D10", "agencies": [{"name": "Metrobus", "uri": "https://www.wmata.com"}]""",
+        )
+        assertIs<TripPlanResult.Planned>(
+            planner(Fake(routes("960s", WALK_TO_BUS, metrobus, WALK_TO_RAIL))).plan(FREEDOM_PLAZA, EASTERN_MARKET),
+        )
+    }
+
+    @Test
+    fun aRouteFoundOnlyByServingBothEndsNeedsTheExactCount() = runTest {
+        val renamed = """"nameShort": "OLD1""""
+        assertIs<TripPlanResult.Planned>(
+            planner(Fake(routes("960s", WALK_TO_BUS, busRide(line = renamed), WALK_TO_RAIL)))
+                .plan(FREEDOM_PLAZA, EASTERN_MARKET),
+        )
+        assertEquals(
+            TripPlanResult.Unavailable(Reason.CantFollow),
+            planner(Fake(routes("960s", WALK_TO_BUS, busRide(stopCount = 6, line = renamed), WALK_TO_RAIL)))
+                .plan(FREEDOM_PLAZA, EASTERN_MARKET),
+        )
+    }
+
+    @Test
+    fun aRailRideMustMatchGooglesStationCount() = runTest {
+        assertEquals(
+            TripPlanResult.Unavailable(Reason.CantFollow),
+            planner(Fake(routes("900s", WALK_TO_RAIL, railRideStep(stopCount = 3), WALK_TO_PLACE)))
+                .plan(FREEDOM_PLAZA, EASTERN_MARKET),
+        )
+    }
+
+    @Test
+    fun aTrainEndingEarlyIsNamedByItsHeadsign() = runTest {
+        val trip = planned(Fake(routes("900s", WALK_TO_RAIL, railRideStep(headsign = "Minnesota Ave"), WALK_TO_PLACE)))
+        assertEquals("D09", assertIs<TripStep.WaitRail>(trip.steps[1]).toward.code)
+    }
+
+    @Test
+    fun aSlowNetworkGivesUpAfterTheOverallLimit() = runTest {
+        val engine = MockEngine { awaitCancellation() }
+        val client = HttpClient(engine) { install(ContentNegotiation) { json(RiseJson) } }
+        val stuck = GoogleTripPlanner(
+            client,
+            "key",
+            "key",
+            emptyMap(),
+            { BundledStations.all },
+            ::orangeOnly,
+            overallTimeoutMillis = 200,
+        ) { "id" }
+        assertEquals(TripPlanResult.Unavailable(Reason.NoNetwork), stuck.plan(FREEDOM_PLAZA, EASTERN_MARKET))
     }
 
     @Test
@@ -306,7 +394,8 @@ class GoogleTripPlannerTest {
             install(ContentNegotiation) { json(RiseJson) }
             expectSuccess = true
         }
-        val limited = GoogleTripPlanner(client, "key", "key", emptyMap(), { BundledStations.all }, { "id" })
+        val limited =
+            GoogleTripPlanner(client, "key", "key", emptyMap(), { BundledStations.all }, ::orangeOnly) { "id" }
         assertEquals(TripPlanResult.Unavailable(Reason.BadResponse), limited.plan(FREEDOM_PLAZA, EASTERN_MARKET))
     }
 }
