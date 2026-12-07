@@ -7,13 +7,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.hack4impact.risedc.core.ui.placeholder.PlaceholderScreen
+import org.hack4impact.risedc.recipes.cookbook.cookbookGraph
 import org.hack4impact.risedc.recipes.groceries.groceriesGraph
 import org.hack4impact.risedc.recipes.home.HomeScreen
 
 // Sample argument so the placeholder graph can be clicked through before real data exists.
 private const val SAMPLE_RECIPE_ID = "sample"
 
-/** The Recipes nav graph. Every destination is a placeholder; swap in real screens as they land. */
+/** The Recipes nav graph. Placeholders remain for screens not built yet; swap in real screens as they land. */
 @Composable
 fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
     val back: () -> Unit = { navController.popBackStack() }
@@ -24,13 +25,11 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
                 onCreateRecipeClick = { navController.navigate(RecipesRoute.Snap) },
                 onRecipesClick = { navController.navigate(RecipesRoute.Library) },
                 onGroceriesClick = { navController.navigate(RecipesRoute.GroceriesHome) },
-                onAddRecipeClick = { navController.navigate(RecipesRoute.AddRecipe) },
+                onAddRecipeClick = { navController.navigate(RecipesRoute.Cookbook) },
                 onSettingsClick = { navController.navigate(RecipesRoute.StaffSettings) },
             )
         }
-        composable<RecipesRoute.AddRecipe> {
-            PlaceholderScreen(title = "Add Recipe", onBack = back)
-        }
+        cookbookGraph(navController)
         composable<RecipesRoute.Library> {
             PlaceholderScreen(
                 title = "Library",
