@@ -5,6 +5,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -12,10 +13,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
-import org.hack4impact.risedc.core.data.transit.LatLng
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
@@ -44,6 +45,8 @@ class HomeViewModelTest {
 
         /** When set, lookups wait for it, so a test can act while the position is still being found. */
         var gate: CompletableDeferred<Unit>? = null
+
+        override fun locationUpdates() = emptyFlow<LocationResult>()
 
         override suspend fun currentLocation(): LocationResult {
             calls++

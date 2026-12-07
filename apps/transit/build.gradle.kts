@@ -5,7 +5,6 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            // System back on Home's place sheet (NavigationBackHandler).
             implementation(libs.navigationevent.compose)
         }
         androidMain.dependencies {

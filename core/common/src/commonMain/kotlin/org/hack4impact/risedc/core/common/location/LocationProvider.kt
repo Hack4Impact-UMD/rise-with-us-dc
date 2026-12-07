@@ -1,5 +1,7 @@
 package org.hack4impact.risedc.core.common.location
 
+import kotlinx.coroutines.flow.Flow
+
 interface LocationProvider {
     /**
      * Gets the current location with a 30-second timeout.
@@ -11,6 +13,13 @@ interface LocationProvider {
      * Coarse-only access returns [LocationResult.ApproximateOnly].
      */
     suspend fun currentLocation(): LocationResult
+
+    /**
+     * High-accuracy foreground updates, about every 2 seconds, while collected. A failed fix emits
+     * [LocationResult.Unavailable.Reason.NoFix] and updates continue; any other failure is emitted and the
+     * flow completes. Never log or save a result.
+     */
+    fun locationUpdates(): Flow<LocationResult>
 }
 
 sealed interface LocationResult {

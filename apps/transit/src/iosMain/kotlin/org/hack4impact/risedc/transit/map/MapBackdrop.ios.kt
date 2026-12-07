@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
-import org.hack4impact.risedc.core.data.transit.LatLng
+import org.hack4impact.risedc.core.data.model.LatLng
 import platform.CoreLocation.CLLocationCoordinate2DMake
 import platform.MapKit.MKMapPointForCoordinate
 import platform.MapKit.MKMapPointsPerMeterAtLatitude

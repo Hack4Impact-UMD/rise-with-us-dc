@@ -2,17 +2,32 @@ package org.hack4impact.risedc.transit.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.launch
+import org.hack4impact.risedc.core.data.transit.TripCheckpoint
+import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
+import org.hack4impact.risedc.core.data.transit.TripStore
 import org.hack4impact.risedc.core.ui.placeholder.PlaceholderScreen
 import org.hack4impact.risedc.transit.dev.DevScreen
 import org.hack4impact.risedc.transit.home.HomeActions
 import org.hack4impact.risedc.transit.home.HomeScreen
 import org.hack4impact.risedc.transit.home.HomeViewModel
+import org.hack4impact.risedc.transit.trip.TripHelpScreen
+import org.hack4impact.risedc.transit.trip.TripSession
+import org.hack4impact.risedc.transit.trip.TripStepScreen
+import org.hack4impact.risedc.transit.trip.YouMadeItScreen
+import org.hack4impact.risedc.transit.trip.load
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 // Sample arguments so the placeholder graph can be clicked through before real data exists.
@@ -20,18 +35,47 @@ private const val SAMPLE_TRIP_ID = "sample-trip"
 private const val SAMPLE_PLACE_ID = "sample-place"
 
 /**
- * The Transit nav graph. Home is real; the rest are placeholders until their screens land.
+ * The Transit nav graph. Home and the trip are real; the rest are placeholders until their screens land.
  *
  * @param staffMode see [org.hack4impact.risedc.transit.TransitApp].
  */
 @Composable
 fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememberNavController()) {
     val back: () -> Unit = { navController.popBackStack() }
+    val session = koinInject<TripSession>()
+    val trips = koinInject<TripStore>()
+    val scope = rememberCoroutineScope()
+
+    // The app's own lifecycle (outside the NavHost): a trip only uses location while the app is visible.
+    LifecycleStartEffect(session) {
+        session.setInForeground(true)
+        onStopOrDispose { session.setInForeground(false) }
+    }
+
+    // Follows the trip from [checkpoint] (if it still fits) and opens the step the session starts on.
+    fun openTrip(tripId: String, checkpoint: TripCheckpoint?, onMissing: () -> Unit = {}) {
+        scope.launch {
+            val trip = trips.load(tripId) ?: return@launch onMissing()
+            session.start(trip, checkpoint)
+            val index = session.active.value?.progress?.stepIndex ?: 0
+            navController.navigate(TransitRoute.TripStep(trip.id, index)) { launchSingleTop = true }
+        }
+    }
 
     NavHost(navController = navController, startDestination = TransitRoute.Home) {
         composable<TransitRoute.Home> {
             val viewModel = koinViewModel<HomeViewModel>()
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val checkpoints = koinInject<TripCheckpointStore>()
+            var saved by remember { mutableStateOf(checkpoints.get()) }
+            val keepGoing = saved?.let { checkpoint ->
+                {
+                    openTrip(checkpoint.tripId, checkpoint) {
+                        checkpoints.clear()
+                        saved = null
+                    }
+                }
+            }
             HomeScreen(
                 state = state,
                 staffMode = staffMode,
@@ -47,6 +91,7 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                     onAskToRemove = viewModel::askToRemove,
                     onRemove = viewModel::remove,
                     onOpenStaff = { navController.navigate(TransitRoute.StaffHome) },
+                    onKeepGoing = keepGoing,
                 ),
             )
         }
@@ -76,25 +121,35 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
             PlaceholderScreen(
                 title = "Trip Overview (trip=${route.tripId}, place=${route.placeId})",
                 onBack = back,
-                links = listOf("Start trip" to { navController.navigate(TransitRoute.TripStep(tripId, index = 0)) }),
+                links = listOf(
+                    "Start trip" to { openTrip(tripId, checkpoint = null) },
+                ),
             )
         }
         composable<TransitRoute.TripStep> { entry ->
             val route = entry.toRoute<TransitRoute.TripStep>()
-            PlaceholderScreen(
-                title = "Step ${route.index} (walk | wait | ride)",
-                onBack = back,
-                links = listOf(
-                    "Next step" to { navController.navigate(TransitRoute.TripStep(route.tripId, route.index + 1)) },
-                    "Arrive" to { navController.navigate(TransitRoute.YouMadeIt(route.tripId)) },
-                ),
+            // Each step replaces the last, so there is never a previous step to go back to.
+            TripStepScreen(
+                index = route.index,
+                onStepChanged = { index ->
+                    navController.navigate(TransitRoute.TripStep(route.tripId, index)) {
+                        popUpTo<TransitRoute.TripStep> { inclusive = true }
+                    }
+                },
+                onArrived = {
+                    navController.navigate(TransitRoute.YouMadeIt(route.tripId)) {
+                        popUpTo<TransitRoute.TripStep> { inclusive = true }
+                    }
+                },
+                onGone = { navController.popBackStack<TransitRoute.TripStep>(inclusive = true) },
+                onHelp = { navController.navigate(TransitRoute.TripHelp) },
             )
         }
+        composable<TransitRoute.TripHelp> {
+            TripHelpScreen(onBack = back)
+        }
         composable<TransitRoute.YouMadeIt> {
-            PlaceholderScreen(
-                title = "You Made It",
-                links = listOf("Done" to { navController.popBackStack<TransitRoute.Home>(inclusive = false) }),
-            )
+            YouMadeItScreen(onDone = { navController.popBackStack<TransitRoute.Home>(inclusive = false) })
         }
 
         composable<TransitRoute.StaffHome> {
@@ -117,7 +172,7 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
             PlaceholderScreen(title = "Staff Places", onBack = back)
         }
         composable<TransitRoute.Dev> {
-            DevScreen(onBack = back)
+            DevScreen(onBack = back, onOpenTrip = { navController.navigate(TransitRoute.TripStep(it, index = 0)) })
         }
     }
 }

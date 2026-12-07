@@ -32,7 +32,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
 @Composable
-fun DevScreen(onBack: () -> Unit) {
+fun DevScreen(onBack: () -> Unit, onOpenTrip: (tripId: String) -> Unit) {
     val locationProvider = koinInject<LocationProvider>()
     val stationRepository = koinInject<StationRepository>()
     val scope = rememberCoroutineScope()
@@ -96,6 +96,8 @@ fun DevScreen(onBack: () -> Unit) {
         RouteModePicker()
 
         ReadAloudDemo()
+
+        PracticeTripSection(onOpenTrip)
     }
 }
 

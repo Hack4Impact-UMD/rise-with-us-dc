@@ -1,6 +1,7 @@
 package org.hack4impact.risedc.core.data.transit
 
 import kotlinx.coroutines.delay
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import kotlin.math.roundToInt
 

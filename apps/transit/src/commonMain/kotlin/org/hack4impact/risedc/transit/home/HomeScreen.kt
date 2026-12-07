@@ -69,8 +69,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.launch
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
-import org.hack4impact.risedc.core.data.transit.LatLng
 import org.hack4impact.risedc.core.ui.components.BackButton
 import org.hack4impact.risedc.core.ui.components.PictureCard
 import org.hack4impact.risedc.core.ui.components.PictureWell
@@ -82,6 +82,7 @@ import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_back_to_places
+import org.hack4impact.risedc.transit.resources.home_keep_going
 import org.hack4impact.risedc.transit.resources.home_locating
 import org.hack4impact.risedc.transit.resources.home_location_button
 import org.hack4impact.risedc.transit.resources.home_location_explain
@@ -135,6 +136,8 @@ class HomeActions(
     val onRemove: (Place) -> Unit,
     /** Staff mode: the staff screens (and Dev), opened from the RISE logo. */
     val onOpenStaff: () -> Unit,
+    /** Resumes a trip the app was closed during; null when there is none. */
+    val onKeepGoing: (() -> Unit)?,
 )
 
 /**
@@ -281,6 +284,16 @@ private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askFor
         contentPadding = PaddingValues(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        actions.onKeepGoing?.let { keepGoing ->
+            item(key = "keepGoing") {
+                RiseButton(
+                    text = stringResource(Res.string.home_keep_going),
+                    onClick = keepGoing,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedShape,
+                )
+            }
+        }
         if (state.location == LocationState.NotAsked) {
             item(key = "location") { LocationPrompt(askForLocation) }
         }

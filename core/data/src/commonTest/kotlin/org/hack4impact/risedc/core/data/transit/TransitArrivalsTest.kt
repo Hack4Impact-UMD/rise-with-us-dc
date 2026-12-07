@@ -142,6 +142,25 @@ class TransitArrivalsTest {
     }
 
     @Test
+    fun noKeyMeansNoRequest() = runTest {
+        val wmata = FakeWmata(this)
+        val arrivals = TransitArrivals(wmata.client, "", FakeClock())
+
+        assertIs<ArrivalsResult.Unavailable>(arrivals.busArrivals(stop, "C51"))
+        assertIs<ArrivalsResult.Unavailable>(arrivals.railArrivals(metroCenter, RailLine.RD, glenmont))
+        assertTrue(wmata.predictionUrls.isEmpty())
+    }
+
+    @Test
+    fun aFetchThatFailsWithAnErrorIsUnavailable() = runTest {
+        @Suppress("TooGenericExceptionThrown") // What Ktor's web engine throws when a fetch fails.
+        val client = HttpClient(MockEngine { throw Error("Fail to fetch") })
+        val arrivals = TransitArrivals(client, "key", FakeClock())
+
+        assertIs<ArrivalsResult.Unavailable>(arrivals.busArrivals(stop, "C51"))
+    }
+
+    @Test
     fun concurrentCallsShareOneRequest() = runTest {
         val wmata = FakeWmata(this).apply { delayBy = 1.seconds }
         val arrivals = TransitArrivals(wmata.client, "key", FakeClock())

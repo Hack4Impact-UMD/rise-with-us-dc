@@ -1,0 +1,153 @@
+{
+  "id": "practice",
+  "name": "Eastern Market",
+  "steps": [
+    {
+      "type": "walk",
+      "maneuver": "DEPART",
+      "blocks": 1,
+      "street": "Pennsylvania Av NW",
+      "end": {
+        "lat": 38.895071,
+        "lng": -77.028878
+      },
+      "minutes": 2,
+      "meters": 173
+    },
+    {
+      "type": "waitBus",
+      "stop": {
+        "id": "1000976",
+        "name": "Pennsylvania Av NW+13 St NW",
+        "lat": 38.895071,
+        "lng": -77.028878
+      },
+      "route": "D10",
+      "minutes": 3,
+      "meters": 0
+    },
+    {
+      "type": "rideBus",
+      "stops": [
+        {
+          "id": "1000976",
+          "name": "Pennsylvania Av NW+13 St NW",
+          "lat": 38.895071,
+          "lng": -77.028878
+        },
+        {
+          "id": "1000944",
+          "name": "Pennsylvania Av NW+10 St NW",
+          "lat": 38.894056,
+          "lng": -77.025234
+        },
+        {
+          "id": "1003033",
+          "name": "Pennsylvania Av NW+7 St NW",
+          "lat": 38.893272,
+          "lng": -77.022278
+        },
+        {
+          "id": "1000889",
+          "name": "Pennsylvania Av NW+6 St NW",
+          "lat": 38.892772,
+          "lng": -77.020297
+        },
+        {
+          "id": "1000833",
+          "name": "4 St NW+Madison Dr NW",
+          "lat": 38.890799,
+          "lng": -77.017662
+        },
+        {
+          "id": "1000729",
+          "name": "Independence Av SW+3 St SW",
+          "lat": 38.88745,
+          "lng": -77.016068
+        }
+      ],
+      "exitAt": {
+        "id": "1000729",
+        "name": "Independence Av SW+3 St SW",
+        "lat": 38.88745,
+        "lng": -77.016068
+      },
+      "minutes": 7,
+      "meters": 1499
+    },
+    {
+      "type": "walk",
+      "maneuver": "TURN_RIGHT",
+      "blocks": 2,
+      "street": "3 St SW",
+      "end": {
+        "lat": 38.884958,
+        "lng": -77.01586
+      },
+      "minutes": 3,
+      "meters": 278
+    },
+    {
+      "type": "waitRail",
+      "station": {
+        "code": "D04",
+        "name": "Federal Center SW",
+        "lat": 38.884958,
+        "lng": -77.01586
+      },
+      "line": "OR",
+      "toward": {
+        "code": "D13",
+        "name": "New Carrollton",
+        "lat": 38.947674,
+        "lng": -76.872144
+      },
+      "minutes": 4,
+      "meters": 0
+    },
+    {
+      "type": "rideRail",
+      "stops": [
+        {
+          "code": "D04",
+          "name": "Federal Center SW",
+          "lat": 38.884958,
+          "lng": -77.01586
+        },
+        {
+          "code": "D05",
+          "name": "Capitol South",
+          "lat": 38.884968,
+          "lng": -77.005137
+        },
+        {
+          "code": "D06",
+          "name": "Eastern Market",
+          "lat": 38.884124,
+          "lng": -76.995334
+        }
+      ],
+      "exitAt": {
+        "code": "D06",
+        "name": "Eastern Market",
+        "lat": 38.884124,
+        "lng": -76.995334
+      },
+      "minutes": 4,
+      "meters": 1782
+    },
+    {
+      "type": "walk",
+      "maneuver": "DEPART",
+      "blocks": 2,
+      "street": "7 St SE",
+      "end": {
+        "lat": 38.8865549,
+        "lng": -76.9965077
+      },
+      "minutes": 4,
+      "meters": 289
+    }
+  ],
+  "source": "SAVED"
+}

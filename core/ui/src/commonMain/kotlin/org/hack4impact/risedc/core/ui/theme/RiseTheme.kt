@@ -40,6 +40,12 @@ private val InversePrimary = Color(0xFFFFB59A)
  */
 val SecondaryButtonColor = Color(0xFF717483)
 
+/** Trip headings and progress fill. */
+val RiseNavy = Color(0xFF2A2D41)
+
+/** Trip instruction text and the Listen button. */
+val RiseSlate = Color(0xFF595D72)
+
 private val RiseLightColors =
     lightColorScheme(
         primary = BurntOrange,

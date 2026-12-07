@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Every screen in the Transit app (spec: Screens). Participant flow:
- *   Home (saved places) → TripOverview → TripStep(0..n) → YouMadeIt
+ *   Home (saved places) → TripOverview → TripStep(0..n) → YouMadeIt, with TripHelp from any step
  * MyTrips and Places are the spec's old entry screens; Home replaces them for now (task 19).
  * Staff: StaffHome → TripBuilder / StaffPlaces
  */
@@ -28,6 +28,10 @@ sealed interface TransitRoute {
 
     @Serializable
     data class YouMadeIt(val tripId: String) : TransitRoute
+
+    /** "Ask a staff member for help", from any trip step. */
+    @Serializable
+    data object TripHelp : TransitRoute
 
     @Serializable
     data object StaffHome : TransitRoute

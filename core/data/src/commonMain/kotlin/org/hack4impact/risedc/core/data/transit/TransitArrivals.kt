@@ -1,20 +1,18 @@
 package org.hack4impact.risedc.core.data.transit
 
 import io.ktor.client.HttpClient
-import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.URLBuilder
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.io.IOException
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import org.hack4impact.risedc.core.data.model.BusStop
 import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.Station
@@ -133,6 +131,7 @@ class TransitArrivals(
      * [FRESH_FOR]; on failure a cached copy up to [STALE_LIMIT] old is served marked stale.
      */
     private suspend fun <T> fetch(url: String, deserializer: DeserializationStrategy<T>): Fetched<T> {
+        if (apiKey.isBlank()) return Fetched.Failed(NO_KEY)
         // Calls for the same URL take turns, so callers arriving together share the first one's answer.
         val urlLock = lock.withLock { inFlight.getOrPut(url) { Mutex() } }
         return urlLock.withLock { fetchLocked(url, deserializer) }
@@ -170,14 +169,12 @@ class TransitArrivals(
             } else {
                 Fetched.Failed(UNREACHABLE)
             }
-        } catch (_: ResponseException) {
-            Fetched.Failed(UNREACHABLE)
-        } catch (_: IOException) {
-            Fetched.Failed(UNREACHABLE)
-        } catch (_: SerializationException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IllegalArgumentException) { // includes SerializationException
             Fetched.Failed(BAD_RESPONSE)
-        } catch (_: IllegalArgumentException) {
-            Fetched.Failed(BAD_RESPONSE)
+        } catch (_: Throwable) { // Ktor's web engine fails a fetch with a plain Error, not an IOException
+            Fetched.Failed(UNREACHABLE)
         }
 
     // lineOrder is read and written under `lock`, but the loading in between is not: fetch() takes the
@@ -207,6 +204,7 @@ class TransitArrivals(
         const val BASE_URL = "https://api.wmata.com"
         const val UNREACHABLE = "Couldn't reach WMATA"
         const val BAD_RESPONSE = "Bad response from WMATA"
+        const val NO_KEY = "No WMATA key in this build"
         val FRESH_FOR = 20.seconds
         val STALE_LIMIT = 2.minutes
         val TIMEOUT = 5.seconds

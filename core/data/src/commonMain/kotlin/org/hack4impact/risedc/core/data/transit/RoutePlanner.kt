@@ -1,9 +1,7 @@
 package org.hack4impact.risedc.core.data.transit
 
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
-
-/** A point in degrees. */
-data class LatLng(val lat: Double, val lng: Double)
 
 /** Plans a transit trip and answers only its totals, for the summary line on Transit Home (task 19). */
 fun interface RoutePlanner {
