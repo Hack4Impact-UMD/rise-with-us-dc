@@ -71,6 +71,7 @@ class PlanTripViewModelTest {
         planner: TripPlanner = RecordingPlanner(TripPlanResult.Planned(trip)),
         location: LocationResult = freedomPlaza,
         placeId: String? = easternMarket.id,
+        unsaved: Place? = null,
     ) = PlanTripViewModel(
         placeId,
         PlaceSource(PlaceStore(settings, RiseJson), listOf(easternMarket)),
@@ -78,6 +79,7 @@ class PlanTripViewModelTest {
         planner,
         trips,
         checkpoints,
+        unsaved,
     )
 
     /** The state once planning is over: the store and planner may finish on another dispatcher. */
@@ -182,5 +184,15 @@ class PlanTripViewModelTest {
         vm.plan()
         assertEquals(PlanState.Ready("planned"), vm.settled())
         assertEquals(inProgress, trips.get("in-progress"))
+    }
+
+    @Test
+    fun aPlacePickedFromSearchAndNotSavedIsPlanned() = runTest {
+        // Address search opens a place that isn't in the place list until staff save it.
+        val stamp = Place("picked", "Stamp Student Union", 38.9881, -76.9447)
+        val planner = RecordingPlanner(TripPlanResult.Planned(trip))
+        val vm = viewModel(planner, placeId = stamp.id, unsaved = stamp)
+        vm.plan()
+        assertEquals(PlanState.Ready("planned"), vm.settled())
     }
 }

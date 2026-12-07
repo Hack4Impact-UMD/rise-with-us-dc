@@ -114,9 +114,10 @@ class HomeViewModel(
             ui.update { it.copy(addresses = AddressSearch.Idle) }
             return
         }
+        // Searching from the first key, so the spinner shows through the pause too.
+        ui.update { it.copy(addresses = AddressSearch.Searching) }
         searchJob = viewModelScope.launch {
             if (waitFirst) delay(TYPING_PAUSE_MILLIS)
-            ui.update { it.copy(addresses = AddressSearch.Searching) }
             val matches = search.suggest(text, session)
             ui.update {
                 it.copy(addresses = if (matches == null) AddressSearch.Failed else AddressSearch.Found(matches))

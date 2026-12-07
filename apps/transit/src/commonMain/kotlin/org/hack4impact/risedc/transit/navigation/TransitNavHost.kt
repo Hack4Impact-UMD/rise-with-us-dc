@@ -99,7 +99,7 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                 actions = HomeActions(
                     onQueryChange = viewModel::setQuery,
                     onSelect = viewModel::select,
-                    onStart = { place -> navController.navigate(TransitRoute.TripOverview(placeId = place.id)) },
+                    onStart = { place -> navController.navigate(TransitRoute.TripOverview.to(place)) },
                     onLocate = viewModel::locate,
                     onLocationDenied = viewModel::locationDenied,
                     onRetryRoute = viewModel::retryRoute,
@@ -143,7 +143,7 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                     links = listOf("Start trip" to { openTrip(route.tripId, checkpoint = null) }),
                 )
             } else {
-                val viewModel = koinViewModel<PlanTripViewModel> { parametersOf(route.placeId) }
+                val viewModel = koinViewModel<PlanTripViewModel> { parametersOf(route.placeId, route.unsavedPlace) }
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 PlanTripScreen(
                     state,

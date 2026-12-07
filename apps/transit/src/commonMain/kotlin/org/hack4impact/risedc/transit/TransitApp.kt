@@ -3,6 +3,7 @@ package org.hack4impact.risedc.transit
 import androidx.compose.runtime.Composable
 import org.hack4impact.risedc.core.common.di.initKoin
 import org.hack4impact.risedc.core.data.di.dataModule
+import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
 import org.hack4impact.risedc.core.data.transit.FakeRoutePlanner
 import org.hack4impact.risedc.core.data.transit.PlaceSource
@@ -65,9 +66,10 @@ fun transitModule(debugBuild: Boolean) = module {
         }
         DevTripPlanner(get<RoutesPlannerFactory>().tripPlanner(whenNoKey = noKey), get<DevRoutePlanner>().mode)
     }
-    viewModel { (placeId: String?) ->
+    viewModel { (placeId: String?, unsaved: Place?) ->
         PlanTripViewModel(
             placeId = placeId,
+            unsaved = unsaved,
             places = get(),
             location = get(),
             planner = get(),

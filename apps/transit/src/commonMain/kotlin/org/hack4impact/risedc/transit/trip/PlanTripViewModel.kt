@@ -47,6 +47,8 @@ class PlanTripViewModel(
     private val planner: TripPlanner,
     private val trips: TripStore,
     private val checkpoints: TripCheckpointStore,
+    /** A place picked from address search and not saved: it isn't in [places]. */
+    private val unsaved: Place? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlanState>(PlanState.Asking)
     val state: StateFlow<PlanState> = _state.asStateFlow()
@@ -79,7 +81,8 @@ class PlanTripViewModel(
     }
 
     private suspend fun planNow(): PlanState {
-        val place = placeId?.let { places.get(it) } ?: return PlanState.Failed(PlanProblem.NoPlace)
+        // The saved copy wins (it may have been renamed); an unsaved pick is planned as it was found.
+        val place = placeId?.let { places.get(it) } ?: unsaved ?: return PlanState.Failed(PlanProblem.NoPlace)
         val found = location.currentLocation()
         return if (found is LocationResult.Success) {
             planFrom(LatLng(found.lat, found.lng), place)
