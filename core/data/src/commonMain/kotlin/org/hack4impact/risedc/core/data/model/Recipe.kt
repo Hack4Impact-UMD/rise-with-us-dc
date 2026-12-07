@@ -46,6 +46,7 @@ data class Utensil(val name: String, val imageId: String? = null)
  * [imageId] is the closest step-action sticker id, or null.
  * [ingredients] and [utensils] are the recipe's items this step uses, with their names
  * and sticker ids so each step carries everything the screen needs to display.
+ * [audioText] is optional spoken text for this step when it should differ from [instruction].
  */
 @Serializable
 data class RecipeStep(
@@ -54,7 +55,16 @@ data class RecipeStep(
     val ingredients: List<StepItem> = emptyList(),
     val utensils: List<StepItem> = emptyList(),
     val safety: List<String> = emptyList(),
+    val audioText: String? = null,
 )
+
+/** Saved cooking position so a participant can resume an in-progress recipe after reopening the app. */
+@Serializable
+data class CookingProgress(val recipeId: String, val stepIndex: Int = 0, val updatedAtMillis: Long = 0L)
+
+/** Saved recipe experience preferences. */
+@Serializable
+data class CookingPreferences(val autoplayAudio: Boolean = true)
 
 /** An ingredient or utensil used in a step: its on-screen name and its sticker id, or null. */
 @Serializable

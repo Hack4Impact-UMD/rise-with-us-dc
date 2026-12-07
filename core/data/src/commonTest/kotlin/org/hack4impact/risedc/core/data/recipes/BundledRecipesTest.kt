@@ -19,6 +19,7 @@ class BundledRecipesTest {
 
     @Test
     fun idsAreUniqueAndEveryRecipeIsAPublishedCookbookRecipe() {
+        assertEquals(4, all.size)
         assertEquals(all.size, all.map { it.id }.toSet().size)
         for (recipe in all) {
             assertEquals(RecipeSource.COOKBOOK, recipe.source, recipe.id)

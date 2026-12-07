@@ -25,12 +25,19 @@ object BundledRecipes {
     private val yogurt = Ingredient("Yogurt", "1 tub", imageId = "322", storeSection = StoreSection.DAIRY_AND_EGGS)
     private val granola = Ingredient("Granola", "1 bag", imageId = "R20", storeSection = StoreSection.PANTRY)
     private val berries = Ingredient("Berries", "1 box", imageId = "111", storeSection = StoreSection.PRODUCE)
+    private val cereal = Ingredient("Cereal", "1 box", imageId = "R18", storeSection = StoreSection.PANTRY)
+    private val milk = Ingredient("Milk", "1 carton", imageId = "308", storeSection = StoreSection.DAIRY_AND_EGGS)
+    private val bananas = Ingredient("Bananas", "1 bunch", imageId = "108", storeSection = StoreSection.PRODUCE)
+    private val cheese = Ingredient("Cheese", "1 block", imageId = "327", storeSection = StoreSection.DAIRY_AND_EGGS)
+    private val crackers =
+        Ingredient("Crackers", "1 box", imageId = "R25", storeSection = StoreSection.SNACKS_AND_DRINKS)
 
     private val plate = Utensil("Plate", "K41")
     private val knife = Utensil("Knife", "K46")
     private val toaster = Utensil("Toaster", "K26")
     private val spoon = Utensil("Spoon", "K45")
     private val cup = Utensil("Cup", "K43")
+    private val bowl = Utensil("Bowl", "K42")
 
     val toastJelly =
         Recipe(
@@ -109,10 +116,87 @@ object BundledRecipes {
             status = RecipeStatus.PUBLISHED,
         )
 
-    val all: List<Recipe> = listOf(toastJelly, yogurtParfait)
+    val bowlOfCereal =
+        Recipe(
+            id = "bundled-bowl-of-cereal",
+            title = "Bowl of cereal",
+            mealTypes = listOf(MealType.BREAKFAST),
+            minutes = 3,
+            servings = 1,
+            imageId = "D06",
+            ingredients = listOf(cereal, milk, bananas),
+            utensils = listOf(bowl, spoon),
+            steps =
+            listOf(
+                RecipeStep(
+                    "Pour cereal into the bowl",
+                    imageId = "STEP05",
+                    ingredients = items(cereal),
+                    utensils = items(bowl),
+                ),
+                RecipeStep(
+                    "Pour milk into the bowl",
+                    imageId = "STEP05",
+                    ingredients = items(milk),
+                    utensils = items(bowl),
+                ),
+                RecipeStep(
+                    "Peel a banana",
+                    imageId = "STEP08",
+                    ingredients = items(bananas),
+                ),
+                RecipeStep(
+                    "Put banana slices on top of the cereal",
+                    imageId = "STEP18",
+                    ingredients = items(bananas),
+                    utensils = items(bowl, spoon),
+                ),
+            ),
+            source = RecipeSource.COOKBOOK,
+            status = RecipeStatus.PUBLISHED,
+        )
 
-    /** Safety tag for a heat step, as Snap & Cook tags them. */
+    val cheeseAndCrackers =
+        Recipe(
+            id = "bundled-cheese-and-crackers",
+            title = "Cheese and crackers",
+            mealTypes = listOf(MealType.SNACK),
+            minutes = 5,
+            servings = 1,
+            imageId = "D18",
+            ingredients = listOf(cheese, crackers),
+            utensils = listOf(plate, knife),
+            steps =
+            listOf(
+                RecipeStep(
+                    "Cut cheese into slices with the knife",
+                    imageId = "STEP07",
+                    ingredients = items(cheese),
+                    utensils = items(knife),
+                    safety = listOf(SHARP),
+                ),
+                RecipeStep(
+                    "Put crackers on the plate",
+                    imageId = "STEP01",
+                    ingredients = items(crackers),
+                    utensils = items(plate),
+                ),
+                RecipeStep(
+                    "Put cheese slices on top of the crackers",
+                    imageId = "STEP18",
+                    ingredients = items(cheese, crackers),
+                    utensils = items(plate),
+                ),
+            ),
+            source = RecipeSource.COOKBOOK,
+            status = RecipeStatus.PUBLISHED,
+        )
+
+    val all: List<Recipe> = listOf(toastJelly, yogurtParfait, bowlOfCereal, cheeseAndCrackers)
+
+    /** Safety tags for heat and sharp steps, as Snap & Cook tags them. */
     private const val HOT = "HOT"
+    private const val SHARP = "SHARP"
 
     private fun items(vararg ingredients: Ingredient) = ingredients.map { StepItem(it.name, it.imageId) }
 
