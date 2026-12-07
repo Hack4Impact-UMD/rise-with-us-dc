@@ -4,6 +4,7 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.hack4impact.risedc.core.data.TestData
+import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.network.RiseJson
 import kotlin.test.Test
@@ -43,5 +44,17 @@ class RecipeSourcesTest {
         val found = saved.lookup().recipes(listOf("saved-1", "unknown", BundledRecipes.yogurtParfait.id))
 
         assertEquals(listOf(recipe("saved-1"), BundledRecipes.yogurtParfait), found)
+    }
+
+    @Test
+    fun customRecipesAreSavedCookbookRecipesInSaveOrder() = runTest {
+        assertEquals(emptyList(), saved.customRecipes().observeCustom().first())
+
+        saved.save(recipe("custom-1"))
+        saved.save(recipe("snap").copy(source = RecipeSource.GENERATED))
+        saved.save(recipe(BundledRecipes.toastJelly.id).copy(title = "Saved copy"))
+        saved.save(recipe("custom-2"))
+
+        assertEquals(listOf("custom-1", "custom-2"), saved.customRecipes().observeCustom().first().map { it.id })
     }
 }
