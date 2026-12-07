@@ -1,17 +1,18 @@
 package org.hack4impact.risedc.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +38,9 @@ import org.hack4impact.risedc.core.ui.resources.ic_image_placeholder
 import org.jetbrains.compose.resources.painterResource
 enum class PictureCardSize { Large, Compact }
 
+/** Shortest a horizontal [PictureCard] gets; a label that wraps at large font sizes makes it taller. */
+private val HorizontalCardMinHeight = 104.dp
+
 /**
  * A tappable card with a picture and a centred label. The whole card is one button.
  *
@@ -42,7 +48,7 @@ enum class PictureCardSize { Large, Compact }
  * @param imageAspectRatio width / height of the picture area; null uses the size default
  *   (8:5 for [PictureCardSize.Large], 2:1 for [PictureCardSize.Compact]). Not used when [horizontal].
  * @param horizontal picture on the left half and label on the right half (Transit saved places).
- *   The card then takes its height from [modifier].
+ *   The card is at least [HorizontalCardMinHeight] tall and grows when the label wraps.
  */
 @Composable
 fun PictureCard(
@@ -72,7 +78,11 @@ fun PictureCard(
         ),
     ) {
         if (horizontal) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            // Intrinsic height lets the picture fill the row while a wrapped label sets how tall it is.
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = HorizontalCardMinHeight).height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 PictureWell(painter, Modifier.weight(1f).fillMaxHeight())
                 PictureCardLabel(label, large, Modifier.weight(1f))
             }
@@ -85,11 +95,14 @@ fun PictureCard(
     }
 }
 
-/** [painter] centre-cropped to fill [modifier]'s size, or a tinted well with an image icon when null. */
+/**
+ * [painter] centre-cropped to fill [modifier]'s size, or a tinted well with an image icon when null.
+ * The picture never sizes itself: [modifier] decides, so a large photo can't stretch a horizontal card.
+ */
 @Composable
 fun PictureWell(painter: Painter?, modifier: Modifier = Modifier) {
     if (painter != null) {
-        Image(painter, null, modifier, contentScale = ContentScale.Crop)
+        Box(modifier.clipToBounds().paint(painter, sizeToIntrinsics = false, contentScale = ContentScale.Crop))
     } else {
         Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
             Icon(

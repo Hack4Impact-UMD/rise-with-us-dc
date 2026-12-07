@@ -10,18 +10,22 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.hack4impact.risedc.core.ui.placeholder.PlaceholderScreen
 import org.hack4impact.risedc.transit.dev.DevScreen
+import org.hack4impact.risedc.transit.home.HomeActions
 import org.hack4impact.risedc.transit.home.HomeScreen
 import org.hack4impact.risedc.transit.home.HomeViewModel
-import org.hack4impact.risedc.transit.speech.ReadAloudDemo
 import org.koin.compose.viewmodel.koinViewModel
 
 // Sample arguments so the placeholder graph can be clicked through before real data exists.
 private const val SAMPLE_TRIP_ID = "sample-trip"
 private const val SAMPLE_PLACE_ID = "sample-place"
 
-/** The Transit nav graph. Every destination is a placeholder; swap in real screens as they land. */
+/**
+ * The Transit nav graph. Home is real; the rest are placeholders until their screens land.
+ *
+ * @param staffMode see [org.hack4impact.risedc.transit.TransitApp].
+ */
 @Composable
-fun TransitNavHost(navController: NavHostController = rememberNavController()) {
+fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememberNavController()) {
     val back: () -> Unit = { navController.popBackStack() }
 
     NavHost(navController = navController, startDestination = TransitRoute.Home) {
@@ -30,12 +34,17 @@ fun TransitNavHost(navController: NavHostController = rememberNavController()) {
             val state by viewModel.state.collectAsStateWithLifecycle()
             HomeScreen(
                 state = state,
-                onQueryChange = viewModel::setQuery,
-                onSearch = viewModel::searchAddress,
-                onSelect = viewModel::select,
-                onSave = viewModel::save,
-                onRemove = viewModel::remove,
-                onStart = { place -> navController.navigate(TransitRoute.TripOverview(placeId = place.id)) },
+                staffMode = staffMode,
+                actions = HomeActions(
+                    onQueryChange = viewModel::setQuery,
+                    onSelect = viewModel::select,
+                    onStart = { place -> navController.navigate(TransitRoute.TripOverview(placeId = place.id)) },
+                    onSearchAddress = viewModel::searchAddress,
+                    onSave = viewModel::save,
+                    onRemove = viewModel::remove,
+                    onOpenDev = { navController.navigate(TransitRoute.Dev) },
+                    onOpenStaff = { navController.navigate(TransitRoute.StaffHome) },
+                ),
             )
         }
         composable<TransitRoute.MyTrips> {
@@ -47,7 +56,6 @@ fun TransitNavHost(navController: NavHostController = rememberNavController()) {
                     "Staff" to { navController.navigate(TransitRoute.StaffHome) },
                     "Dev" to { navController.navigate(TransitRoute.Dev) },
                 ),
-                content = { ReadAloudDemo() },
             )
         }
         composable<TransitRoute.Places> {

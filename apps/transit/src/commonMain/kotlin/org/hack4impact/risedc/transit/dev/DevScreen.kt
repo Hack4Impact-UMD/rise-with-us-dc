@@ -2,6 +2,8 @@ package org.hack4impact.risedc.transit.dev
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeContentPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -18,6 +20,7 @@ import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.transit.NearestStation
 import org.hack4impact.risedc.core.data.transit.StationRepository
 import org.hack4impact.risedc.core.data.transit.StationsUnavailableException
+import org.hack4impact.risedc.transit.speech.ReadAloudDemo
 import org.koin.compose.koinInject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -44,7 +47,7 @@ fun DevScreen(onBack: () -> Unit) {
         }
     }
 
-    Column(modifier = Modifier.safeContentPadding()) {
+    Column(modifier = Modifier.safeContentPadding().verticalScroll(rememberScrollState())) {
         Button(onClick = onBack) {
             Text("Back")
         }
@@ -83,6 +86,8 @@ fun DevScreen(onBack: () -> Unit) {
         }
 
         Text(result)
+
+        ReadAloudDemo()
     }
 }
 

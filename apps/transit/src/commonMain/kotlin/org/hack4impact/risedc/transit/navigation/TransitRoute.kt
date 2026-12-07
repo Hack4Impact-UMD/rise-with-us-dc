@@ -4,7 +4,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * Every screen in the Transit app (spec: Screens). Participant flow:
- *   MyTrips (saved) or Places (ad hoc) → TripOverview → TripStep(0..n) → YouMadeIt
+ *   Home (saved places) → TripOverview → TripStep(0..n) → YouMadeIt
+ * MyTrips and Places are the spec's old entry screens; Home replaces them for now (task 19).
  * Staff: StaffHome → TripBuilder / StaffPlaces
  */
 sealed interface TransitRoute {

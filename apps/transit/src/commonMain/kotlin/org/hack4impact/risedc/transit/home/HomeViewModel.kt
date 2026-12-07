@@ -20,6 +20,7 @@ class HomeViewModel(private val places: PlaceStore, private val newId: () -> Str
         combine(places.observeAll(), query, selected) { saved, text, place ->
             HomeState(
                 loading = false,
+                hasSavedPlaces = saved.isNotEmpty(),
                 places = saved.filter { it.name.contains(text.trim(), ignoreCase = true) },
                 query = text,
                 selected = place,
@@ -35,10 +36,11 @@ class HomeViewModel(private val places: PlaceStore, private val newId: () -> Str
         selected.value = place
     }
 
+    /** Staff mode only: opens the typed address as an unsaved place. */
     fun searchAddress() {
         val address = query.value.trim()
         if (address.isEmpty()) return
-        // TODO(maps): geocode through functions/. Until then every typed address points at downtown DC.
+        // TODO(maps): PlaceSearch (task 19). Until then every typed address points at downtown DC.
         selected.value = Place(newId(), address, DC_LAT, DC_LNG)
     }
 
@@ -59,6 +61,9 @@ class HomeViewModel(private val places: PlaceStore, private val newId: () -> Str
 
 data class HomeState(
     val loading: Boolean = true,
+    /** False shows the "ask staff" empty state; true with no [places] means the search matched nothing. */
+    val hasSavedPlaces: Boolean = false,
+    /** Saved places whose name contains [query]. */
     val places: List<Place> = emptyList(),
     val query: String = "",
     /** Null shows the list; otherwise the place's details with Start. */
