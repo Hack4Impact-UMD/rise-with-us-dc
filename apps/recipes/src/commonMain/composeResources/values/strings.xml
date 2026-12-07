@@ -4,9 +4,16 @@
     <string name="nav_recipes">Recipes</string>
     <string name="nav_groceries">Groceries</string>
 
+    <!-- Shared -->
+    <string name="back">Back</string>
+
+    <!-- The picker sheet (Figma 241:1037): Groceries' Add Ingredient, Add Recipe's items and pictures -->
+    <string name="picker_search">Search</string>
+    <string name="picker_nothing_found">Nothing found</string>
+    <string name="picker_clear_search">Clear search</string>
+
     <!-- Groceries: shared -->
     <string name="groceries_title">Groceries</string>
-    <string name="groceries_back">Back</string>
 
     <!-- [1] Groceries Home -->
     <string name="groceries_use_last_made">Use Last-Made List</string>
@@ -24,10 +31,7 @@
     <string name="groceries_loading">Loading</string>
 
     <!-- [3] Add Ingredient sheet -->
-    <string name="groceries_search">Search</string>
     <string name="groceries_on_your_list">On your list</string>
-    <string name="groceries_nothing_found">Nothing found</string>
-    <string name="groceries_clear_search">Clear search</string>
     <string name="groceries_add_ingredients">Add Ingredients</string>
     <plurals name="groceries_add_n_ingredients">
         <item quantity="one">Add %1$d Ingredient</item>
@@ -56,4 +60,86 @@
     <string name="groceries_finish">Finish</string>
     <string name="groceries_list_missing">This list isn’t here any more.</string>
     <string name="groceries_back_to_groceries">Back to Groceries</string>
+
+    <!-- Custom recipes: Edit Cookbook -->
+    <string name="cookbook_title">Edit Cookbook</string>
+    <string name="cookbook_add_new">Add New Recipe</string>
+    <string name="cookbook_current_recipes">Current Recipes</string>
+    <string name="cookbook_empty">No recipes yet. Tap Add New Recipe to write one.</string>
+
+    <!-- Custom recipes: Add Recipe (both screens) -->
+    <string name="add_recipe_title">Add Recipe</string>
+    <string name="add_recipe_required">required</string>
+
+    <!-- Add Recipe [1]: information -->
+    <string name="add_recipe_information">Recipe Information</string>
+    <string name="add_recipe_name">Recipe Title</string>
+    <string name="add_recipe_name_problem">Type the recipe’s name.</string>
+    <string name="add_recipe_minutes">Time it Takes (Minutes)</string>
+    <string name="add_recipe_minutes_placeholder">Number of minutes</string>
+    <string name="add_recipe_minutes_problem">Type a number of minutes, from 1 to 600.</string>
+    <string name="add_recipe_servings">Serving Size</string>
+    <string name="add_recipe_servings_problem">Type how many people it serves, from 1 to 20.</string>
+    <string name="add_recipe_meal_type">Meal Type</string>
+    <string name="add_recipe_meal_type_none">No meal type</string>
+    <string name="meal_breakfast">Breakfast</string>
+    <string name="meal_lunch">Lunch</string>
+    <string name="meal_dinner">Dinner</string>
+    <string name="meal_snack">Snack</string>
+    <string name="meal_dessert">Dessert</string>
+    <!-- The finished dish: on the recipe's tile and at the top of the recipe -->
+    <string name="add_recipe_picture">Recipe Picture</string>
+    <string name="add_recipe_picture_hint">Choose a picture of the finished dish.</string>
+    <string name="add_recipe_necessary_items">Necessary Items</string>
+    <string name="add_recipe_ingredients">Add Ingredients</string>
+    <string name="add_recipe_ingredients_problem">Add at least one ingredient.</string>
+    <string name="add_recipe_add_ingredient">Choose ingredients</string>
+    <string name="add_recipe_utensils">Add Kitchenware</string>
+    <string name="add_recipe_add_utensil">Choose kitchenware</string>
+    <!-- The Add Ingredients / Add Kitchenware sheet (the Groceries sheet, Figma 241:1037) -->
+    <string name="add_recipe_in_recipe">In this recipe</string>
+    <!-- No count: "Add 2 Kitchenware" reads oddly. -->
+    <string name="add_recipe_add_utensils">Add Kitchenware</string>
+    <string name="add_recipe_remove">Remove %1$s</string>
+    <string name="add_recipe_add_instructions">Add Instructions</string>
+
+    <!-- Add Recipe [2]: instructions -->
+    <string name="add_recipe_instructions">Recipe Instructions</string>
+    <!-- The picture box under each step (Figma "Upload-Drag"; stickers for now, not photos) -->
+    <string name="add_recipe_step_picture">Picture for step %1$d</string>
+    <string name="add_recipe_step_picture_title">Tap to choose a picture</string>
+    <string name="add_recipe_step_picture_hint">Choose a picture that shows this step.</string>
+    <string name="add_recipe_step_picture_change">Tap to change the picture.</string>
+    <string name="add_recipe_remove_picture">Remove Picture</string>
+    <string name="add_recipe_use_picture">Use Picture</string>
+    <string name="add_recipe_step">Step %1$d</string>
+    <string name="add_recipe_step_hint">Instruction for Step %1$d</string>
+    <string name="add_recipe_steps_problem">Write at least one step.</string>
+    <string name="add_recipe_add_step">Add another step</string>
+    <string name="add_recipe_remove_step">Remove Step %1$d</string>
+    <string name="add_recipe_save">Save</string>
+    <string name="add_recipe_save_failed">The recipe wasn’t saved. Try Save again.</string>
+
+    <!-- Recipe pages (task 17): Checklist (Figma 15:434) and a step (138:397) -->
+    <plurals name="recipe_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="recipe_servings">
+        <item quantity="one">%1$d serving</item>
+        <item quantity="other">%1$d servings</item>
+    </plurals>
+    <string name="recipe_ingredients">Ingredients</string>
+    <!-- Figma says "Utensils"; the Add Recipe screens call them Kitchenware, so this does too. -->
+    <string name="recipe_utensils">Kitchenware</string>
+    <string name="recipe_have_it">have it</string>
+    <string name="recipe_not_yet">not yet</string>
+    <string name="recipe_cooking_instructions">Cooking Instructions</string>
+    <string name="recipe_tick_first">Tick everything you have first, or tap again to go on.</string>
+    <string name="recipe_instructions">Instructions</string>
+    <string name="recipe_step_of">Step %1$d of %2$d</string>
+    <string name="recipe_next">Next</string>
+    <string name="recipe_finish">Finish</string>
+    <string name="recipe_loading">Loading</string>
+    <string name="recipe_missing">This recipe isn’t here any more.</string>
 </resources>

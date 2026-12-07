@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <!-- Filled list-in-a-box icon, from the RISE DC Figma (Create Recipe > "Add Instructions" button). -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M14.2222,0H1.7778C0.8,0 0,0.8 0,1.7778V14.2222C0,15.2 0.8,16 1.7778,16H14.2222C15.2,16 16,15.2 16,14.2222V1.7778C16,0.8 15.2,0 14.2222,0ZM5.3333,12.4444H3.5556V10.6667H5.3333V12.4444ZM5.3333,8.8889H3.5556V7.1111H5.3333V8.8889ZM5.3333,5.3333H3.5556V3.5556H5.3333V5.3333ZM12.4444,12.4444H7.1111V10.6667H12.4444V12.4444ZM12.4444,8.8889H7.1111V7.1111H12.4444V8.8889ZM12.4444,5.3333H7.1111V3.5556H12.4444V5.3333Z" />
+</vector>
