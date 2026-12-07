@@ -1,5 +1,7 @@
 package org.hack4impact.risedc.core.common.di
 
+import org.hack4impact.risedc.core.common.heading.HeadingProvider
+import org.hack4impact.risedc.core.common.heading.IosHeadingProvider
 import org.hack4impact.risedc.core.common.location.IosLocationProvider
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.speech.IosSpeaker
@@ -13,4 +15,5 @@ internal actual val platformModule: Module = module {
 
 fun iosLocationModule(): Module = module {
     single<LocationProvider> { IosLocationProvider() }
+    single<HeadingProvider> { IosHeadingProvider() }
 }

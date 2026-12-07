@@ -25,7 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,10 +70,12 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.hack4impact.risedc.core.ui.resources.Res
+import org.hack4impact.risedc.core.ui.resources.ic_close
 import org.hack4impact.risedc.core.ui.resources.ic_help
 import org.hack4impact.risedc.core.ui.resources.ic_listen
 import org.hack4impact.risedc.core.ui.theme.RiseNavy
 import org.hack4impact.risedc.core.ui.theme.RiseSlate
+import org.hack4impact.risedc.core.ui.theme.SecondaryButtonColor
 import org.jetbrains.compose.resources.painterResource
 
 private val WIDE_LAYOUT_MIN_WIDTH = 600.dp
@@ -96,6 +101,8 @@ private val TAG_PADDING = 8.dp
 
 // Centers the smaller tag text on the line.
 private val TAG_RAISE = BaselineShift(0.1f)
+
+private val CLOSE_SIZE = 56.dp
 
 // Tag padding plus the gap to the next word; doesn't break.
 private const val TAG_SPACER = "\u2007"
@@ -184,65 +191,33 @@ fun TripStepScaffold(
                 TripProgressBar(legs, progressDescription)
             }, buttons = {
                 val buttonText = MaterialTheme.typography.bodyLarge
-                if (confirmingClose) {
-                    Text(
-                        "Leave this trip?",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = RiseNavy,
-                        // Announced because it appears far from the Close button.
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                    ButtonPair(
-                        Modifier.padding(top = 12.dp),
-                        {
-                            RiseButton(
-                                "Keep going",
-                                onCancelClose,
-                                it,
-                                shape = ButtonShape,
-                                textStyle = buttonText,
-                                style = RiseButtonStyle.Secondary,
-                            )
-                        },
-                        {
-                            RiseButton(
-                                "Leave trip",
-                                onLeave,
-                                it,
-                                shape = ButtonShape,
-                                textStyle = buttonText,
-                            )
-                        },
-                    )
-                } else {
-                    ButtonPair(
-                        Modifier,
-                        {
-                            RiseButton(
-                                "Listen",
-                                onListen,
-                                it,
-                                shape = ButtonShape,
-                                textStyle = buttonText,
-                                style = RiseButtonStyle.Dark,
-                                leadingIcon = painterResource(Res.drawable.ic_listen),
-                            )
-                        },
-                        {
-                            RiseButton(
-                                "Help",
-                                onHelp,
-                                it,
-                                shape = ButtonShape,
-                                textStyle = buttonText,
-                                leadingIcon = painterResource(Res.drawable.ic_help),
-                            )
-                        },
-                    )
-                }
+                ButtonPair(
+                    Modifier,
+                    {
+                        RiseButton(
+                            "Listen",
+                            onListen,
+                            it,
+                            shape = ButtonShape,
+                            textStyle = buttonText,
+                            style = RiseButtonStyle.Dark,
+                            leadingIcon = painterResource(Res.drawable.ic_listen),
+                        )
+                    },
+                    {
+                        RiseButton(
+                            "Help",
+                            onHelp,
+                            it,
+                            shape = ButtonShape,
+                            textStyle = buttonText,
+                            leadingIcon = painterResource(Res.drawable.ic_help),
+                        )
+                    },
+                )
             })
         }
+        if (confirmingClose) LeaveTripDialog(onStay = onCancelClose, onLeave = onLeave)
         val wide = maxWidth >= WIDE_LAYOUT_MIN_WIDTH
         // Fills the area the sheet doesn't cover.
         val height = maxHeight
@@ -280,7 +255,16 @@ fun TripStepScaffold(
 @Composable
 private fun TopBar(destination: String, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        RiseButton("Close", onClose, style = RiseButtonStyle.Secondary)
+        FilledIconButton(
+            onClick = onClose,
+            modifier = Modifier.size(CLOSE_SIZE),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = SecondaryButtonColor,
+                contentColor = Color.White,
+            ),
+        ) {
+            Icon(painterResource(Res.drawable.ic_close), contentDescription = "Leave trip", Modifier.size(28.dp))
+        }
         Surface(
             shape = RoundedCornerShape(CARD_CORNER),
             color = CardColor,
@@ -437,4 +421,23 @@ private fun TripProgressBar(legs: List<TripLegProgress>, description: String) {
             }
         }
     }
+}
+
+/** Asks once before leaving the trip. Tapping outside or Back keeps going. */
+@Composable
+private fun LeaveTripDialog(onStay: () -> Unit, onLeave: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onStay,
+        shape = RoundedCornerShape(12.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text("Leave this trip?", fontWeight = FontWeight.Bold, color = RiseNavy)
+        },
+        dismissButton = {
+            RiseButton("Keep going", onStay, shape = ButtonShape, style = RiseButtonStyle.Secondary)
+        },
+        confirmButton = {
+            RiseButton("Leave trip", onLeave, Modifier.padding(start = 4.dp), shape = ButtonShape)
+        },
+    )
 }

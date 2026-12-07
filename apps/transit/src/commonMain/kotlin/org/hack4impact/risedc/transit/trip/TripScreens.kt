@@ -53,7 +53,6 @@ import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.common.speech.Speaker
 import org.hack4impact.risedc.core.data.model.LatLng
-import org.hack4impact.risedc.core.data.model.Maneuver
 import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.transit.progress.Phase
@@ -76,7 +75,6 @@ import org.hack4impact.risedc.transit.resources.ic_train
 import org.hack4impact.risedc.transit.resources.ic_turn_left
 import org.hack4impact.risedc.transit.resources.ic_turn_right
 import org.hack4impact.risedc.transit.resources.ic_walk
-import org.hack4impact.risedc.transit.resources.ic_walk_direction
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
@@ -167,6 +165,8 @@ private fun StepContent(
 
     // Stops when the step changes.
     DisposableEffect(progress.stepIndex, progress.phase) { onDispose { speaker.stop() } }
+    val walkEnd = (active.trip.steps[progress.stepIndex] as? TripStep.Walk)?.end
+    val walkArrow = rememberDirectionTo(progress.here.takeIf { progress.positionKnown }, walkEnd)
 
     TripStepScaffold(
         destination = active.trip.name,
@@ -174,7 +174,7 @@ private fun StepContent(
         headingIcon = painterResource(view.icon.drawable),
         line = taggedLine(view.line, view.tag),
         lineIcon = view.lineIcon?.let { painterResource(it.drawable) },
-        circle = { StepCircleView(view, changeKey = progress.stepIndex to progress.phase) },
+        circle = { StepCircleView(view, changeKey = progress.stepIndex to progress.phase, arrowDegrees = walkArrow) },
         timeLeft = timeLeft(active.trip, progress.stepIndex),
         legs = legs.map {
             TripLegProgress(painterResource(it.kind.icon), it.filled(active.trip, progress))
@@ -239,7 +239,7 @@ private fun taggedLine(line: String, tag: LineTag?): AnnotatedString {
 }
 
 @Composable
-private fun StepCircleView(view: StepView, changeKey: Any) {
+private fun StepCircleView(view: StepView, changeKey: Any, arrowDegrees: Float?) {
     val colors = when (view.tone) {
         StepTone.NEUTRAL -> NeutralRing
         StepTone.WAIT, StepTone.GET_READY -> WaitRing
@@ -260,8 +260,7 @@ private fun StepCircleView(view: StepView, changeKey: Any) {
             contentAlignment = Alignment.Center,
         ) {
             when (val circle = view.circle) {
-                is StepCircle.Arrow ->
-                    CircleIcon(Res.drawable.ic_walk_direction, colors.ink, ICON_SIZE, circle.maneuver.degrees)
+                is StepCircle.Arrow -> WalkArrow(circle.maneuver, arrowDegrees, colors.ink, ICON_SIZE)
                 StepCircle.Waiting -> CircleIcon(Res.drawable.ic_hourglass, colors.ink, ICON_SIZE)
                 StepCircle.Boarding -> CircleIcon(Res.drawable.ic_board, colors.ink, ICON_SIZE)
                 // Seated while far, standing to get ready, getting off at 0.
@@ -317,19 +316,6 @@ private fun numberInColor(caption: String, color: Color): AnnotatedString = buil
 private fun CircleIcon(icon: DrawableResource, color: Color, size: Dp, degrees: Float = 0f) {
     Icon(painterResource(icon), null, Modifier.size(size).rotate(degrees), tint = color)
 }
-
-/** A fixed turn icon; it doesn't rotate with the device. */
-private val Maneuver.degrees
-    get() = when (this) {
-        Maneuver.TURN_LEFT -> -90f
-        Maneuver.TURN_RIGHT -> 90f
-        Maneuver.TURN_SLIGHT_LEFT -> -45f
-        Maneuver.TURN_SLIGHT_RIGHT -> 45f
-        Maneuver.TURN_SHARP_LEFT -> -135f
-        Maneuver.TURN_SHARP_RIGHT -> 135f
-        Maneuver.UTURN_LEFT, Maneuver.UTURN_RIGHT -> 180f
-        Maneuver.DEPART, Maneuver.STRAIGHT, Maneuver.UNKNOWN -> 0f
-    }
 
 private val RailLine.color
     get() = when (this) {
