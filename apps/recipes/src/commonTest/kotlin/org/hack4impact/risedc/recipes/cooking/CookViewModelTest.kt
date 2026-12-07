@@ -46,10 +46,12 @@ class CookViewModelTest : MainDispatcherTest() {
         vm.onScreenResumed()
 
         assertEquals(listOf(BundledRecipes.toastJelly.steps[0].instruction), speaker.spoken)
-        assertTrue(assertIs<CookState.Loaded>(vm.state.value).isSpeaking)
+        assertTrue(speaker.isSpeaking.value)
 
         // Simulates rotation/re-resume: speech stops on pause and does not restart unexpectedly.
         vm.onScreenPaused()
+        assertFalse(speaker.isSpeaking.value)
+        assertTrue(speaker.stopCount >= 1)
         vm.onScreenResumed()
         assertEquals(1, speaker.spoken.size)
         assertEquals(BundledRecipes.toastJelly.id, progress.getProgress()?.recipeId)
@@ -57,7 +59,7 @@ class CookViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun respectsDisabledAutoplayPreferenceAndSupportsManualPlayPauseResumeReplay() = runTest {
+    fun respectsDisabledAutoplayPreference() = runTest {
         val settings = MapSettings()
         val progress = CookingProgressStore(settings, RiseJson)
         val prefs = RecipePreferencesStore(settings, RiseJson).apply { setAutoplayAudio(false) }
@@ -77,24 +79,8 @@ class CookViewModelTest : MainDispatcherTest() {
         vm.onScreenResumed()
 
         assertTrue(speaker.spoken.isEmpty())
+        assertFalse(speaker.isSpeaking.value)
         assertEquals(1, progress.getProgress()?.stepIndex)
-
-        vm.playOrResumeAudio()
-        assertEquals(1, speaker.spoken.size)
-        assertTrue(assertIs<CookState.Loaded>(vm.state.value).isSpeaking)
-
-        vm.pauseAudio()
-        val paused = assertIs<CookState.Loaded>(vm.state.value)
-        assertFalse(paused.isSpeaking)
-        assertTrue(paused.isPaused)
-
-        vm.playOrResumeAudio()
-        assertEquals(2, speaker.spoken.size)
-        assertFalse(assertIs<CookState.Loaded>(vm.state.value).isPaused)
-
-        speaker.finishCurrent()
-        vm.replayAudio()
-        assertEquals(3, speaker.spoken.size)
     }
 
     @Test

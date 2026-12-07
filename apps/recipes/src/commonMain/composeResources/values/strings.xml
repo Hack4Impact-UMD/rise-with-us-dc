@@ -183,14 +183,6 @@
     <string name="recipes_safety_cd">Safety warning: %1$s</string>
     <string name="recipes_next">Next</string>
     <string name="recipes_finish">Finish</string>
-    <string name="recipes_audio_listen">Listen</string>
-    <string name="recipes_audio_pause">Pause</string>
-    <string name="recipes_audio_resume">Resume</string>
-    <string name="recipes_audio_replay">Replay</string>
-    <string name="recipes_audio_listen_cd">Read instruction aloud</string>
-    <string name="recipes_audio_pause_cd">Pause reading instruction</string>
-    <string name="recipes_audio_resume_cd">Resume reading instruction</string>
-    <string name="recipes_audio_replay_cd">Replay instruction</string>
 
     <!-- Done -->
     <string name="recipes_done_subtitle">All done! Great job.</string>
@@ -199,5 +191,5 @@
     <string name="settings_title">Settings</string>
     <string name="settings_audio_heading">Audio</string>
     <string name="settings_autoplay_label">Autoplay cooking instructions</string>
-    <string name="settings_autoplay_description">Read each step aloud automatically when you start cooking.</string>
+    <string name="settings_autoplay_description">Read each step aloud automatically when you start cooking. Volume, mute, and voice follow your phone’s sound and Text-to-Speech settings.</string>
 </resources>

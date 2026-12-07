@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,14 +22,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -39,14 +36,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,21 +71,10 @@ import org.hack4impact.risedc.recipes.resources.ic_clock
 import org.hack4impact.risedc.recipes.resources.ic_close
 import org.hack4impact.risedc.recipes.resources.ic_forward
 import org.hack4impact.risedc.recipes.resources.ic_meal_type
-import org.hack4impact.risedc.recipes.resources.ic_pause
-import org.hack4impact.risedc.recipes.resources.ic_replay
 import org.hack4impact.risedc.recipes.resources.ic_servings
-import org.hack4impact.risedc.recipes.resources.ic_volume_up
 import org.hack4impact.risedc.recipes.resources.ic_warning
 import org.hack4impact.risedc.recipes.resources.ill_step_toast
 import org.hack4impact.risedc.recipes.resources.ill_toast_jelly
-import org.hack4impact.risedc.recipes.resources.recipes_audio_listen
-import org.hack4impact.risedc.recipes.resources.recipes_audio_listen_cd
-import org.hack4impact.risedc.recipes.resources.recipes_audio_pause
-import org.hack4impact.risedc.recipes.resources.recipes_audio_pause_cd
-import org.hack4impact.risedc.recipes.resources.recipes_audio_replay
-import org.hack4impact.risedc.recipes.resources.recipes_audio_replay_cd
-import org.hack4impact.risedc.recipes.resources.recipes_audio_resume
-import org.hack4impact.risedc.recipes.resources.recipes_audio_resume_cd
 import org.hack4impact.risedc.recipes.resources.recipes_back
 import org.hack4impact.risedc.recipes.resources.recipes_finish
 import org.hack4impact.risedc.recipes.resources.recipes_keep_cooking
@@ -448,140 +432,6 @@ fun SafetyBadgeRow(safety: List<String>, modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.Bold,
                     color = colors.onPrimaryContainer,
                 )
-            }
-        }
-    }
-}
-
-/**
- * Speaker controls for reading the current step aloud, pausing, resuming, or replaying.
- */
-@Composable
-fun InstructionAudioControls(
-    isSpeaking: Boolean,
-    isPaused: Boolean,
-    hasPlayed: Boolean,
-    onPlayOrResume: () -> Unit,
-    onPause: () -> Unit,
-    onReplay: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        when {
-            isSpeaking -> {
-                val pauseCd = stringResource(Res.string.recipes_audio_pause_cd)
-                val replayCd = stringResource(Res.string.recipes_audio_replay_cd)
-                OutlinedButton(
-                    onClick = onPause,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = pauseCd },
-                    shape = CookingButtonShape,
-                    border = BorderStroke(1.5.dp, colors.primary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_pause),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(Res.string.recipes_audio_pause),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                IconButton(
-                    onClick = onReplay,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .border(1.dp, colors.outline, CookingButtonShape)
-                        .semantics { contentDescription = replayCd },
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_replay),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = colors.onSurface,
-                    )
-                }
-            }
-            isPaused -> {
-                val resumeCd = stringResource(Res.string.recipes_audio_resume_cd)
-                val replayCd = stringResource(Res.string.recipes_audio_replay_cd)
-                OutlinedButton(
-                    onClick = onPlayOrResume,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = resumeCd },
-                    shape = CookingButtonShape,
-                    border = BorderStroke(1.5.dp, colors.primary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_volume_up),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(Res.string.recipes_audio_resume),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                IconButton(
-                    onClick = onReplay,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .border(1.dp, colors.outline, CookingButtonShape)
-                        .semantics { contentDescription = replayCd },
-                ) {
-                    Icon(
-                        painter = painterResource(Res.drawable.ic_replay),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = colors.onSurface,
-                    )
-                }
-            }
-            else -> {
-                val actionLabel = stringResource(
-                    if (hasPlayed) Res.string.recipes_audio_replay else Res.string.recipes_audio_listen,
-                )
-                val actionCd = stringResource(
-                    if (hasPlayed) Res.string.recipes_audio_replay_cd else Res.string.recipes_audio_listen_cd,
-                )
-                OutlinedButton(
-                    onClick = if (hasPlayed) onReplay else onPlayOrResume,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics { contentDescription = actionCd },
-                    shape = CookingButtonShape,
-                    border = BorderStroke(1.5.dp, colors.primary),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.primary),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(if (hasPlayed) Res.drawable.ic_replay else Res.drawable.ic_volume_up),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = actionLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
             }
         }
     }

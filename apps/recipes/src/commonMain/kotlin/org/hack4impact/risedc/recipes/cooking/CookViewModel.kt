@@ -8,13 +8,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.hack4impact.risedc.core.common.speech.SpeakResult
 import org.hack4impact.risedc.core.common.speech.Speaker
 import org.hack4impact.risedc.core.data.model.CookingPreferences
 import org.hack4impact.risedc.core.data.model.Recipe
@@ -29,7 +27,7 @@ import kotlin.time.Clock
  * - Persists the active recipe & step in [CookingProgressStore]
  * - Autoplays step audio once per step visit when Settings autoplay is enabled (without restarting
  *   on recomposition or rotation)
- * - Supports pause, resume, and replay via [Speaker]
+ * - Supports reading the current step aloud via [Speaker]
  * - Clears saved cooking progress when finishing the recipe or exiting back to the checklist.
  */
 @Suppress("TooManyFunctions")
@@ -44,7 +42,6 @@ class CookViewModel(
 ) : ViewModel() {
     private val loadedRecipe = MutableStateFlow<RecipeLoad>(RecipeLoad.Loading)
     private val loadedPrefs = MutableStateFlow<CookingPreferences?>(null)
-    private val audioFlags = MutableStateFlow(AudioFlags())
 
     private var isResumed = false
     private var hasAutoplayed = false
@@ -52,28 +49,22 @@ class CookViewModel(
     private var requestSequence = 0L
     private var activeRequestId = 0L
 
-    val state: StateFlow<CookState> = combine(
-        loadedRecipe,
-        speaker.isSpeaking,
-        audioFlags,
-    ) { load, speakerActive, flags ->
-        when (load) {
-            RecipeLoad.Loading -> CookState.Loading
-            RecipeLoad.Missing -> CookState.Missing
-            is RecipeLoad.Ready -> {
-                val recipe = load.recipe
-                val stepIndex = requestedStep.coerceIn(0, recipe.steps.lastIndex)
-                CookState.Loaded(
-                    recipe = recipe,
-                    stepIndex = stepIndex,
-                    step = recipe.steps[stepIndex],
-                    isSpeaking = speakerActive || flags.isPreparing,
-                    isPaused = flags.isPaused && !speakerActive && !flags.isPreparing,
-                    hasPlayed = flags.hasPlayed,
-                )
+    val state: StateFlow<CookState> = loadedRecipe
+        .map { load ->
+            when (load) {
+                RecipeLoad.Loading -> CookState.Loading
+                RecipeLoad.Missing -> CookState.Missing
+                is RecipeLoad.Ready -> {
+                    val recipe = load.recipe
+                    val stepIndex = requestedStep.coerceIn(0, recipe.steps.lastIndex)
+                    CookState.Loaded(
+                        recipe = recipe,
+                        stepIndex = stepIndex,
+                        step = recipe.steps[stepIndex],
+                    )
+                }
             }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CookState.Loading)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CookState.Loading)
 
     init {
         viewModelScope.launch {
@@ -105,28 +96,14 @@ class CookViewModel(
 
     fun onScreenPaused() {
         isResumed = false
-        stopActiveSpeech(markPaused = false)
-    }
-
-    fun playOrResumeAudio() {
-        val text = currentAudioText() ?: return
-        startSpeech(text)
-    }
-
-    fun pauseAudio() {
-        stopActiveSpeech(markPaused = true)
-    }
-
-    fun replayAudio() {
-        val text = currentAudioText() ?: return
-        startSpeech(text)
+        stopActiveSpeech()
     }
 
     fun navigateToNextStep(onNextStep: (nextStep: Int) -> Unit) {
         val ready = loadedRecipe.value as? RecipeLoad.Ready ?: return
         val currentStep = requestedStep.coerceIn(0, ready.recipe.steps.lastIndex)
         if (currentStep < ready.recipe.steps.lastIndex) {
-            stopActiveSpeech(markPaused = false)
+            stopActiveSpeech()
             onNextStep(currentStep + 1)
         }
     }
@@ -135,7 +112,7 @@ class CookViewModel(
         val ready = loadedRecipe.value as? RecipeLoad.Ready
         val currentStep = if (ready != null) requestedStep.coerceIn(0, ready.recipe.steps.lastIndex) else requestedStep
         if (currentStep > 0) {
-            stopActiveSpeech(markPaused = false)
+            stopActiveSpeech()
             onPreviousStep(currentStep - 1)
         } else {
             exitToChecklist(onExitToChecklist)
@@ -143,7 +120,7 @@ class CookViewModel(
     }
 
     fun finishCooking(onFinished: () -> Unit) {
-        stopActiveSpeech(markPaused = false)
+        stopActiveSpeech()
         viewModelScope.launch {
             withContext(NonCancellable) {
                 progressStore.clearProgress()
@@ -153,7 +130,7 @@ class CookViewModel(
     }
 
     fun exitToChecklist(onExit: () -> Unit) {
-        stopActiveSpeech(markPaused = false)
+        stopActiveSpeech()
         viewModelScope.launch {
             withContext(NonCancellable) {
                 progressStore.clearProgress()
@@ -192,35 +169,21 @@ class CookViewModel(
         val requestId = ++requestSequence
         activeRequestId = requestId
         speechJob?.cancel()
-        audioFlags.update { it.copy(isPreparing = true, isPaused = false, hasPlayed = true) }
         speechJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            val outcome = speaker.speak(text)
+            speaker.speak(text)
             if (activeRequestId == requestId) {
                 activeRequestId = 0L
-                audioFlags.update { flags ->
-                    when (outcome) {
-                        SpeakResult.Done -> flags.copy(isPreparing = false, isPaused = false, hasPlayed = true)
-                        SpeakResult.Stopped -> flags.copy(isPreparing = false)
-                        is SpeakResult.Unavailable -> flags.copy(isPreparing = false, isPaused = false)
-                    }
-                }
             }
         }
     }
 
-    private fun stopActiveSpeech(markPaused: Boolean) {
+    private fun stopActiveSpeech() {
         val hadActiveSpeech = activeRequestId != 0L || speaker.isSpeaking.value
         speechJob?.cancel()
         speechJob = null
         activeRequestId = 0L
         if (hadActiveSpeech) {
             speaker.stop()
-        }
-        audioFlags.update {
-            it.copy(
-                isPreparing = false,
-                isPaused = if (markPaused) true else it.isPaused,
-            )
         }
     }
 
@@ -230,12 +193,6 @@ class CookViewModel(
         data class Ready(val recipe: Recipe) : RecipeLoad
     }
 
-    private data class AudioFlags(
-        val isPreparing: Boolean = false,
-        val isPaused: Boolean = false,
-        val hasPlayed: Boolean = false,
-    )
-
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
@@ -244,12 +201,5 @@ class CookViewModel(
 sealed interface CookState {
     data object Loading : CookState
     data object Missing : CookState
-    data class Loaded(
-        val recipe: Recipe,
-        val stepIndex: Int,
-        val step: RecipeStep,
-        val isSpeaking: Boolean,
-        val isPaused: Boolean,
-        val hasPlayed: Boolean,
-    ) : CookState
+    data class Loaded(val recipe: Recipe, val stepIndex: Int, val step: RecipeStep) : CookState
 }

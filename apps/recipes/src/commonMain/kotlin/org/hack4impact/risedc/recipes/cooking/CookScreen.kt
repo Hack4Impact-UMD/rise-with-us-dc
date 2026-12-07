@@ -3,8 +3,6 @@ package org.hack4impact.risedc.recipes.cooking
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,10 +37,9 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Step-by-step cooking instruction (`Cook`) screen matching the third Figma reference:
  * shared orange header + overlapping dish illustration + recipe title & metadata,
- * Instructions heading + audio controls, step dots, optional safety badges, instruction text,
+ * Instructions heading, step dots, optional safety badges, instruction text,
  * step illustration, and consistent pinned Back / Next (or Finish) buttons above the nav bar.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CookScreen(
     state: CookState,
@@ -50,9 +47,6 @@ fun CookScreen(
     onPaused: () -> Unit,
     onBack: () -> Unit,
     onNextOrFinish: () -> Unit,
-    onPlayOrResumeAudio: () -> Unit,
-    onPauseAudio: () -> Unit,
-    onReplayAudio: () -> Unit,
     onMissingBack: () -> Unit,
     navBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -136,30 +130,15 @@ fun CookScreen(
                     }
                 },
             ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.recipes_instructions),
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .align(Alignment.CenterVertically)
-                            .semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    InstructionAudioControls(
-                        isSpeaking = state.isSpeaking,
-                        isPaused = state.isPaused,
-                        hasPlayed = state.hasPlayed,
-                        onPlayOrResume = onPlayOrResumeAudio,
-                        onPause = onPauseAudio,
-                        onReplay = onReplayAudio,
-                    )
-                }
+                Text(
+                    text = stringResource(Res.string.recipes_instructions),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
 
                 Spacer(Modifier.height(12.dp))
 
