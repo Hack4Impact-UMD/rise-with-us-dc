@@ -46,7 +46,6 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                     onSave = viewModel::save,
                     onAskToRemove = viewModel::askToRemove,
                     onRemove = viewModel::remove,
-                    onOpenDev = { navController.navigate(TransitRoute.Dev) },
                     onOpenStaff = { navController.navigate(TransitRoute.StaffHome) },
                 ),
             )
@@ -105,6 +104,8 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                 links = listOf(
                     "Trip Builder" to { navController.navigate(TransitRoute.TripBuilder()) },
                     "Places" to { navController.navigate(TransitRoute.StaffPlaces) },
+                    // Reached from the RISE logo on Home (debug builds); Settings can go here too.
+                    "Dev" to { navController.navigate(TransitRoute.Dev) },
                 ),
             )
         }

@@ -2,18 +2,21 @@ package org.hack4impact.risedc.transit.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,19 +29,33 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -49,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.LatLng
 import org.hack4impact.risedc.core.ui.components.BackButton
@@ -62,7 +80,6 @@ import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_back_to_places
-import org.hack4impact.risedc.transit.resources.home_dev
 import org.hack4impact.risedc.transit.resources.home_locating
 import org.hack4impact.risedc.transit.resources.home_location_button
 import org.hack4impact.risedc.transit.resources.home_location_explain
@@ -80,7 +97,7 @@ import org.hack4impact.risedc.transit.resources.home_route_unavailable
 import org.hack4impact.risedc.transit.resources.home_save
 import org.hack4impact.risedc.transit.resources.home_search
 import org.hack4impact.risedc.transit.resources.home_search_or_address
-import org.hack4impact.risedc.transit.resources.home_staff
+import org.hack4impact.risedc.transit.resources.home_staff_tools
 import org.hack4impact.risedc.transit.resources.home_start
 import org.hack4impact.risedc.transit.resources.home_try_again
 import org.hack4impact.risedc.transit.resources.ic_navigation
@@ -91,8 +108,8 @@ import org.hack4impact.risedc.core.ui.resources.Res as CoreRes
 private const val SHEET_HEIGHT_FRACTION = 0.75f
 private const val PICTURE_ASPECT_RATIO = 8f / 5f
 
-/** Task 19: with a handful of picture cards, search adds little and needs typing. */
-private const val SEARCH_MIN_PLACES = 8
+/** Space between the sheet's header (search bar, or Back) and what's below it, kept in the collapsed sheet. */
+private val HeaderBottomGap = 8.dp
 private val RoundedShape = RoundedCornerShape(8.dp)
 
 /** Home's callbacks. The ones marked staff mode are only offered when [HomeScreen]'s staffMode is on. */
@@ -112,18 +129,21 @@ class HomeActions(
     val onAskToRemove: (Boolean) -> Unit,
     /** Staff mode. */
     val onRemove: (Place) -> Unit,
-    /** Staff mode: the developer page. */
-    val onOpenDev: () -> Unit,
-    /** Staff mode: the staff screens. */
+    /** Staff mode: the staff screens (and Dev), opened from the RISE logo. */
     val onOpenStaff: () -> Unit,
 )
 
 /**
  * Transit Home: the map with a sheet of places, or the picked place with its trip summary and Start.
  *
- * @param staffMode shows address entry, Save / Remove and the Dev and Staff links. On in debug builds
- *   only, until there is a staff gate (task 19, "Needs a decision first").
+ * The sheet collapses to its handle and the search bar (or Back, on a place) and expands to three quarters of the
+ * screen. Picking a place expands it. Tapping the handle, or TalkBack's expand and collapse actions on it, do the
+ * same as dragging.
+ *
+ * @param staffMode shows address entry and Save / Remove, and makes the RISE logo open the staff screens.
+ *   On in debug builds only, until there is a staff gate (task 19, "Needs a decision first").
  */
+@OptIn(ExperimentalMaterial3Api::class) // BottomSheetScaffold and its state
 @Composable
 fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
     // System back on the place sheet returns to the list, like the Back control, instead of leaving the app.
@@ -143,60 +163,109 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
         val sheetHeight = maxHeight * SHEET_HEIGHT_FRACTION
-        MapBackdrop(
-            here = state.here,
-            place = state.selected?.let { LatLng(it.lat, it.lng) },
-            bottomInset = sheetHeight,
-            modifier = Modifier.fillMaxSize(),
+        // Never hidden: the sheet is how Home works, so it only collapses to the search bar.
+        val sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Expanded,
+            enabledValues = setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded),
         )
-        Image(
-            painter = painterResource(CoreRes.drawable.rise_logo),
-            contentDescription = stringResource(Res.string.home_rise_logo),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(16.dp)
-                .size(64.dp)
-                .background(MaterialTheme.colorScheme.surface, CircleShape)
-                .padding(8.dp),
-        )
-        Surface(
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetHeight),
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-            color = MaterialTheme.colorScheme.surface,
-        ) {
-            Column(Modifier.navigationBarsPadding().padding(horizontal = 24.dp)) {
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(vertical = 12.dp)
-                        .size(width = 40.dp, height = 4.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                )
-                val place = state.selected
-                if (place == null) {
-                    PlaceList(state, staffMode, actions, askForLocation)
-                } else {
-                    PlaceDetail(place, state, staffMode, actions, askForLocation)
+        val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
+        var handlePx by remember { mutableIntStateOf(0) }
+        var headerPx by remember { mutableIntStateOf(0) }
+        val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        // Collapsed, the sheet shows its handle and the header (search bar, or Back on a place), above the nav bar.
+        val peekHeight = with(density) { (handlePx + headerPx).toDp() } + HeaderBottomGap + navigationBar
+        val scope = rememberCoroutineScope()
+
+        // Picking a place opens the sheet all the way, so its summary and Start are in view.
+        LaunchedEffect(state.selected) {
+            if (state.selected != null) sheetState.expand()
+        }
+
+        BottomSheetScaffold(
+            scaffoldState = scaffoldState,
+            sheetPeekHeight = peekHeight,
+            sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+            sheetContainerColor = MaterialTheme.colorScheme.surface,
+            sheetDragHandle = {
+                Box(Modifier.onSizeChanged { handlePx = it.height }) { BottomSheetDefaults.DragHandle() }
+            },
+            sheetContent = {
+                Column(
+                    Modifier.fillMaxWidth().height(sheetHeight).navigationBarsPadding().padding(horizontal = 24.dp),
+                ) {
+                    val place = state.selected
+                    Box(Modifier.onSizeChanged { headerPx = it.height }.padding(bottom = HeaderBottomGap)) {
+                        if (place == null) {
+                            SearchField(
+                                state.query,
+                                staffMode,
+                                actions,
+                                // Typing needs the list in view.
+                                onFocused = { scope.launch { sheetState.expand() } },
+                            )
+                        } else {
+                            BackButton(
+                                onClick = { actions.onSelect(null) },
+                                label = stringResource(Res.string.home_back_to_places),
+                            )
+                        }
+                    }
+                    if (place == null) {
+                        PlaceList(state, actions, askForLocation)
+                    } else {
+                        PlaceDetail(place, state, staffMode, actions, askForLocation)
+                    }
                 }
+            },
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                MapBackdrop(
+                    here = state.here,
+                    place = state.selected?.let { LatLng(it.lat, it.lng) },
+                    // Frame the markers above where the sheet is settling, not where a drag happens to be.
+                    bottomInset = if (sheetState.targetValue == SheetValue.Expanded) sheetHeight else peekHeight,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                RiseLogo(staffMode, actions.onOpenStaff, Modifier.align(Alignment.TopEnd))
             }
         }
     }
 }
 
+/** The RISE logo. In staff mode it is the way into the staff screens and Dev; otherwise just the logo. */
 @Composable
-private fun ColumnScope.PlaceList(
-    state: HomeState,
-    staffMode: Boolean,
-    actions: HomeActions,
-    askForLocation: () -> Unit,
-) {
-    if (staffMode || state.placeCount >= SEARCH_MIN_PLACES) {
-        SearchField(state.query, staffMode, actions)
-    }
+private fun RiseLogo(staffMode: Boolean, onOpenStaff: () -> Unit, modifier: Modifier = Modifier) {
+    val staffLabel = stringResource(Res.string.home_staff_tools)
+    Image(
+        painter = painterResource(CoreRes.drawable.rise_logo),
+        contentDescription = if (staffMode) staffLabel else stringResource(Res.string.home_rise_logo),
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(16.dp)
+            .size(64.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface)
+            .then(
+                if (staffMode) {
+                    Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = staffLabel,
+                        onClick = onOpenStaff,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(8.dp),
+    )
+}
+
+@Composable
+private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askForLocation: () -> Unit) {
     if (state.location == LocationState.NotAsked) {
-        LocationPrompt(askForLocation, Modifier.padding(top = 16.dp))
+        LocationPrompt(askForLocation, Modifier.padding(top = 8.dp))
     }
     if (!state.loading && state.places.isEmpty()) {
         Text(
@@ -221,20 +290,14 @@ private fun ColumnScope.PlaceList(
             )
         }
     }
-    if (staffMode) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = actions.onOpenStaff) { Text(stringResource(Res.string.home_staff)) }
-            TextButton(onClick = actions.onOpenDev) { Text(stringResource(Res.string.home_dev)) }
-        }
-    }
 }
 
 @Composable
-private fun SearchField(query: String, staffMode: Boolean, actions: HomeActions) {
+private fun SearchField(query: String, staffMode: Boolean, actions: HomeActions, onFocused: () -> Unit) {
     TextField(
         value = query,
         onValueChange = actions.onQueryChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocused() },
         placeholder = {
             Text(stringResource(if (staffMode) Res.string.home_search_or_address else Res.string.home_search))
         },
@@ -280,7 +343,6 @@ private fun ColumnScope.PlaceDetail(
     actions: HomeActions,
     askForLocation: () -> Unit,
 ) {
-    BackButton(onClick = { actions.onSelect(null) }, label = stringResource(Res.string.home_back_to_places))
     // Scrolls at large font sizes and in landscape so the buttons below always stay on screen.
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
         PictureWell(

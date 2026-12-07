@@ -23,6 +23,5 @@
     <string name="home_remove_confirm">Remove %1$s from places?</string>
     <string name="home_remove_yes">Yes, remove</string>
     <string name="home_remove_keep">Keep it</string>
-    <string name="home_staff">Staff</string>
-    <string name="home_dev">Dev</string>
+    <string name="home_staff_tools">Staff and developer tools</string>
 </resources>
