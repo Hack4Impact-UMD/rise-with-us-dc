@@ -1,8 +1,10 @@
 package org.hack4impact.risedc.core.data.transit
 
+import org.hack4impact.risedc.core.data.model.LatLng
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -26,3 +28,18 @@ internal fun distanceMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Doub
 
 /** Straight-line distance in meters between two points; see [distanceMeters]. */
 fun distanceMetersBetween(a: LatLng, b: LatLng): Double = distanceMeters(a.lat, a.lng, b.lat, b.lng)
+
+/** Distance from [p] to the segment [a]–[b], on a flat projection around [p]: fine at city scale. */
+internal fun segmentDistanceMeters(p: LatLng, a: LatLng, b: LatLng): Double {
+    val metersPerDegree = EARTH_RADIUS_METERS * PI / HALF_TURN_DEGREES
+    val cosLat = cos(p.lat.toRadians())
+    fun x(q: LatLng) = (q.lng - p.lng) * cosLat * metersPerDegree
+    fun y(q: LatLng) = (q.lat - p.lat) * metersPerDegree
+    val ax = x(a)
+    val ay = y(a)
+    val dx = x(b) - ax
+    val dy = y(b) - ay
+    val lengthSquared = dx * dx + dy * dy
+    val along = if (lengthSquared == 0.0) 0.0 else ((-ax * dx - ay * dy) / lengthSquared).coerceIn(0.0, 1.0)
+    return hypot(ax + along * dx, ay + along * dy)
+}

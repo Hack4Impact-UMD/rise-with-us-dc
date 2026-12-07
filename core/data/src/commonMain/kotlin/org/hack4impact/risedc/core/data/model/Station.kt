@@ -35,4 +35,7 @@ data class Station(
             "Station coordinates must be valid degrees."
         }
     }
+
+    /** Null when the station has no coordinates. */
+    val position: LatLng? get() = positionOf(lat, lng)
 }

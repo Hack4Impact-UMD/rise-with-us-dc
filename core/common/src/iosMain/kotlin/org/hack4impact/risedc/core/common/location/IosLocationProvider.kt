@@ -5,6 +5,10 @@ package org.hack4impact.risedc.core.common.location
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.common.location.LocationResult.Unavailable.Reason
@@ -26,9 +30,7 @@ private const val MILLIS_PER_SECOND = 1_000
 
 internal class IosLocationProvider : LocationProvider {
     override suspend fun currentLocation(): LocationResult {
-        // Keep this blocking system check off the main thread
-        val servicesEnabled = withContext(Dispatchers.Default) { CLLocationManager.locationServicesEnabled() }
-        if (!servicesEnabled) {
+        if (!servicesEnabled()) {
             return LocationResult.Unavailable(Reason.ServicesDisabled)
         }
         // Use the main thread to receive location updates
@@ -41,6 +43,30 @@ internal class IosLocationProvider : LocationProvider {
             }
         }
     }
+
+    // Runs on the main thread, which receives the location updates
+    override fun locationUpdates(): Flow<LocationResult> = callbackFlow {
+        val request = IosLocationRequest()
+        val emit = { result: LocationResult ->
+            trySend(result)
+            if (result.endsUpdates) close()
+        }
+        // finally, so cancelling during the permission prompt also clears the delegate
+        try {
+            if (!servicesEnabled()) {
+                emit(LocationResult.Unavailable(Reason.ServicesDisabled))
+            } else {
+                request.startUpdates(emit)?.let(emit)
+            }
+            awaitClose()
+        } finally {
+            request.close()
+        }
+    }.flowOn(Dispatchers.Main)
+
+    // Keep this blocking system check off the main thread
+    private suspend fun servicesEnabled() =
+        withContext(Dispatchers.Default) { CLLocationManager.locationServicesEnabled() }
 }
 
 private class IosLocationRequest :
@@ -49,6 +75,9 @@ private class IosLocationRequest :
     private val manager = CLLocationManager()
     private var authorization: CancellableContinuation<Unit>? = null
     private var location: CancellableContinuation<LocationResult>? = null
+
+    // Set while sending continuous updates instead of one location
+    private var updates: ((LocationResult) -> Unit)? = null
 
     init {
         manager.delegate = this
@@ -63,6 +92,16 @@ private class IosLocationRequest :
                 manager.requestLocation()
             }
         }
+    }
+
+    /** Asks for permission if needed, then sends every update to [send]. Returns why it couldn't start. */
+    suspend fun startUpdates(send: (LocationResult) -> Unit): LocationResult? {
+        authorize()?.let { return it }
+        updates = send
+        // Keep updating while a bus waits at a stop
+        manager.pausesLocationUpdatesAutomatically = false
+        manager.startUpdatingLocation()
+        return null
     }
 
     // Ask for permission if the user has not decided yet
@@ -111,6 +150,7 @@ private class IosLocationRequest :
     }
 
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
+        // Updates keep going after a failed fix (kCLErrorLocationUnknown); permission changes end them
         complete(permissionFailure() ?: LocationResult.Unavailable(Reason.NoFix, "location request failed"))
     }
 
@@ -120,6 +160,7 @@ private class IosLocationRequest :
         manager.delegate = null
         authorization = null
         location = null
+        updates = null
     }
 
     private fun permissionFailure(): LocationResult? = when {
@@ -130,6 +171,7 @@ private class IosLocationRequest :
     }
 
     private fun complete(result: LocationResult) {
+        updates?.invoke(result)
         val continuation = location
         // Clear location after reading it in
         location = null

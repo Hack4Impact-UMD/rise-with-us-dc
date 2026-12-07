@@ -2,8 +2,8 @@ package org.hack4impact.risedc.transit.dev
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
-import org.hack4impact.risedc.core.data.transit.LatLng
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason

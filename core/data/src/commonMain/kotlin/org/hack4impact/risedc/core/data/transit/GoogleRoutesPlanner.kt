@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 import kotlin.math.ceil

@@ -13,23 +13,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.hack4impact.risedc.core.ui.theme.RiseSlate
 import org.hack4impact.risedc.core.ui.theme.SecondaryButtonColor
 
 /**
  * Color scheme for [RiseButton]. [OnColor] is for buttons placed on a primary-colored background.
  * [Secondary] is Figma's grey button (Groceries "Use Last-Made List", dialog Cancel): [SecondaryButtonColor]
- * fill with a dark label.
+ * fill with a dark label. [Dark] is [RiseSlate] with a white label.
  */
 enum class RiseButtonStyle {
     Primary,
     OnColor,
     Secondary,
+    Dark,
 }
 
 /**
@@ -47,6 +50,7 @@ fun RiseButton(
     style: RiseButtonStyle = RiseButtonStyle.Primary,
     leadingIcon: Painter? = null,
     minHeight: Dp = 48.dp,
+    textStyle: TextStyle = MaterialTheme.typography.labelLarge,
 ) {
     val colors = MaterialTheme.colorScheme
     val buttonColors = when (style) {
@@ -61,6 +65,10 @@ fun RiseButton(
         RiseButtonStyle.Secondary -> ButtonDefaults.buttonColors(
             containerColor = SecondaryButtonColor,
             contentColor = colors.onSurface,
+        )
+        RiseButtonStyle.Dark -> ButtonDefaults.buttonColors(
+            containerColor = RiseSlate,
+            contentColor = Color.White,
         )
     }
     Button(
@@ -81,8 +89,7 @@ fun RiseButton(
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
+            style = textStyle,
             textAlign = TextAlign.Center,
         )
     }

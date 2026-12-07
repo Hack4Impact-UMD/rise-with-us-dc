@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.paint
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -104,7 +105,11 @@ fun PictureCard(
  * The picture never sizes itself: [modifier] decides, so a large photo can't stretch a horizontal card.
  */
 @Composable
-fun PictureWell(painter: Painter?, modifier: Modifier = Modifier) {
+fun PictureWell(
+    painter: Painter?,
+    modifier: Modifier = Modifier,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
     if (painter != null) {
         Box(modifier.clipToBounds().paint(painter, sizeToIntrinsics = false, contentScale = ContentScale.Crop))
     } else {
@@ -113,7 +118,7 @@ fun PictureWell(painter: Painter?, modifier: Modifier = Modifier) {
                 painter = painterResource(Res.drawable.ic_image_placeholder),
                 contentDescription = null,
                 modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = iconTint,
             )
         }
     }

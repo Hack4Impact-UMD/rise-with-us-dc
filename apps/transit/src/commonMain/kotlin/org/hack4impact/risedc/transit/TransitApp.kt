@@ -10,10 +10,13 @@ import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 import org.hack4impact.risedc.core.data.transit.RoutesPlannerFactory
+import org.hack4impact.risedc.core.data.transit.TransitArrivals
 import org.hack4impact.risedc.core.ui.theme.RiseTheme
 import org.hack4impact.risedc.transit.dev.DevRoutePlanner
 import org.hack4impact.risedc.transit.home.HomeViewModel
 import org.hack4impact.risedc.transit.navigation.TransitNavHost
+import org.hack4impact.risedc.transit.trip.TripSession
+import org.hack4impact.risedc.transit.trip.forStep
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
@@ -57,6 +60,7 @@ fun transitModule(debugBuild: Boolean) = module {
             newId = { Uuid.random().toString() },
         )
     }
+    single { TripSession(get(), get(), get<TransitArrivals>()::forStep) }
 }
 
 /** @param debugBuild see [transitModule]; pass the same value as [TransitApp]'s staffMode. */

@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import org.hack4impact.risedc.core.data.transit.LatLng
+import org.hack4impact.risedc.core.data.model.LatLng
 
 /** Shown under the map while it loads, and instead of it when it can't load. */
 internal val MapFallbackColor = Color(0xFF9294A1)

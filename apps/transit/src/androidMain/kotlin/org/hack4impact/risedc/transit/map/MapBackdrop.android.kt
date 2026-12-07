@@ -51,7 +51,7 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
-import org.hack4impact.risedc.core.data.transit.LatLng as RiseLatLng
+import org.hack4impact.risedc.core.data.model.LatLng as RiseLatLng
 import org.maplibre.android.geometry.LatLng as MapLatLng
 
 // OpenFreeMap: free OpenStreetMap tiles with no key or account. The OpenMapTiles schema (CC-BY) and OSM's
