@@ -149,6 +149,8 @@ fun RecipeInfoScreen(
             onAdd = { viewModel.openPicker(FormList.Utensils) },
             onRemove = { viewModel.removeItem(FormList.Utensils, it) },
         )
+        // The header Back and system back still work while Save writes, so a failed save can land here.
+        if (state.saveFailed) ProblemText(stringResource(Res.string.add_recipe_save_failed))
     }
     val pickerList = state.pickerList
     if (state.pickerOpen && pickerList != null) PickerSheet(viewModel, state, pickerList)

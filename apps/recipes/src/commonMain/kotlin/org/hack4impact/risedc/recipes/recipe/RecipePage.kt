@@ -48,6 +48,7 @@ import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.ui.components.BackButton
 import org.hack4impact.risedc.core.ui.components.StickerImage
 import org.hack4impact.risedc.recipes.resources.Res
+import org.hack4impact.risedc.recipes.resources.back
 import org.hack4impact.risedc.recipes.resources.ic_clock
 import org.hack4impact.risedc.recipes.resources.ic_fork_plate
 import org.hack4impact.risedc.recipes.resources.ic_people
@@ -162,6 +163,7 @@ private fun RecipePageFrame(
                 // Figma's 40dp disc sits 28dp in; its 48dp touch target reaches 4dp further.
                 BackButton(
                     onClick = onBack,
+                    label = stringResource(Res.string.back),
                     modifier = Modifier
                         .statusBarsPadding()
                         .padding(start = RecipePageMargin - 4.dp, top = DishPictureTop - 4.dp),
