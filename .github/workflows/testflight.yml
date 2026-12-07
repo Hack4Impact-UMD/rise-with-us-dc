@@ -64,6 +64,9 @@ jobs:
 
       - name: Archive ${{ matrix.app }}
         working-directory: iosApp/${{ matrix.app }}
+        # The Gradle build phase reads it (core/data BuildKonfig). Without it Transit can't show trip times.
+        env:
+          GOOGLE_ROUTES_API_KEY: ${{ secrets.GOOGLE_ROUTES_API_KEY }}
         run: >-
           xcodebuild archive
           -project iosApp.xcodeproj -scheme iosApp -configuration Release

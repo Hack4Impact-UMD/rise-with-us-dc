@@ -33,15 +33,16 @@ import androidx.compose.ui.unit.dp
 import org.hack4impact.risedc.core.ui.components.CheckRow
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.StickerImage
+import org.hack4impact.risedc.core.ui.resources.ic_search
 import org.hack4impact.risedc.recipes.rememberSyncedText
 import org.hack4impact.risedc.recipes.resources.Res
 import org.hack4impact.risedc.recipes.resources.ic_add
-import org.hack4impact.risedc.recipes.resources.ic_search
 import org.hack4impact.risedc.recipes.resources.picker_clear_search
 import org.hack4impact.risedc.recipes.resources.picker_nothing_found
 import org.hack4impact.risedc.recipes.resources.picker_search
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.hack4impact.risedc.core.ui.resources.Res as CoreRes
 
 /** Most a sheet grows on a tablet. */
 private val SheetMaxWidth = 600.dp
@@ -94,7 +95,7 @@ internal fun CatalogPickerSheet(
                 onValueChange = search::update,
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text(stringResource(Res.string.picker_search)) },
-                leadingIcon = { Icon(painterResource(Res.drawable.ic_search), contentDescription = null) },
+                leadingIcon = { Icon(painterResource(CoreRes.drawable.ic_search), contentDescription = null) },
                 singleLine = true,
                 shape = CircleShape,
                 colors = TextFieldDefaults.colors(
