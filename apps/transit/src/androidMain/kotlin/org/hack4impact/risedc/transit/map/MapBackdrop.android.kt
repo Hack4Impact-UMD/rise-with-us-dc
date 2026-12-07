@@ -1,13 +1,16 @@
 package org.hack4impact.risedc.transit.map
 
 import android.content.Context
-import android.view.Gravity
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +18,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,7 +51,8 @@ import org.maplibre.geojson.Point
 import org.hack4impact.risedc.core.data.transit.LatLng as RiseLatLng
 import org.maplibre.android.geometry.LatLng as MapLatLng
 
-// OpenFreeMap: free OpenStreetMap tiles with no key or account. The map shows the OSM attribution itself.
+// OpenFreeMap: free OpenStreetMap tiles with no key or account. Their terms and OSM's licence need the credit
+// below to stay visible on the map.
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
 private const val PLACE_SOURCE = "rise-place"
 private const val HERE_SOURCE = "rise-here"
@@ -63,6 +69,8 @@ private const val DOT_STROKE = 3f
 private const val SAME_POINT_METERS = 30.0
 
 private val EdgeMargin = 48.dp
+private val CreditMargin = 6.dp
+private val CreditBackground = Color(0xB3FFFFFF)
 
 @Composable
 actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, modifier: Modifier) {
@@ -75,7 +83,7 @@ actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, m
     var failed by remember { mutableStateOf(false) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     val mapView = remember(context) {
-        createMapView(context, edgePx, topPx, onFailed = { failed = true }, onReady = { map = it })
+        createMapView(context, onFailed = { failed = true }, onReady = { map = it })
     }
     ForwardLifecycle(mapView)
 
@@ -89,27 +97,31 @@ actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, m
     }
 
     Box(modifier.background(MapFallbackColor).clearAndSetSemantics { }) {
-        if (!failed) AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        if (!failed) {
+            AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+            // Small and quiet, just above the sheet's top edge on the right, clear of "Call for help" (top-left).
+            Text(
+                "© OpenStreetMap",
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = CreditMargin, bottom = bottomInset + CreditMargin)
+                    .background(CreditBackground, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF3D3D3D),
+            )
+        }
     }
 }
 
-/** Top-start keeps the OSM credit visible above the sheet. Task 19 saves the top-left corner for "Call for help";
- * move these when that button lands. */
-private fun createMapView(
-    context: Context,
-    edgePx: Int,
-    topPx: Int,
-    onFailed: () -> Unit,
-    onReady: (MapLibreMap) -> Unit,
-): MapView {
+private fun createMapView(context: Context, onFailed: () -> Unit, onReady: (MapLibreMap) -> Unit): MapView {
     MapLibre.getInstance(context)
     val options = MapLibreMapOptions.createFromAttributes(context)
         .textureMode(true) // Draws in the Compose layer, so the sheet's rounded corners sit cleanly on top.
         .compassEnabled(false)
-        .logoGravity(Gravity.TOP or Gravity.START)
-        .logoMargins(intArrayOf(edgePx / 2, topPx, 0, 0))
-        .attributionGravity(Gravity.TOP or Gravity.START)
-        .attributionMargins(intArrayOf(edgePx * 2, topPx, 0, 0))
+        // No MapLibre logo (nothing requires it), and our own plain-text OSM credit instead of the "i" button.
+        .logoEnabled(false)
+        .attributionEnabled(false)
     return MapView(context, options).apply {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         addOnDidFailLoadingMapListener { onFailed() }
