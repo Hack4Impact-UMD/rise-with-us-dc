@@ -13,6 +13,7 @@ import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.PlaceSource
+import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.TripPlanResult
 import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
 import org.hack4impact.risedc.core.data.transit.TripPlanner
@@ -36,7 +37,8 @@ sealed interface PlanState {
 
 /**
  * Plans a trip to one place from where the person is, then saves it so the trip screens can open it. The
- * position is asked for once, sent only to the planner, and kept nowhere (decision 0008).
+ * position is asked for once and sent only to the planner. The planned trip is saved until it ends; its first walk
+ * names a street near the start, so TripSession deletes it then.
  */
 class PlanTripViewModel(
     private val placeId: String?,
@@ -44,12 +46,26 @@ class PlanTripViewModel(
     private val location: LocationProvider,
     private val planner: TripPlanner,
     private val trips: TripStore,
+    private val checkpoints: TripCheckpointStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlanState>(PlanState.Asking)
     val state: StateFlow<PlanState> = _state.asStateFlow()
     private var job: Job? = null
 
-    /** Location is allowed: find the position and plan. Does nothing while a plan is under way or done. */
+    /**
+     * The screen opened with location allowed. Plans only the first time: after a rotation the screen opens
+     * again, and a failed plan must wait for Try again rather than start a new call by itself.
+     */
+    fun start() {
+        if (_state.value == PlanState.Asking) plan()
+    }
+
+    /** The planned trip couldn't be opened (it was deleted under us): say so instead of spinning. */
+    fun couldNotOpen() {
+        _state.value = PlanState.Failed(PlanProblem.CantPlan)
+    }
+
+    /** Location is allowed, or Try again: find the position and plan. Does nothing while planning or once done. */
     fun plan() {
         if (job?.isActive == true || _state.value is PlanState.Ready) return
         _state.value = PlanState.Planning
@@ -75,7 +91,8 @@ class PlanTripViewModel(
     private suspend fun planFrom(origin: LatLng, place: Place): PlanState =
         when (val result = planner.planOrUnavailable(origin, place)) {
             is TripPlanResult.Planned -> {
-                trips.savePlanned(result.trip)
+                // A trip "Keep going" can still resume stays until that trip ends.
+                trips.savePlanned(result.trip, keep = checkpoints.get()?.tripId)
                 PlanState.Ready(result.trip.id)
             }
             is TripPlanResult.Unavailable -> PlanState.Failed(result.reason.toProblem())

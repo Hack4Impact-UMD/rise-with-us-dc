@@ -15,6 +15,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.hack4impact.risedc.core.common.heading.HeadingProvider
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Maneuver
@@ -29,24 +32,28 @@ private const val FULL_TURN = 360f
 private const val HALF_TURN = 180f
 private const val ARROW_TURN_MILLIS = 250
 private const val AT_END_METERS = 15.0
+private const val HOLD_MILLIS = 5_000L
 
 /**
- * The walk step's arrow. It points the way to walk when [degrees] (from [rememberDirectionTo]) is known;
- * otherwise it is a picture of the turn. It has no description: the words carry the meaning.
+ * The walk step's arrow. It points the way from [here] to [end] by the compass when it can; otherwise it is a
+ * picture of the turn. The compass is read here, so its many updates redraw only the arrow. It has no
+ * description: the words carry the meaning.
  */
 @Composable
-internal fun WalkArrow(maneuver: Maneuver, degrees: Float?, color: Color, size: Dp) {
+internal fun WalkArrow(maneuver: Maneuver, here: LatLng?, end: LatLng?, color: Color, size: Dp) {
+    val degrees = rememberDirectionTo(here, end)
     val turn = degrees?.let { smoothTurn(it) } ?: maneuver.degrees
     Icon(painterResource(Res.drawable.ic_walk_direction), null, Modifier.size(size).rotate(turn), tint = color)
 }
 
 /**
  * Degrees to turn the walk arrow from the top of the screen so it points from [here] to [end], by the compass.
- * Null without a fresh position, a compass reading, or when already at [end] (the bearing jumps around there).
+ * Null without a position or a trusted compass reading, or when already at [end] (the bearing jumps around
+ * there). A short drop-out of the compass keeps the last reading, so the arrow doesn't flip between meanings.
  * The compass runs only while this is shown and the app is visible.
  */
 @Composable
-internal fun rememberDirectionTo(here: LatLng?, end: LatLng?): Float? {
+private fun rememberDirectionTo(here: LatLng?, end: LatLng?): Float? {
     val headings = koinInject<HeadingProvider>()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // The first position on this step, only to correct for magnetic north.
@@ -55,7 +62,10 @@ internal fun rememberDirectionTo(here: LatLng?, end: LatLng?): Float? {
         value = null
         if (end == null || first == null) return@produceState
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            headings.headings(first.lat, first.lng).collect { value = it }
+            headings.headings(first.lat, first.lng).distinctUntilChanged().collectLatest { reading ->
+                if (reading == null) delay(HOLD_MILLIS)
+                value = reading
+            }
         }
     }
     val facing = heading

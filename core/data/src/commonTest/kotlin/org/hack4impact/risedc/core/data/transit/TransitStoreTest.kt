@@ -70,4 +70,19 @@ class TransitStoreTest {
         store.savePlanned(second)
         assertEquals(setOf("staff", "second"), store.observeAll().first().map { it.id }.toSet())
     }
+
+    @Test
+    fun theTripAKeepGoingCheckpointPointsAtIsKept() = runTest {
+        val store = TripStore(MapSettings(), RiseJson)
+        val inProgress = trip.copy(id = "in-progress", source = TripSource.AD_HOC)
+        val older = trip.copy(id = "older", source = TripSource.AD_HOC)
+        val next = trip.copy(id = "next", source = TripSource.AD_HOC)
+        store.save(older)
+        store.save(inProgress)
+        store.savePlanned(next, keep = "in-progress")
+        assertEquals(setOf("in-progress", "next"), store.observeAll().first().map { it.id }.toSet())
+        // Planning the same trip again replaces it rather than adding a copy.
+        store.savePlanned(next)
+        assertEquals(listOf("next"), store.observeAll().first().map { it.id })
+    }
 }

@@ -1,6 +1,6 @@
 # RISE DC (code)
 
-Kotlin Multiplatform + Compose Multiplatform apps for RISE DC: **Recipes** and **Transit**, on Android, iOS and web (wasmJs). Backend is Firebase (`functions/`).
+Kotlin Multiplatform + Compose Multiplatform apps for RISE DC: **Recipes** and **Transit**, on Android, iOS and web (wasmJs). No backend of our own: the apps call external APIs directly (wiki decision 0008).
 
 ## Specs and decisions live in the wiki
 
@@ -12,11 +12,11 @@ The wiki repo sits next to this one: `../rise-dc-wiki/wiki/`. Read the feature p
 apps/<app>/              KMP module: all screens + navigation, iOS framework, web entry point
 apps/<app>/androidApp/   thin Android application wrapper (AGP 9 keeps it separate)
 core/ui/                 RiseTheme, shared composables
-core/data/               models, repositories, Ktor client to functions/
+core/data/               models, repositories, Ktor clients for WMATA, Google Routes, Gemini
 core/common/             DI bootstrap (initKoin), expect/actual platform services
 iosApp/<App>/            Xcode wrappers (open in Xcode on macOS)
 build-logic/             convention plugins: risedc.kmp.library, .compose, .kmp.app, .android.app, .quality
-functions/               Cloud Functions; the only place API keys and prompts live
+functions/               Cloud Functions from before decision 0008; not used by the apps
 ```
 
 Navigation: each app has a `navigation/<App>Route.kt` (type-safe `@Serializable` routes, one per spec screen) and a `<App>NavHost.kt`. Every destination starts as a `PlaceholderScreen`; replace it with the real screen.
@@ -37,6 +37,6 @@ iOS: open `iosApp/Recipes/iosApp.xcodeproj` (or Transit) in Xcode on macOS and r
 
 ## Rules
 
-- No API keys in the apps. External APIs (Gemini, Google Routes, WMATA) only through `functions/`.
+- API keys come from `local.properties` (or CI secrets) through BuildKonfig; never commit or print one. External APIs (Gemini, Google Routes, WMATA) are called from `core/data` (decision 0008).
 - No participant names, photos, health or behavior details anywhere: code, fixtures, screenshots, commits.
 - Accessibility rules in `../rise-dc-wiki/wiki/client/design-rules.md` are decisions, not suggestions.

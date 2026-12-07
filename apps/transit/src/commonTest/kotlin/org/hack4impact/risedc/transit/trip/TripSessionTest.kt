@@ -180,4 +180,51 @@ class TripSessionTest {
             session.stop()
         }
     }
+
+    @Test
+    fun aPlannedTripIsForgottenWhenItEndsButASavedOneIsnt() = runTest {
+        val forgotten = mutableListOf<String>()
+        fun TestScope.forgetting() = TripSession(
+            location,
+            checkpoints,
+            { null },
+            { testScheduler.currentTime },
+            backgroundScope,
+            forget = { forgotten += it.id },
+        )
+        val planned = trip.copy(id = "planned", source = TripSource.AD_HOC)
+
+        // Arrived.
+        forgetting().run {
+            start(planned, checkpoint = null)
+            runCurrent()
+            arriveAt(first)
+            arriveAt(second)
+            runCurrent()
+        }
+        assertEquals(listOf("planned"), forgotten)
+
+        // Left part way, and a staff trip left part way.
+        forgetting().run {
+            start(planned, checkpoint = null)
+            stop()
+            start(trip, checkpoint = null)
+            stop()
+            runCurrent()
+        }
+        assertEquals(listOf("planned", "planned"), forgotten)
+    }
+
+    @Test
+    fun leaveTripStaysOpenAsTheStepChanges() = runTest {
+        val session = session()
+        session.start(trip, checkpoint = null)
+        runCurrent()
+        session.askToLeave(true)
+        arriveAt(first)
+        assertEquals(1, session.active.value?.progress?.stepIndex)
+        assertTrue(session.active.value?.confirmingLeave == true)
+        session.askToLeave(false)
+        assertFalse(session.active.value?.confirmingLeave == true)
+    }
 }

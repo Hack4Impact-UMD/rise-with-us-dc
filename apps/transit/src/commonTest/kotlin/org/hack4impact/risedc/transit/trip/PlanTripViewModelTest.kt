@@ -20,10 +20,13 @@ import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
+import org.hack4impact.risedc.core.data.transit.TripCheckpoint
+import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.TripPlanResult
 import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
 import org.hack4impact.risedc.core.data.transit.TripPlanner
 import org.hack4impact.risedc.core.data.transit.TripStore
+import org.hack4impact.risedc.core.data.transit.progress.Phase
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -43,6 +46,7 @@ class PlanTripViewModelTest {
     )
     private val settings = MapSettings()
     private val trips = TripStore(settings, RiseJson)
+    private val checkpoints = TripCheckpointStore(settings, RiseJson)
 
     private class FixedLocation(val result: LocationResult) : LocationProvider {
         override fun locationUpdates() = emptyFlow<LocationResult>()
@@ -73,6 +77,7 @@ class PlanTripViewModelTest {
         FixedLocation(location),
         planner,
         trips,
+        checkpoints,
     )
 
     /** The state once planning is over: the store and planner may finish on another dispatcher. */
@@ -148,5 +153,34 @@ class PlanTripViewModelTest {
         answer = TripPlanResult.Planned(trip)
         vm.plan()
         assertEquals(PlanState.Ready("planned"), vm.settled())
+    }
+
+    @Test
+    fun startPlansOnlyFromTheFirstState() = runTest {
+        // After a rotation the screen opens again and calls start(): a failed plan stays failed until Try again.
+        val planner = RecordingPlanner(TripPlanResult.Unavailable(Reason.NoNetwork))
+        val vm = viewModel(planner)
+        vm.start()
+        assertEquals(PlanState.Failed(PlanProblem.NoNetwork), vm.settled())
+        vm.start()
+        assertEquals(1, planner.origins.size)
+    }
+
+    @Test
+    fun aTripThatCantBeOpenedSaysSo() = runTest {
+        val vm = viewModel()
+        vm.couldNotOpen()
+        assertEquals(PlanState.Failed(PlanProblem.CantPlan), vm.settled())
+    }
+
+    @Test
+    fun aTripKeepGoingCanResumeIsKept() = runTest {
+        val inProgress = trip.copy(id = "in-progress")
+        trips.save(inProgress)
+        checkpoints.save(TripCheckpoint("in-progress", 1, Phase.WALK))
+        val vm = viewModel()
+        vm.plan()
+        assertEquals(PlanState.Ready("planned"), vm.settled())
+        assertEquals(inProgress, trips.get("in-progress"))
     }
 }

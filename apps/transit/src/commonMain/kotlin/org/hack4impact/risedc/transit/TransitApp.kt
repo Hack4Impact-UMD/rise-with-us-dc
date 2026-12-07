@@ -13,6 +13,7 @@ import org.hack4impact.risedc.core.data.transit.RoutesPlannerFactory
 import org.hack4impact.risedc.core.data.transit.TransitArrivals
 import org.hack4impact.risedc.core.data.transit.TripPlanResult
 import org.hack4impact.risedc.core.data.transit.TripPlanner
+import org.hack4impact.risedc.core.data.transit.TripStore
 import org.hack4impact.risedc.core.ui.theme.RiseTheme
 import org.hack4impact.risedc.transit.dev.DevRoutePlanner
 import org.hack4impact.risedc.transit.dev.DevTripPlanner
@@ -65,7 +66,14 @@ fun transitModule(debugBuild: Boolean) = module {
         DevTripPlanner(get<RoutesPlannerFactory>().tripPlanner(whenNoKey = noKey), get<DevRoutePlanner>().mode)
     }
     viewModel { (placeId: String?) ->
-        PlanTripViewModel(placeId = placeId, places = get(), location = get(), planner = get(), trips = get())
+        PlanTripViewModel(
+            placeId = placeId,
+            places = get(),
+            location = get(),
+            planner = get(),
+            trips = get(),
+            checkpoints = get(),
+        )
     }
     viewModel {
         HomeViewModel(
@@ -76,7 +84,10 @@ fun transitModule(debugBuild: Boolean) = module {
             newId = { Uuid.random().toString() },
         )
     }
-    single { TripSession(get(), get(), get<TransitArrivals>()::forStep) }
+    single {
+        val trips = get<TripStore>()
+        TripSession(get(), get(), get<TransitArrivals>()::forStep, forget = { trips.delete(it.id) })
+    }
 }
 
 /** @param debugBuild see [transitModule]; pass the same value as [TransitApp]'s staffMode. */

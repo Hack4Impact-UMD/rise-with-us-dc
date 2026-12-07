@@ -58,8 +58,11 @@ internal class SettingsJsonStore<T>(
 
     override suspend fun delete(id: String) = edit(id) { items -> items.filterNot { idOf(it) == id } }
 
-    // An unreadable entry with [replacedId] is dropped too: the user has replaced or deleted it.
-    private suspend fun edit(replacedId: String? = null, change: (List<T>) -> List<T>) = mutex.withLock {
+    /**
+     * Changes the whole list in one write, under the same lock as save and delete, so a cancellation can't leave
+     * it half changed. An unreadable entry with [replacedId] is dropped too: the user has replaced or deleted it.
+     */
+    internal suspend fun edit(replacedId: String? = null, change: (List<T>) -> List<T>) = mutex.withLock {
         loadIfNeeded()
         val updated = change(withContext(Dispatchers.Default) { state.value.map(::snapshot) })
         val remaining = if (replacedId == null) unreadable else unreadable.filterNot { rawIdOf(it) == replacedId }

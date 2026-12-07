@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -58,9 +59,16 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
     }
 
     // Follows the trip from [checkpoint] (if it still fits) and opens the step the session starts on.
-    fun openTrip(tripId: String, checkpoint: TripCheckpoint?, onMissing: () -> Unit = {}) {
+    // [stillWanted] is checked once the trip is loaded: the person may have tapped Back to Home meanwhile.
+    fun openTrip(
+        tripId: String,
+        checkpoint: TripCheckpoint?,
+        stillWanted: () -> Boolean = { true },
+        onMissing: () -> Unit = {},
+    ) {
         scope.launch {
             val trip = trips.load(tripId) ?: return@launch onMissing()
+            if (!stillWanted()) return@launch
             session.start(trip, checkpoint)
             val index = session.active.value?.progress?.stepIndex ?: 0
             // Planning (TripOverview) is left behind, so leaving the trip goes back to Home, not to a new plan.
@@ -139,10 +147,19 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                 PlanTripScreen(
                     state,
                     PlanTripActions(
+                        onStart = viewModel::start,
                         onPlan = viewModel::plan,
                         onLocationDenied = viewModel::locationDenied,
-                        onReady = { tripId -> openTrip(tripId, checkpoint = null) },
+                        onReady = { tripId ->
+                            openTrip(
+                                tripId,
+                                checkpoint = null,
+                                stillWanted = { entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+                                onMissing = viewModel::couldNotOpen,
+                            )
+                        },
                         onHome = { navController.popBackStack<TransitRoute.Home>(inclusive = false) },
+                        onHelp = { navController.navigate(TransitRoute.TripHelp) },
                     ),
                 )
             }
