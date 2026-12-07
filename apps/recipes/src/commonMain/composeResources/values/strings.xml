@@ -4,9 +4,16 @@
     <string name="nav_recipes">Recipes</string>
     <string name="nav_groceries">Groceries</string>
 
+    <!-- Shared -->
+    <string name="back">Back</string>
+
+    <!-- The picker sheet (Figma 241:1037): Groceries' Add Ingredient, Add Recipe's items and pictures -->
+    <string name="picker_search">Search</string>
+    <string name="picker_nothing_found">Nothing found</string>
+    <string name="picker_clear_search">Clear search</string>
+
     <!-- Groceries: shared -->
     <string name="groceries_title">Groceries</string>
-    <string name="groceries_back">Back</string>
 
     <!-- [1] Groceries Home -->
     <string name="groceries_use_last_made">Use Last-Made List</string>
@@ -24,10 +31,7 @@
     <string name="groceries_loading">Loading</string>
 
     <!-- [3] Add Ingredient sheet -->
-    <string name="groceries_search">Search</string>
     <string name="groceries_on_your_list">On your list</string>
-    <string name="groceries_nothing_found">Nothing found</string>
-    <string name="groceries_clear_search">Clear search</string>
     <string name="groceries_add_ingredients">Add Ingredients</string>
     <plurals name="groceries_add_n_ingredients">
         <item quantity="one">Add %1$d Ingredient</item>
@@ -113,7 +117,6 @@
     <string name="add_recipe_steps_problem">Write at least one step.</string>
     <string name="add_recipe_add_step">Add another step</string>
     <string name="add_recipe_remove_step">Remove Step %1$d</string>
-    <string name="add_recipe_back">Back</string>
     <string name="add_recipe_save">Save</string>
     <string name="add_recipe_save_failed">The recipe wasn’t saved. Try Save again.</string>
 
@@ -135,7 +138,6 @@
     <string name="recipe_tick_first">Tick everything you have first, or tap again to go on.</string>
     <string name="recipe_instructions">Instructions</string>
     <string name="recipe_step_of">Step %1$d of %2$d</string>
-    <string name="recipe_back">Back</string>
     <string name="recipe_next">Next</string>
     <string name="recipe_finish">Finish</string>
     <string name="recipe_loading">Loading</string>
