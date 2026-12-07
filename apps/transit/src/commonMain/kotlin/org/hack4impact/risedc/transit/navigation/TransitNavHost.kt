@@ -104,6 +104,7 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                     onLocationDenied = viewModel::locationDenied,
                     onRetryRoute = viewModel::retryRoute,
                     onSearchAddress = viewModel::searchAddress,
+                    onPickAddress = viewModel::pickAddress,
                     onSave = viewModel::save,
                     onAskToRemove = viewModel::askToRemove,
                     onRemove = viewModel::remove,

@@ -17,8 +17,10 @@ import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
+import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
+import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
@@ -32,6 +34,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
+private val castle = PlaceSuggestion("castle", "Smithsonian Castle", "Jefferson Dr SW, Washington, DC, USA")
+
 class HomeViewModelTest {
     // Public places only (task 19): never anyone's home.
     private val unionStation = Place("union", "Union Station", 38.8977, -77.0063)
@@ -84,9 +88,18 @@ class HomeViewModelTest {
         bundled: List<Place> = listOf(unionStation),
         location: LocationProvider = FixedLocation(metroCenter),
         routes: RoutePlanner = CountingPlanner(),
+        search: PlaceSearch? = FakeSearch(),
     ): HomeViewModel {
         var n = 0
-        val vm = HomeViewModel(PlaceSource(store, bundled), store, location, routes, newId = { "typed-${++n}" })
+        val vm = HomeViewModel(
+            PlaceSource(store, bundled),
+            store,
+            location,
+            routes,
+            newId = { "typed-${++n}" },
+            search = search,
+            findAddresses = true,
+        )
         vm.state.first { !it.loading }
         return vm
     }
@@ -301,6 +314,71 @@ class HomeViewModelTest {
         vm.searchAddress()
         vm.setQuery("x")
         assertNull(vm.state.first { it.query == "x" }.selected)
+    }
+
+    /** Answers any text with the Smithsonian Castle; records what it was asked. */
+    private class FakeSearch(var fail: Boolean = false) : PlaceSearch {
+        val asked = mutableListOf<Pair<String, String>>()
+        val sessions = mutableListOf<String>()
+
+        override suspend fun suggest(text: String, session: String): List<PlaceSuggestion>? {
+            asked += text to session
+            return if (fail) null else listOf(castle)
+        }
+
+        override suspend fun place(suggestion: PlaceSuggestion, session: String, newId: String): Place? {
+            sessions += session
+            return if (fail) null else Place(newId, suggestion.name, 38.8888, -77.026)
+        }
+    }
+
+    @Test
+    fun typingAnAddressShowsGooglesMatchesAfterAPause() = runTest {
+        val search = FakeSearch()
+        val vm = home(search = search)
+        vm.setQuery("Sm")
+        vm.setQuery("Smithsonian")
+        vm.setQuery("Smithsonian Castle")
+        val found = vm.state.first { it.addresses is AddressSearch.Found }.addresses
+        assertEquals(AddressSearch.Found(listOf(castle)), found)
+        // One call, for the text once typing paused.
+        assertEquals(listOf("Smithsonian Castle"), search.asked.map { it.first })
+    }
+
+    @Test
+    fun pickingAMatchOpensItWithItsRealPositionAndStartsANewSession() = runTest {
+        val search = FakeSearch()
+        val vm = home(search = search)
+        vm.setQuery("Smithsonian Castle")
+        vm.state.first { it.addresses is AddressSearch.Found }
+        vm.pickAddress(castle)
+        val picked = vm.state.first { it.selected != null }.selected!!
+        assertEquals(Place(picked.id, "Smithsonian Castle", 38.8888, -77.026), picked)
+        assertEquals(search.asked.single().second, search.sessions.single())
+
+        vm.select(null)
+        vm.setQuery("Union")
+        vm.state.first { it.query == "Union" && it.addresses is AddressSearch.Found }
+        assertTrue(search.asked.last().second != search.sessions.single())
+    }
+
+    @Test
+    fun aFailedSearchOrNoKeySaysSoInsteadOfGuessing() = runTest {
+        val failing = home(search = FakeSearch(fail = true))
+        failing.setQuery("Smithsonian Castle")
+        assertEquals(AddressSearch.Failed, failing.state.first { it.addresses == AddressSearch.Failed }.addresses)
+        assertNull(failing.state.value.selected)
+
+        val noKey = home(search = null)
+        noKey.setQuery("Smithsonian Castle")
+        noKey.searchAddress()
+        assertEquals(
+            AddressSearch.Unavailable,
+            noKey.state.first {
+                it.addresses == AddressSearch.Unavailable
+            }.addresses,
+        )
+        assertNull(noKey.state.value.selected)
     }
 
     @Test

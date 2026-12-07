@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,8 +16,10 @@ import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
+import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
@@ -26,16 +29,23 @@ import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.R
  * The position is asked for once and only kept in memory (decision 0008). Each selection makes at most one
  * planner call, cancelled if the sheet goes back to the list.
  */
+@Suppress("TooManyFunctions") // one small function per user action on Home
 class HomeViewModel(
     private val places: PlaceSource,
     private val store: PlaceStore,
     private val location: LocationProvider,
     private val routes: RoutePlanner,
     private val newId: () -> String,
+    /** Null when the build has no Google key (web): typed addresses can't be looked up. */
+    private val search: PlaceSearch? = null,
+    /** Staff mode: typed text also searches addresses. */
+    private val findAddresses: Boolean = false,
 ) : ViewModel() {
     private val ui = MutableStateFlow(Ui())
     private var routeJob: Job? = null
     private var locateJob: Job? = null
+    private var searchJob: Job? = null
+    private var session = newId()
 
     val state: StateFlow<HomeState> =
         combine(places.observeAll(), ui) { all, ui ->
@@ -56,11 +66,63 @@ class HomeViewModel(
                 location = ui.location,
                 route = ui.route,
                 confirmingRemove = ui.confirmingRemove,
+                addresses = ui.addresses,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeState())
 
     fun setQuery(text: String) {
         ui.update { it.copy(query = text) }
+        if (findAddresses) findAddresses(text, waitFirst = true)
+    }
+
+    /** Staff mode, the keyboard's Search: opens the best match, or searches now if there are none yet. */
+    fun searchAddress() {
+        val text = ui.value.query.trim()
+        if (text.isEmpty()) return
+        val found = ui.value.addresses as? AddressSearch.Found
+        when {
+            search == null -> ui.update { it.copy(addresses = AddressSearch.Unavailable) }
+            found != null && found.matches.isNotEmpty() -> pickAddress(found.matches.first())
+            else -> findAddresses(text, waitFirst = false, openFirst = true)
+        }
+    }
+
+    /** Staff mode: opens a match as an unsaved place, with its real position. */
+    fun pickAddress(match: PlaceSuggestion) {
+        val search = search ?: return
+        searchJob?.cancel()
+        ui.update { it.copy(addresses = AddressSearch.Searching) }
+        searchJob = viewModelScope.launch {
+            val place = search.place(match, session, newId())
+            if (place == null) {
+                ui.update { it.copy(addresses = AddressSearch.Failed) }
+                return@launch
+            }
+            // The pick ends this search session; the next search is billed as a new one.
+            session = newId()
+            ui.update { it.copy(addresses = AddressSearch.Idle) }
+            select(place)
+        }
+    }
+
+    // Waits for a pause in typing, so each key doesn't cost a call.
+    private fun findAddresses(typed: String, waitFirst: Boolean, openFirst: Boolean = false) {
+        searchJob?.cancel()
+        val text = typed.trim()
+        val search = search
+        if (search == null || text.length < MIN_ADDRESS_CHARS) {
+            ui.update { it.copy(addresses = AddressSearch.Idle) }
+            return
+        }
+        searchJob = viewModelScope.launch {
+            if (waitFirst) delay(TYPING_PAUSE_MILLIS)
+            ui.update { it.copy(addresses = AddressSearch.Searching) }
+            val matches = search.suggest(text, session)
+            ui.update {
+                it.copy(addresses = if (matches == null) AddressSearch.Failed else AddressSearch.Found(matches))
+            }
+            matches?.firstOrNull()?.takeIf { openFirst }?.let(::pickAddress)
+        }
     }
 
     fun select(place: Place?) {
@@ -91,14 +153,6 @@ class HomeViewModel(
 
     /** Try again after "Can't check right now." */
     fun retryRoute() = planRoute()
-
-    /** Staff mode only: opens the typed address as an unsaved place. */
-    fun searchAddress() {
-        val address = ui.value.query.trim()
-        if (address.isEmpty()) return
-        // TODO(maps): PlaceSearch (task 19). Until then every typed address points at downtown DC.
-        select(Place(newId(), address, DC_LAT, DC_LNG))
-    }
 
     fun save(place: Place) {
         viewModelScope.launch { store.save(place) }
@@ -134,12 +188,13 @@ class HomeViewModel(
         val location: LocationState = LocationState.NotAsked,
         val route: RouteState = RouteState.Idle,
         val confirmingRemove: Boolean = false,
+        val addresses: AddressSearch = AddressSearch.Idle,
     )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-        const val DC_LAT = 38.9072
-        const val DC_LNG = -77.0369
+        const val MIN_ADDRESS_CHARS = 3
+        const val TYPING_PAUSE_MILLIS = 400L
     }
 }
 
@@ -206,10 +261,27 @@ data class HomeState(
     val location: LocationState = LocationState.NotAsked,
     val route: RouteState = RouteState.Idle,
     val confirmingRemove: Boolean = false,
+    /** Staff mode: addresses matching [query]. */
+    val addresses: AddressSearch = AddressSearch.Idle,
 ) {
     /** Start opens the trip only once its summary is in. */
     val canStart: Boolean get() = selected != null && route is RouteState.Ready
 
     /** Where the participant is, for the map. */
     val here: LatLng? get() = (location as? LocationState.Found)?.at
+}
+
+/** Staff mode's address matches for the typed text. */
+sealed interface AddressSearch {
+    data object Idle : AddressSearch
+
+    data object Searching : AddressSearch
+
+    /** Up to five, best first; empty means Google found none. */
+    data class Found(val matches: List<PlaceSuggestion>) : AddressSearch
+
+    data object Failed : AddressSearch
+
+    /** This build can't look addresses up (no Google key, or web). */
+    data object Unavailable : AddressSearch
 }

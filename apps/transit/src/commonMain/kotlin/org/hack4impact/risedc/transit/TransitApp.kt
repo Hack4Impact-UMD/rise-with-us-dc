@@ -82,6 +82,9 @@ fun transitModule(debugBuild: Boolean) = module {
             location = get(),
             routes = get(),
             newId = { Uuid.random().toString() },
+            search = get<RoutesPlannerFactory>().placeSearch(),
+            // Address search is staff-only, and staff mode is on exactly when this is (initTransitKoin).
+            findAddresses = debugBuild,
         )
     }
     single {

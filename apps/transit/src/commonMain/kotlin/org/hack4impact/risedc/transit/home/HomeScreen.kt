@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -37,6 +39,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -71,6 +74,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.ui.components.BackButton
 import org.hack4impact.risedc.core.ui.components.PictureCard
 import org.hack4impact.risedc.core.ui.components.PictureWell
@@ -81,6 +85,11 @@ import org.hack4impact.risedc.core.ui.resources.rise_logo
 import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
 import org.hack4impact.risedc.transit.resources.Res
+import org.hack4impact.risedc.transit.resources.home_addresses
+import org.hack4impact.risedc.transit.resources.home_addresses_failed
+import org.hack4impact.risedc.transit.resources.home_addresses_none
+import org.hack4impact.risedc.transit.resources.home_addresses_searching
+import org.hack4impact.risedc.transit.resources.home_addresses_unavailable
 import org.hack4impact.risedc.transit.resources.home_back_to_places
 import org.hack4impact.risedc.transit.resources.home_keep_going
 import org.hack4impact.risedc.transit.resources.home_locating
@@ -126,8 +135,10 @@ class HomeActions(
     val onLocate: () -> Unit,
     val onLocationDenied: () -> Unit,
     val onRetryRoute: () -> Unit,
-    /** Staff mode: open the typed text as an address. */
+    /** Staff mode: the keyboard's Search (opens the best address match), or Try again. */
     val onSearchAddress: () -> Unit,
+    /** Staff mode: open an address match as a place. */
+    val onPickAddress: (PlaceSuggestion) -> Unit,
     /** Staff mode. */
     val onSave: (Place) -> Unit,
     /** Staff mode: true shows the in-sheet confirmation, false cancels it. */
@@ -297,7 +308,9 @@ private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askFor
         if (state.location == LocationState.NotAsked) {
             item(key = "location") { LocationPrompt(askForLocation) }
         }
-        if (!state.loading && state.places.isEmpty()) {
+        val addressesShown = state.addresses is AddressSearch.Searching ||
+            (state.addresses as? AddressSearch.Found)?.matches?.isNotEmpty() == true
+        if (!state.loading && state.places.isEmpty() && !addressesShown) {
             item(key = "empty") {
                 Text(
                     stringResource(emptyText),
@@ -315,6 +328,67 @@ private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askFor
                 modifier = Modifier.fillMaxWidth(),
                 horizontal = true,
             )
+        }
+        addressItems(state.addresses, actions)
+    }
+}
+
+/** Staff mode: Google's matches for the typed text, after the saved places, or why there are none. */
+private fun LazyListScope.addressItems(addresses: AddressSearch, actions: HomeActions) {
+    val status = when (addresses) {
+        AddressSearch.Idle -> return
+        AddressSearch.Searching -> Res.string.home_addresses_searching
+        AddressSearch.Failed -> Res.string.home_addresses_failed
+        AddressSearch.Unavailable -> Res.string.home_addresses_unavailable
+        is AddressSearch.Found -> if (addresses.matches.isEmpty()) Res.string.home_addresses_none else null
+    }
+    item(key = "addresses") {
+        Text(
+            stringResource(Res.string.home_addresses),
+            modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+    if (status != null) {
+        item(key = "addressStatus") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(status),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (addresses == AddressSearch.Failed) {
+                    RiseButton(stringResource(Res.string.home_try_again), actions.onSearchAddress)
+                }
+            }
+        }
+    }
+    val matches = (addresses as? AddressSearch.Found)?.matches.orEmpty()
+    items(matches, key = { "address-${it.id}" }) { match ->
+        Surface(
+            onClick = { actions.onPickAddress(match) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
+            shape = RoundedShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.Center) {
+                Text(
+                    match.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                match.address?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

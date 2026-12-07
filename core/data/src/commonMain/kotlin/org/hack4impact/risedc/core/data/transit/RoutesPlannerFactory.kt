@@ -16,6 +16,13 @@ class RoutesPlannerFactory internal constructor(
     private val stations: StationRepository,
     private val arrivals: TransitArrivals,
 ) {
+    /**
+     * Google Places search with this build's Google Maps key (the Routes key, which is also enabled for Places),
+     * or null when the build has none (always on web).
+     */
+    fun placeSearch(): PlaceSearch? =
+        if (hasRoutesKey) GooglePlaceSearch(http, BuildKonfig.GOOGLE_ROUTES_API_KEY, appIdentity) else null
+
     /** Google Routes with this build's key, or [whenNoKey] when the build has none. */
     fun planner(whenNoKey: RoutePlanner): RoutePlanner =
         if (hasRoutesKey) GoogleRoutesPlanner(http, BuildKonfig.GOOGLE_ROUTES_API_KEY, appIdentity) else whenNoKey
