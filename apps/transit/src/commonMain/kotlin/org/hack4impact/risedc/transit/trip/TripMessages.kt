@@ -28,22 +28,23 @@ import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
 import org.koin.compose.koinInject
 
-/** A full-screen message in place of the step, with a way to leave the trip. */
+/** A full-screen message in place of the step, with a way to leave the trip ([leaveLabel]). */
 @Composable
 internal fun TripMessage(
     title: String,
     detail: String?,
     onLeave: () -> Unit,
     action: Pair<String, () -> Unit>? = null,
+    leaveLabel: String = "Leave trip",
 ) {
     MessageScreen(title, detail) {
         action?.let { (label, onClick) -> RiseButton(label, onClick) }
-        RiseButton("Leave trip", onLeave, style = RiseButtonStyle.Secondary)
+        RiseButton(leaveLabel, onLeave, style = RiseButtonStyle.Secondary)
     }
 }
 
 @Composable
-private fun MessageScreen(
+internal fun MessageScreen(
     title: String,
     detail: String?,
     modifier: Modifier = Modifier,

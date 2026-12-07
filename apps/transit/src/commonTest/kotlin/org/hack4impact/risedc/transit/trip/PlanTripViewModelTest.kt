@@ -1,0 +1,152 @@
+package org.hack4impact.risedc.transit.trip
+
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.hack4impact.risedc.core.common.location.LocationProvider
+import org.hack4impact.risedc.core.common.location.LocationResult
+import org.hack4impact.risedc.core.data.model.LatLng
+import org.hack4impact.risedc.core.data.model.Maneuver
+import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.model.Trip
+import org.hack4impact.risedc.core.data.model.TripSource
+import org.hack4impact.risedc.core.data.model.TripStep
+import org.hack4impact.risedc.core.data.network.RiseJson
+import org.hack4impact.risedc.core.data.transit.PlaceSource
+import org.hack4impact.risedc.core.data.transit.PlaceStore
+import org.hack4impact.risedc.core.data.transit.TripPlanResult
+import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
+import org.hack4impact.risedc.core.data.transit.TripPlanner
+import org.hack4impact.risedc.core.data.transit.TripStore
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlanTripViewModelTest {
+    // Public places only.
+    private val easternMarket = Place("eastern-market", "Eastern Market", 38.8865549, -76.9965077)
+    private val freedomPlaza = LocationResult.Success(38.89618, -77.03081, accuracyMeters = 10.0, timestampMillis = 0)
+    private val trip = Trip(
+        id = "planned",
+        name = "Eastern Market",
+        steps = listOf(TripStep.Walk(Maneuver.DEPART, 1, end = LatLng(38.8865549, -76.9965077))),
+        source = TripSource.AD_HOC,
+    )
+    private val settings = MapSettings()
+    private val trips = TripStore(settings, RiseJson)
+
+    private class FixedLocation(val result: LocationResult) : LocationProvider {
+        override fun locationUpdates() = emptyFlow<LocationResult>()
+        override suspend fun currentLocation() = result
+    }
+
+    private class RecordingPlanner(val answer: TripPlanResult) : TripPlanner {
+        val origins = mutableListOf<LatLng>()
+        override suspend fun plan(origin: LatLng, place: Place): TripPlanResult {
+            origins += origin
+            return answer
+        }
+    }
+
+    @BeforeTest
+    fun setMainDispatcher() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @AfterTest
+    fun resetMainDispatcher() = Dispatchers.resetMain()
+
+    private fun viewModel(
+        planner: TripPlanner = RecordingPlanner(TripPlanResult.Planned(trip)),
+        location: LocationResult = freedomPlaza,
+        placeId: String? = easternMarket.id,
+    ) = PlanTripViewModel(
+        placeId,
+        PlaceSource(PlaceStore(settings, RiseJson), listOf(easternMarket)),
+        FixedLocation(location),
+        planner,
+        trips,
+    )
+
+    /** The state once planning is over: the store and planner may finish on another dispatcher. */
+    private suspend fun PlanTripViewModel.settled(): PlanState = state.first { it != PlanState.Planning }
+
+    @Test
+    fun aPlannedTripIsSavedAndReady() = runTest {
+        val planner = RecordingPlanner(TripPlanResult.Planned(trip))
+        val vm = viewModel(planner)
+        assertEquals(PlanState.Asking, vm.settled())
+        vm.plan()
+        assertEquals(PlanState.Ready("planned"), vm.settled())
+        assertEquals(trip, trips.get("planned"))
+        assertEquals(listOf(LatLng(38.89618, -77.03081)), planner.origins)
+    }
+
+    @Test
+    fun eachPlannerFailureHasItsMessage() = runTest {
+        val cases = mapOf(
+            Reason.NoRoute to PlanProblem.NoRoute,
+            Reason.NoNetwork to PlanProblem.NoNetwork,
+            Reason.NoKey to PlanProblem.CantPlan,
+            Reason.BadResponse to PlanProblem.CantPlan,
+            Reason.CantFollow to PlanProblem.CantFollow,
+        )
+        for ((reason, problem) in cases) {
+            val vm = viewModel(RecordingPlanner(TripPlanResult.Unavailable(reason)))
+            vm.plan()
+            assertEquals(PlanState.Failed(problem), vm.settled(), "$reason")
+        }
+        assertNull(trips.get("planned"))
+    }
+
+    @Test
+    fun noLocationMeansNoPlan() = runTest {
+        val cases = mapOf(
+            LocationResult.PermissionDenied to PlanProblem.NoLocation,
+            LocationResult.ApproximateOnly to PlanProblem.NoLocation,
+            LocationResult.Unavailable(LocationResult.Unavailable.Reason.TimedOut) to PlanProblem.NoFix,
+        )
+        for ((location, problem) in cases) {
+            val planner = RecordingPlanner(TripPlanResult.Planned(trip))
+            val vm = viewModel(planner, location)
+            vm.plan()
+            assertEquals(PlanState.Failed(problem), vm.settled(), "$location")
+            assertEquals(emptyList(), planner.origins)
+        }
+        val denied = viewModel()
+        denied.locationDenied()
+        assertEquals(PlanState.Failed(PlanProblem.NoLocation), denied.settled())
+    }
+
+    @Test
+    fun anUnknownPlaceIsNotPlanned() = runTest {
+        val vm = viewModel(placeId = "gone")
+        vm.plan()
+        assertEquals(PlanState.Failed(PlanProblem.NoPlace), vm.settled())
+    }
+
+    @Test
+    fun aPlannerBugSaysItCantPlanInsteadOfCrashing() = runTest {
+        val vm = viewModel(planner = { _, _ -> error("bug") })
+        vm.plan()
+        assertEquals(PlanState.Failed(PlanProblem.CantPlan), vm.settled())
+    }
+
+    @Test
+    fun tryingAgainAfterAFailurePlansAgain() = runTest {
+        var answer: TripPlanResult = TripPlanResult.Unavailable(Reason.NoNetwork)
+        val vm = viewModel(planner = { _, _ -> answer })
+        vm.plan()
+        assertEquals(PlanState.Failed(PlanProblem.NoNetwork), vm.settled())
+        answer = TripPlanResult.Planned(trip)
+        vm.plan()
+        assertEquals(PlanState.Ready("planned"), vm.settled())
+    }
+}

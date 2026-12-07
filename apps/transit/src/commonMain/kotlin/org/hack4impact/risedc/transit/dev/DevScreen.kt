@@ -127,11 +127,12 @@ private fun LocationResult.describe(): String = when (this) {
     is LocationResult.Unavailable -> "Unavailable: $reason${detail?.let { " ($it)" } ?: ""}"
 }
 
-/** Forces each row of task 19's trip-summary table on Transit Home. Debug builds only. */
+/** Forces each row of task 19's trip-summary table on Transit Home, and each planning message. Debug builds only. */
 @Composable
 private fun RouteModePicker(planner: DevRoutePlanner = koinInject()) {
     val mode by planner.mode.collectAsState()
-    Text("Trip summary on Home: ${mode.label}${if (hasRoutesKey) "" else " (sample times: no Routes key)"}")
+    val sample = if (hasRoutesKey) "" else " (sample times and the practice trip: no Routes key)"
+    Text("Trip summary and planning: ${mode.label}$sample")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DevRouteMode.entries.forEach { option ->
             FilterChip(
