@@ -3,6 +3,7 @@ package org.hack4impact.risedc.core.data.di
 import com.russhwolf.settings.Settings
 import org.hack4impact.risedc.core.data.BuildKonfig
 import org.hack4impact.risedc.core.data.grocery.GroceryListStore
+import org.hack4impact.risedc.core.data.locations.SavedLocationStore
 import org.hack4impact.risedc.core.data.network.ApiConfig
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.network.riseHttpClient
@@ -22,6 +23,7 @@ val dataModule = module {
     single<Settings> { Settings() }
     single { RecipeStore(get(), RiseJson) }
     single { GroceryListStore(get(), RiseJson) }
+    single { SavedLocationStore(get(), RiseJson) }
     single { TripStore(get(), RiseJson) }
     single { PlaceStore(get(), RiseJson) }
     single { GenerationBudget(get()) }

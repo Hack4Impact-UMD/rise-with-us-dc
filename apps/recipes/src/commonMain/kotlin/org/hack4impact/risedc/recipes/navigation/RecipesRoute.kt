@@ -18,6 +18,12 @@ sealed interface RecipesRoute {
     data object AddRecipe : RecipesRoute
 
     @Serializable
+    data object Settings : RecipesRoute
+
+    @Serializable
+    data class AddLocation(val locationId: String? = null) : RecipesRoute
+
+    @Serializable
     data object Library : RecipesRoute
 
     @Serializable
