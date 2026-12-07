@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -242,8 +243,11 @@ fun RecipeStepsScreen(
         // Figma 386:1910: label 8 box, box 16 picture, picture 20 next step, last picture 16 "+".
         Column(Modifier.fillMaxWidth()) {
             state.form.steps.forEachIndexed { index, row ->
-                if (index > 0) Spacer(Modifier.height(20.dp))
-                StepFields(viewModel, state, index, row)
+                // Keyed by the row, so removing a step doesn't hand its focus and cursor to the next one.
+                key(row.id) {
+                    if (index > 0) Spacer(Modifier.height(20.dp))
+                    StepFields(viewModel, state, index, row)
+                }
             }
             problemText(FormProblem.Steps in state.visibleProblems, Res.string.add_recipe_steps_problem)?.let {
                 Spacer(Modifier.height(8.dp))

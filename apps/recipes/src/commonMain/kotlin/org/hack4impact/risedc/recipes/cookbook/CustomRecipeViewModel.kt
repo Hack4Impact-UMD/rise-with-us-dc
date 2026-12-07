@@ -2,11 +2,13 @@ package org.hack4impact.risedc.recipes.cookbook
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.data.model.MealType
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.recipes.navigation.RecipesRoute
@@ -146,10 +148,11 @@ class CustomRecipeViewModel(private val store: RecipeStore, newId: () -> String)
     }
 
     /**
-     * Saves the recipe. Runs in [viewModelScope], so leaving the screen can't cancel it halfway. When it
-     * is saved, [CustomRecipeState.savedId] is set (the screen then closes the draft); if the save fails,
-     * [CustomRecipeState.saving] goes back to false and [CustomRecipeState.saveFailed] is set, so Save can
-     * be tapped again.
+     * Saves the recipe. Once started, the write always finishes, even if the user leaves the draft
+     * meanwhile (which clears this ViewModel and cancels its scope), so a tapped Save is never lost. When
+     * it is saved, [CustomRecipeState.savedId] is set (the screen then closes the draft); if the save
+     * fails, [CustomRecipeState.saving] goes back to false and [CustomRecipeState.saveFailed] is set, so
+     * Save can be tapped again.
      */
     fun save() {
         val current = _state.value
@@ -161,7 +164,7 @@ class CustomRecipeViewModel(private val store: RecipeStore, newId: () -> String)
         }
         _state.update { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
-            runCatching { store.save(form.toRecipe(recipeId)) }
+            runCatching { withContext(NonCancellable) { store.save(form.toRecipe(recipeId)) } }
                 .onSuccess { _state.update { it.copy(saving = false, savedId = recipeId) } }
                 .onFailure { _state.update { it.copy(saving = false, saveFailed = true) } }
         }
