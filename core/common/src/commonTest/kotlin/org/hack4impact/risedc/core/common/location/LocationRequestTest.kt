@@ -101,4 +101,16 @@ class LocationRequestTest {
             withTimeout(1) { withLocationTimeout { awaitCancellation() } }
         }
     }
+
+    @Test
+    fun onlyFixesAndPassingFailuresKeepUpdatesGoing() {
+        val continuing =
+            listOf(location, LocationResult.Unavailable(Reason.NoFix))
+        assertTrue(continuing.none { it.endsUpdates })
+        val ending = listOf(LocationResult.PermissionDenied, LocationResult.ApproximateOnly) +
+            listOf(Reason.ServicesDisabled, Reason.NotSupported, Reason.Misconfigured).map {
+                LocationResult.Unavailable(it)
+            }
+        assertTrue(ending.all { it.endsUpdates })
+    }
 }

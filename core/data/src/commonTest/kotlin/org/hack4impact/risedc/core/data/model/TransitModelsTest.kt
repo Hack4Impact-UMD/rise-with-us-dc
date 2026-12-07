@@ -46,6 +46,78 @@ class TransitModelsTest {
     }
 
     @Test
+    fun tripWithPositionsTimeAndDistanceJsonIsStable() {
+        val json = """
+            {"id":"timed","name":"Timed trip","steps":[
+            {"type":"walk","maneuver":"TURN_LEFT","blocks":1,"street":"14th Street",
+            "end":{"lat":38.9,"lng":-77.03},"minutes":3,"meters":250},
+            {"type":"waitBus","stop":{"id":"00123","name":"Practice stop","lat":38.9,"lng":-77.03},
+            "route":"practice","minutes":5},
+            {"type":"rideBus","stops":[{"id":"00123","name":"Practice stop","lat":38.9,"lng":-77.03},
+            {"id":"00456","name":"Practice destination","lat":38.91,"lng":-77.02}],
+            "exitAt":{"id":"00456","name":"Practice destination","lat":38.91,"lng":-77.02},"minutes":8,"meters":2000},
+            {"type":"waitRail","station":{"code":"A01","name":"Metro Center","lat":38.898,"lng":-77.028},
+            "line":"RD","toward":{"code":"B01","name":"Gallery Place"},"minutes":0},
+            {"type":"rideRail","stops":[{"code":"A01","name":"Metro Center","lat":38.898,"lng":-77.028},
+            {"code":"B01","name":"Gallery Place"}],"exitAt":{"code":"B01","name":"Gallery Place"},"meters":900}],
+            "source":"SAVED"}
+        """.trimIndent().lines().joinToString("") {
+            it.trim()
+        }
+        val busStop = busStop.copy(lat = 38.9, lng = -77.03)
+        val nextBusStop = nextBusStop.copy(lat = 38.91, lng = -77.02)
+        val station = station.copy(lat = 38.898, lng = -77.028)
+        val expected = Trip(
+            id = "timed",
+            name = "Timed trip",
+            steps = listOf(
+                TripStep.Walk(
+                    Maneuver.TURN_LEFT,
+                    1,
+                    street = "14th Street",
+                    end = LatLng(38.9, -77.03),
+                    minutes = 3,
+                    meters = 250,
+                ),
+                TripStep.WaitBus(busStop, "practice", minutes = 5),
+                TripStep.RideBus(listOf(busStop, nextBusStop), nextBusStop, minutes = 8, meters = 2000),
+                TripStep.WaitRail(station, RailLine.RD, nextStation, minutes = 0),
+                TripStep.RideRail(listOf(station, nextStation), nextStation, meters = 900),
+            ),
+            source = TripSource.SAVED,
+        )
+        assertEquals(expected, RiseJson.decodeFromString<Trip>(json))
+        assertEquals(json, RiseJson.encodeToString(expected))
+    }
+
+    @Test
+    fun timeAndDistanceMustNotBeNegative() {
+        listOf(
+            { TripStep.Walk(Maneuver.STRAIGHT, 1, minutes = -1) },
+            { TripStep.Walk(Maneuver.STRAIGHT, 1, meters = -1) },
+            { TripStep.WaitRail(station, RailLine.RD, nextStation, minutes = -1) },
+            { TripStep.RideRail(listOf(station), station, meters = -1) },
+            { TripStep.WaitBus(busStop, "practice", minutes = -1) },
+            { TripStep.RideBus(listOf(busStop), busStop, meters = -1) },
+        ).forEach { assertFailsWith<IllegalArgumentException> { it() } }
+        assertFailsWith<IllegalArgumentException> {
+            RiseJson.decodeFromString<TripStep>("""{"type":"walk","maneuver":"STRAIGHT","blocks":1,"minutes":-1}""")
+        }
+    }
+
+    @Test
+    fun stopCoordinatesAreBothOrNeitherAndValid() {
+        assertFailsWith<IllegalArgumentException> { BusStop("00123", "Practice stop", lat = 38.9) }
+        assertFailsWith<IllegalArgumentException> { Station("A01", "Metro Center", lng = -77.0) }
+        assertFailsWith<IllegalArgumentException> { BusStop("00123", "Practice stop", 91.0, 0.0) }
+        assertFailsWith<IllegalArgumentException> { Station("A01", "Metro Center", 0.0, Double.NaN) }
+        assertFailsWith<IllegalArgumentException> { LatLng(0.0, 180.1) }
+        assertFailsWith<IllegalArgumentException> {
+            RiseJson.decodeFromString<BusStop>("""{"id":"00123","name":"Practice stop","lat":38.9}""")
+        }
+    }
+
+    @Test
     fun tripsMustHaveSteps() {
         assertFailsWith<IllegalArgumentException> {
             Trip("empty", "Empty trip", emptyList(), TripSource.SAVED)

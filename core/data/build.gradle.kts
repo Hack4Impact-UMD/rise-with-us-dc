@@ -39,16 +39,29 @@ kotlin {
     }
 }
 
-// Gemini key: from local.properties (never committed) or the GEMINI_API_KEY env var in CI.
-val geminiApiKey: String = Properties()
+// API keys: from local.properties (never committed) or the env var of the same name in CI.
+val localProperties = Properties()
     .apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
-    .getProperty("GEMINI_API_KEY") ?: System.getenv("GEMINI_API_KEY") ?: ""
+
+fun apiKey(name: String): String = localProperties.getProperty(name) ?: System.getenv(name) ?: ""
 
 buildkonfig {
     packageName = "org.hack4impact.risedc.core.data"
-    defaultConfigs { buildConfigField(STRING, "GEMINI_API_KEY", geminiApiKey) }
-    // The web bundle is public, so it never carries the key (decision 0008).
-    targetConfigs { create("wasmJs") { buildConfigField(STRING, "GEMINI_API_KEY", "") } }
+    defaultConfigs {
+        buildConfigField(STRING, "GEMINI_API_KEY", apiKey("GEMINI_API_KEY"))
+        // Restrict this key in Google Cloud to the Routes API and to our Android package + signing cert and iOS
+        // bundle ID; GoogleRoutesPlanner sends the headers that check needs (task 19, decision 0008).
+        buildConfigField(STRING, "GOOGLE_ROUTES_API_KEY", apiKey("GOOGLE_ROUTES_API_KEY"))
+        buildConfigField(STRING, "WMATA_API_KEY", apiKey("WMATA_API_KEY"))
+    }
+    // The web bundle is public, so it never carries a key (decision 0008).
+    targetConfigs {
+        create("wasmJs") {
+            buildConfigField(STRING, "GEMINI_API_KEY", "")
+            buildConfigField(STRING, "GOOGLE_ROUTES_API_KEY", "")
+            buildConfigField(STRING, "WMATA_API_KEY", "")
+        }
+    }
 }
 
 // Standalone simulator launches can fail system certificate validation during live API tests.

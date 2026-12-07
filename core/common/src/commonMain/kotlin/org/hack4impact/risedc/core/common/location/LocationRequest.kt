@@ -12,6 +12,14 @@ internal suspend fun withLocationTimeout(request: suspend () -> LocationResult):
     withTimeoutOrNull(LOCATION_TIMEOUT_MILLIS.milliseconds) { request() }
         ?: LocationResult.Unavailable(Reason.TimedOut)
 
+/** True for the results that end [LocationProvider.locationUpdates]. */
+internal val LocationResult.endsUpdates: Boolean
+    get() = when (this) {
+        is LocationResult.Success -> false
+        LocationResult.PermissionDenied, LocationResult.ApproximateOnly -> true
+        is LocationResult.Unavailable -> reason != Reason.NoFix
+    }
+
 internal fun LocationResult.Success.validated(): LocationResult {
     // Check that latitude and longitude coordinates are valid and that reported accuracy is valid
     val validCoordinates = lat in -MAX_LATITUDE..MAX_LATITUDE && lng in -MAX_LONGITUDE..MAX_LONGITUDE

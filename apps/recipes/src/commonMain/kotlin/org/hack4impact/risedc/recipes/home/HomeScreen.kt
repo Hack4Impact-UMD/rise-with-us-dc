@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -48,19 +49,30 @@ import org.hack4impact.risedc.core.ui.resources.ic_add_circle
 import org.hack4impact.risedc.core.ui.resources.ic_image_placeholder
 import org.hack4impact.risedc.core.ui.resources.ic_settings
 import org.hack4impact.risedc.core.ui.resources.rise_logo
+import org.hack4impact.risedc.recipes.resources.home_create_recipe
+import org.hack4impact.risedc.recipes.resources.home_groceries
+import org.hack4impact.risedc.recipes.resources.home_recipes
 import org.jetbrains.compose.resources.painterResource
+import org.hack4impact.risedc.recipes.resources.Res as RecipesRes
 
 private const val APP_NAME = "RISE Recipes"
 private const val TABLET_BAND_FRACTION = 0.33f
-private const val PHONE_CARD_ASPECT_RATIO = 2.1f
+
+// The card pictures are exported at 960 x 420, Figma's 320 x 140 phone picture area at 3x.
+// Phone and stacked tablet cards show them uncropped.
+private const val CARD_PICTURE_ASPECT_RATIO = 320f / 140f
+
+// Tablet ratios are our own: Figma's tablet Home Page (77:343) still has placeholder pictures.
+// Pictures are centre-cropped to fit. Revisit once that frame has real pictures.
 private const val TABLET_HERO_CARD_ASPECT_RATIO = 2.6f
 private const val TABLET_PAIR_CARD_ASPECT_RATIO = 1.35f
-private const val LARGE_FONT_SCALE_THRESHOLD = 1.5f
 
 private val TabletWidthBreakpoint = 600.dp
 private val MinTabletBandWidth = 220.dp
 private val MaxTabletBandWidth = 340.dp
-private val MinSideBySideWidthAtLargeFont = 500.dp
+
+// Side-by-side cards need this much pane width per unit of font scale (360dp at 100%, 720dp at 200%).
+private val MinSideBySideWidthPerFontScale = 360.dp
 private val HomeButtonShape = RoundedCornerShape(8.dp)
 
 @Composable
@@ -77,6 +89,11 @@ fun HomeScreen(
     val logo = painterResource(Res.drawable.rise_logo)
     val addIcon = painterResource(Res.drawable.ic_add_circle)
     val settingsIcon = painterResource(Res.drawable.ic_settings)
+    val pictures = HomePictures(
+        createRecipe = painterResource(RecipesRes.drawable.home_create_recipe),
+        recipes = painterResource(RecipesRes.drawable.home_recipes),
+        groceries = painterResource(RecipesRes.drawable.home_groceries),
+    )
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -88,6 +105,7 @@ fun HomeScreen(
                     logo = logo,
                     addIcon = addIcon,
                     settingsIcon = settingsIcon,
+                    pictures = pictures,
                     onCreateRecipeClick = onCreateRecipeClick,
                     onRecipesClick = onRecipesClick,
                     onGroceriesClick = onGroceriesClick,
@@ -107,6 +125,7 @@ fun HomeScreen(
                     logo = logo,
                     addIcon = addIcon,
                     settingsIcon = settingsIcon,
+                    pictures = pictures,
                     onCreateRecipeClick = onCreateRecipeClick,
                     onRecipesClick = onRecipesClick,
                     onGroceriesClick = onGroceriesClick,
@@ -123,11 +142,16 @@ fun HomeScreen(
     }
 }
 
+/** The three Figma card illustrations. */
+@Immutable
+private data class HomePictures(val createRecipe: Painter, val recipes: Painter, val groceries: Painter)
+
 @Composable
 private fun HomePhoneLayout(
     logo: Painter,
     addIcon: Painter,
     settingsIcon: Painter,
+    pictures: HomePictures,
     onCreateRecipeClick: () -> Unit,
     onRecipesClick: () -> Unit,
     onGroceriesClick: () -> Unit,
@@ -168,27 +192,27 @@ private fun HomePhoneLayout(
         ) {
             PictureCard(
                 label = "Create Recipe",
-                painter = null,
+                painter = pictures.createRecipe,
                 onClick = onCreateRecipeClick,
                 modifier = Modifier.fillMaxWidth(),
                 size = PictureCardSize.Compact,
-                imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
             )
             PictureCard(
                 label = "Recipes",
-                painter = null,
+                painter = pictures.recipes,
                 onClick = onRecipesClick,
                 modifier = Modifier.fillMaxWidth(),
                 size = PictureCardSize.Compact,
-                imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
             )
             PictureCard(
                 label = "Groceries",
-                painter = null,
+                painter = pictures.groceries,
                 onClick = onGroceriesClick,
                 modifier = Modifier.fillMaxWidth(),
                 size = PictureCardSize.Compact,
-                imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
             )
         }
 
@@ -219,6 +243,7 @@ private fun HomeTabletLayout(
     logo: Painter,
     addIcon: Painter,
     settingsIcon: Painter,
+    pictures: HomePictures,
     onCreateRecipeClick: () -> Unit,
     onRecipesClick: () -> Unit,
     onGroceriesClick: () -> Unit,
@@ -285,8 +310,7 @@ private fun HomeTabletLayout(
                 .weight(1f)
                 .fillMaxHeight(),
         ) {
-            val stackBottomCards = maxWidth < MinSideBySideWidthAtLargeFont &&
-                fontScale >= LARGE_FONT_SCALE_THRESHOLD
+            val stackBottomCards = maxWidth < MinSideBySideWidthPerFontScale * fontScale
 
             Column(
                 modifier = Modifier
@@ -307,12 +331,12 @@ private fun HomeTabletLayout(
 
                 PictureCard(
                     label = "Create Recipe",
-                    painter = null,
+                    painter = pictures.createRecipe,
                     onClick = onCreateRecipeClick,
                     modifier = Modifier.fillMaxWidth(),
                     size = PictureCardSize.Large,
                     imageAspectRatio = if (stackBottomCards) {
-                        PHONE_CARD_ASPECT_RATIO
+                        CARD_PICTURE_ASPECT_RATIO
                     } else {
                         TABLET_HERO_CARD_ASPECT_RATIO
                     },
@@ -321,19 +345,19 @@ private fun HomeTabletLayout(
                 if (stackBottomCards) {
                     PictureCard(
                         label = "Recipes",
-                        painter = null,
+                        painter = pictures.recipes,
                         onClick = onRecipesClick,
                         modifier = Modifier.fillMaxWidth(),
                         size = PictureCardSize.Large,
-                        imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                        imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
                     )
                     PictureCard(
                         label = "Groceries",
-                        painter = null,
+                        painter = pictures.groceries,
                         onClick = onGroceriesClick,
                         modifier = Modifier.fillMaxWidth(),
                         size = PictureCardSize.Large,
-                        imageAspectRatio = PHONE_CARD_ASPECT_RATIO,
+                        imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
                     )
                 } else {
                     Row(
@@ -342,7 +366,7 @@ private fun HomeTabletLayout(
                     ) {
                         PictureCard(
                             label = "Recipes",
-                            painter = null,
+                            painter = pictures.recipes,
                             onClick = onRecipesClick,
                             modifier = Modifier.weight(1f),
                             size = PictureCardSize.Large,
@@ -350,7 +374,7 @@ private fun HomeTabletLayout(
                         )
                         PictureCard(
                             label = "Groceries",
-                            painter = null,
+                            painter = pictures.groceries,
                             onClick = onGroceriesClick,
                             modifier = Modifier.weight(1f),
                             size = PictureCardSize.Large,

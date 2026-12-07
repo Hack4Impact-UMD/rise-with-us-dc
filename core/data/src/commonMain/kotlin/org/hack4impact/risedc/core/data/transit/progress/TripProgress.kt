@@ -1,0 +1,232 @@
+package org.hack4impact.risedc.core.data.transit.progress
+
+import org.hack4impact.risedc.core.data.model.LatLng
+import org.hack4impact.risedc.core.data.model.Trip
+import org.hack4impact.risedc.core.data.model.TripStep
+import org.hack4impact.risedc.core.data.transit.distanceMetersBetween
+import org.hack4impact.risedc.core.data.transit.segmentDistanceMeters
+
+private const val MILLIS_PER_SECOND = 1000.0
+
+/**
+ * One position. [timeMillis] is when the app received it (from the app's clock), so a stale cached fix
+ * can't count as fresh. Never log or save one.
+ */
+data class Fix(val lat: Double, val lng: Double, val accuracyMeters: Double, val timeMillis: Long) {
+    override fun toString() = "Fix(accuracy=$accuracyMeters, time=$timeMillis)"
+}
+
+sealed interface TripEvent {
+    data class Position(val fix: Fix) : TripEvent
+
+    /** The caller decides "arriving": rail ARR or BRD, bus 1 minute or less. */
+    data class Arrivals(val stepIndex: Int, val arriving: Boolean) : TripEvent
+
+    data class Tick(val timeMillis: Long) : TripEvent
+}
+
+/** WALK for walk steps, WAIT then BOARD for wait steps, RIDE for ride steps, ARRIVED after the last step. */
+enum class Phase { WALK, WAIT, BOARD, RIDE, ARRIVED }
+
+data class Thresholds(
+    val walkEndMeters: Double = 25.0,
+    val arriveMeters: Double = 30.0,
+    val nearStopMeters: Double = 50.0,
+    val leftStopMeters: Double = 75.0,
+    val vehicleSpeedMps: Double = 4.0,
+    val walkingSpeedMps: Double = 2.5,
+    val staleMillis: Long = 30_000,
+    /** Fixes closer together than this give no speed. */
+    val minSpeedMillis: Long = 1_000,
+)
+
+data class TripProgressState(
+    val stepIndex: Int,
+    val phase: Phase,
+    /** Index of the last stop passed on a ride; null when unknown or not riding. */
+    val lastStopPassed: Int? = null,
+    /** False until a usable fix arrives, and again after [Thresholds.staleMillis] without one. */
+    val positionKnown: Boolean = false,
+    internal val lastFix: Fix? = null,
+    internal val candidate: Target? = null,
+) {
+    /** The last usable position, for the map behind the step. Never log or save it. */
+    val here: LatLng? get() = lastFix?.point()
+
+    /** Null unless riding with a known, fresh position. 0 means get off. */
+    fun stopsToGo(trip: Trip): Int? = lastStopPassed
+        ?.takeIf { phase == Phase.RIDE && positionKnown }
+        ?.let { trip.steps[stepIndex].stopPoints().lastIndex - it }
+
+    /** How much of the ride is done, 0 to 1, by stops passed. 0 off a ride. */
+    fun ridden(trip: Trip): Float {
+        val lastStop = trip.steps[stepIndex].stopPoints().lastIndex
+        return lastStopPassed?.takeIf { lastStop > 0 }?.let { it.toFloat() / lastStop } ?: 0f
+    }
+
+    // Keeps positions out of anything that prints the state.
+    override fun toString() = "TripProgressState(step=$stepIndex, phase=$phase, passed=$lastStopPassed, " +
+        "positionKnown=$positionKnown)"
+}
+
+/** A place in the trip; compares in trip order. */
+data class Target(val stepIndex: Int, val phase: Phase, val lastStopPassed: Int?) : Comparable<Target> {
+    override fun compareTo(other: Target) = compareValuesBy(this, other, { it.stepIndex }, { it.phase }, {
+        it.lastStopPassed ?: -1
+    })
+}
+
+/** Pure trip-following rules: no UI, platform code or I/O. */
+object TripProgress {
+    fun start(trip: Trip) = startAt(trip, 0)
+
+    /** The state at the start of step [index], for starting a part of the trip again. */
+    fun startAt(trip: Trip, index: Int) = trip.entry(index).toState()
+
+    /** The state to pick up a saved trip from, or null if what was saved doesn't fit [trip] (it has changed). */
+    fun resume(trip: Trip, stepIndex: Int, phase: Phase, lastStopPassed: Int?): TripProgressState? {
+        val step = trip.steps.getOrNull(stepIndex) ?: return null
+        val fits = when (step) {
+            is TripStep.Walk -> phase == Phase.WALK && lastStopPassed == null
+            is TripStep.WaitBus, is TripStep.WaitRail -> (phase == Phase.WAIT || phase == Phase.BOARD) &&
+                lastStopPassed == null
+            is TripStep.RideBus, is TripStep.RideRail ->
+                phase == Phase.RIDE &&
+                    (lastStopPassed == null || lastStopPassed in step.stopPoints().indices)
+        }
+        return TripProgressState(stepIndex, phase, lastStopPassed).takeIf { fits }
+    }
+
+    /**
+     * Indexes of the steps that lack a position the engine needs, including a ride with no stop after the
+     * boarding one; empty if the trip can be followed.
+     */
+    fun missingPositions(trip: Trip): List<Int> = trip.steps.indices.filter { i ->
+        when (val step = trip.steps[i]) {
+            is TripStep.Walk -> step.end == null
+            is TripStep.RideBus, is TripStep.RideRail -> step.stopPoints().let { it.size < 2 || null in it }
+            else -> step.stopPoints().any { it == null }
+        }
+    }
+
+    fun next(trip: Trip, state: TripProgressState, event: TripEvent, thresholds: Thresholds = Thresholds()) =
+        when (event) {
+            is TripEvent.Tick -> {
+                val lastTime = state.lastFix?.timeMillis
+                val fresh = lastTime != null && event.timeMillis - lastTime <= thresholds.staleMillis
+                if (fresh) state else state.copy(positionKnown = false, candidate = null)
+            }
+            is TripEvent.Arrivals ->
+                if (event.arriving && event.stepIndex == state.stepIndex && state.phase == Phase.WAIT) {
+                    state.copy(phase = Phase.BOARD, candidate = null)
+                } else {
+                    state
+                }
+            is TripEvent.Position -> onFix(trip, state, event.fix, thresholds)
+        }
+
+    private fun onFix(trip: Trip, state: TripProgressState, fix: Fix, t: Thresholds): TripProgressState {
+        val last = state.lastFix
+        if (fix.accuracyMeters > t.nearStopMeters || (last != null && fix.timeMillis <= last.timeMillis)) {
+            return state
+        }
+        val rules = Rules(trip, state, fix, last?.let { speed(it, fix, t) }, t)
+        // After a gap on a ride, the old count isn't shown again until a fix confirms it or two fixes move it on.
+        val known = state.positionKnown || state.phase != Phase.RIDE || rules.confirmsCount()
+        val moved = state.copy(positionKnown = known, lastFix = fix)
+        val proposal = rules.furthest()
+        val candidate = state.candidate
+        return when {
+            proposal == null -> moved.copy(candidate = null)
+            // Two fixes in a row must agree; on a ride, trust the smaller count.
+            candidate != null && candidate.stepIndex == proposal.stepIndex && candidate.phase == proposal.phase ->
+                minOf(candidate, proposal).toState().copy(positionKnown = true, lastFix = fix)
+            else -> moved.copy(candidate = proposal)
+        }
+    }
+}
+
+/**
+ * Meters per second between two fixes, or null if they came too close together to tell. Movement within the
+ * fixes' accuracy is GPS wander, not movement, so it counts as standing still.
+ */
+private fun speed(from: Fix, to: Fix, t: Thresholds): Double? {
+    val millis = to.timeMillis - from.timeMillis
+    if (millis < t.minSpeedMillis) return null
+    val meters = distanceMetersBetween(from.point(), to.point())
+    return if (meters <= maxOf(from.accuracyMeters, to.accuracyMeters)) 0.0 else meters / (millis / MILLIS_PER_SECOND)
+}
+
+private class Rules(val trip: Trip, val state: TripProgressState, val fix: Fix, val speed: Double?, val t: Thresholds) {
+    private val here = fix.point()
+    private val current = Target(state.stepIndex, state.phase, state.lastStopPassed)
+
+    /** The furthest place this fix supports, if it's ahead of the current one (forward only). */
+    fun furthest(): Target? = (state.stepIndex until trip.steps.size)
+        .mapNotNull { j ->
+            when (trip.steps[j]) {
+                is TripStep.Walk -> walkDone(j)
+                is TripStep.RideBus, is TripStep.RideRail -> exited(j) ?: onRide(j)
+                is TripStep.WaitBus, is TripStep.WaitRail -> null // only arrivals move a wait on
+            }
+        }
+        .maxOrNull()
+        ?.takeIf { it > current }
+
+    /** This fix puts the person at the current stop count on the current ride. */
+    fun confirmsCount() = onRide(state.stepIndex) == current
+
+    private fun walkDone(j: Int): Target? {
+        val end = (trip.steps[j] as TripStep.Walk).end ?: return null
+        val radius = if (j == trip.steps.lastIndex) t.arriveMeters else t.walkEndMeters
+        return trip.entry(j + 1).takeIf { fix.accuracyMeters <= radius && distanceMetersBetween(here, end) <= radius }
+    }
+
+    private fun onRide(j: Int): Target? {
+        val stops = trip.steps[j].stopPoints().takeIf { it.size > 1 && null !in it }?.requireNoNulls() ?: return null
+        val nearStop = (1..stops.lastIndex).lastOrNull { distanceMetersBetween(here, stops[it]) <= t.nearStopMeters }
+        // Straight lines between stops.
+        val segmentDistances = (0 until stops.lastIndex).map { segmentDistanceMeters(here, stops[it], stops[it + 1]) }
+        val closest = segmentDistances.indices.minBy { segmentDistances[it] }
+        val onSegment = closest.takeIf { segmentDistances[it] <= t.nearStopMeters }
+        val passed = listOfNotNull(nearStop, onSegment).maxOrNull()
+        val moving = (speed ?: 0.0) > t.vehicleSpeedMps
+        return when {
+            passed == null -> null
+            // Still at the boarding stop: that's the wait until the vehicle pulls away.
+            passed == 0 && !(moving && distanceMetersBetween(here, stops[0]) > t.leftStopMeters) -> null
+            // Only a moving vehicle counts as boarding, since a walk can pass the route's stops.
+            state.stepIndex < j && !moving -> null
+            else -> Target(j, Phase.RIDE, passed)
+        }
+    }
+
+    /** At the exit stop with 0 to go, then slowed to walking speed there, or walking away from it. */
+    private fun exited(j: Int): Target? {
+        val exit = trip.steps[j].stopPoints().last() ?: return null
+        val atZero = current == Target(j, Phase.RIDE, trip.steps[j].stopPoints().lastIndex)
+        val walking = speed != null && speed < t.walkingSpeedMps
+        val d = distanceMetersBetween(here, exit)
+        return trip.entry(j + 1).takeIf { atZero && walking && (d <= t.nearStopMeters || d > t.leftStopMeters) }
+    }
+}
+
+private fun Trip.entry(index: Int): Target = when (val step = steps.getOrNull(index)) {
+    null -> Target(steps.lastIndex, Phase.ARRIVED, null)
+    is TripStep.Walk -> Target(index, Phase.WALK, null)
+    is TripStep.WaitBus, is TripStep.WaitRail -> Target(index, Phase.WAIT, null)
+    is TripStep.RideBus, is TripStep.RideRail -> Target(index, Phase.RIDE, null)
+}
+
+private fun Target.toState() = TripProgressState(stepIndex, phase, lastStopPassed)
+
+/** A wait step's stop, a ride's stops in order; empty for a walk. */
+private fun TripStep.stopPoints(): List<LatLng?> = when (this) {
+    is TripStep.Walk -> emptyList()
+    is TripStep.WaitBus -> listOf(stop.position)
+    is TripStep.WaitRail -> listOf(station.position)
+    is TripStep.RideBus -> stops.map { it.position }
+    is TripStep.RideRail -> stops.map { it.position }
+}
+
+private fun Fix.point() = LatLng(lat, lng)
