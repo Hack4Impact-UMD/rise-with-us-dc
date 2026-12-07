@@ -62,6 +62,8 @@ import org.hack4impact.risedc.core.ui.theme.RiseNavy
 import org.hack4impact.risedc.core.ui.theme.RiseSlate
 import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
+import org.hack4impact.risedc.transit.photos.googleCredit
+import org.hack4impact.risedc.transit.photos.rememberBytes
 import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.ic_board
@@ -168,10 +170,13 @@ private fun StepContent(
     DisposableEffect(progress.stepIndex, progress.phase) { onDispose { speaker.stop() } }
     val walkEnd = (active.trip.steps[progress.stepIndex] as? TripStep.Walk)?.end
     val walkFrom = progress.here.takeIf { progress.positionKnown }
+    val own = rememberPhoto(active.trip.coverPhoto)
+    val google = rememberBytes(active.destinationPhoto?.bytes?.takeIf { active.trip.coverPhoto == null })
 
     TripStepScaffold(
         destination = active.trip.name,
-        picture = rememberPhoto(active.trip.coverPhoto),
+        picture = own ?: google,
+        pictureCredit = if (own == null && google != null) googleCredit(active.destinationPhoto?.credit) else null,
         heading = view.heading,
         headingIcon = painterResource(view.icon.drawable),
         line = taggedLine(view.line, view.tag),

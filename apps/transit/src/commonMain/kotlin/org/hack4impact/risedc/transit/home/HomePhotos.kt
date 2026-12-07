@@ -20,14 +20,13 @@ import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.ui.components.PictureWell
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
+import org.hack4impact.risedc.transit.photos.googleCredit
 import org.hack4impact.risedc.transit.photos.rememberBytes
 import org.hack4impact.risedc.transit.photos.rememberCamera
 import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_choose_photo
-import org.hack4impact.risedc.transit.resources.home_photo_credit
 import org.hack4impact.risedc.transit.resources.home_photo_failed
-import org.hack4impact.risedc.transit.resources.home_photo_google
 import org.hack4impact.risedc.transit.resources.home_remove_photo
 import org.hack4impact.risedc.transit.resources.home_take_photo
 import org.jetbrains.compose.resources.stringResource
@@ -44,8 +43,7 @@ internal fun PlacePicture(place: Place, googlePhoto: PlacePhoto?, modifier: Modi
         PictureWell(own ?: google, modifier)
         if (own == null && google != null && googlePhoto != null) {
             Text(
-                googlePhoto.credit?.let { stringResource(Res.string.home_photo_credit, it) }
-                    ?: stringResource(Res.string.home_photo_google),
+                googleCredit(googlePhoto.credit),
                 modifier = Modifier.padding(top = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

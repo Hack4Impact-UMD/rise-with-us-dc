@@ -7,6 +7,10 @@ import androidx.compose.ui.graphics.painter.Painter
 import coil3.compose.rememberAsyncImagePainter
 import io.github.vinceglb.filekit.PlatformFile
 import org.hack4impact.risedc.core.data.model.PhotoRef
+import org.hack4impact.risedc.transit.resources.Res
+import org.hack4impact.risedc.transit.resources.home_photo_credit
+import org.hack4impact.risedc.transit.resources.home_photo_google
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 /**
@@ -45,3 +49,8 @@ internal fun rememberBytes(bytes: ByteArray?): Painter? {
     val painter = rememberAsyncImagePainter(bytes)
     return if (bytes != null) painter else null
 }
+
+/** The credit Google requires with its photos. */
+@Composable
+internal fun googleCredit(author: String?): String =
+    author?.let { stringResource(Res.string.home_photo_credit, it) } ?: stringResource(Res.string.home_photo_google)

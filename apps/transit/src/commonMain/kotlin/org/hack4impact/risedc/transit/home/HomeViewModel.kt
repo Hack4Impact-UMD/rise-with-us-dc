@@ -27,6 +27,7 @@ import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 import org.hack4impact.risedc.transit.photos.PlacePhotoStore
+import kotlin.time.Clock
 
 /**
  * Transit Home (task 19): the places to go, the one picked, where the participant is, and how long the trip takes.
@@ -45,7 +46,9 @@ class HomeViewModel(
     /** Staff mode: typed text also searches addresses. */
     private val findAddresses: Boolean = false,
     private val photos: PlacePhotoStore? = null,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
+
     private var photoJob: Job? = null
     private val ui = MutableStateFlow(Ui())
     private var routeJob: Job? = null
@@ -102,7 +105,7 @@ class HomeViewModel(
         searchJob?.cancel()
         ui.update { it.copy(addresses = AddressSearch.Searching) }
         searchJob = viewModelScope.launch {
-            val place = search.place(match, session, newId())
+            val place = search.place(match, session, newId())?.copy(positionFetchedAtMillis = now())
             if (place == null) {
                 ui.update { it.copy(addresses = AddressSearch.Failed) }
                 return@launch

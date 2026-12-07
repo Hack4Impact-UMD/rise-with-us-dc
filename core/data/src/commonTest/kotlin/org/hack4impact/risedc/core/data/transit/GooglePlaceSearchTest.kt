@@ -12,6 +12,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.network.RiseJson
 import kotlin.test.Test
@@ -144,5 +145,13 @@ class GooglePlaceSearchTest {
     fun noPhotoOrAFailureIsNull() = runTest {
         assertNull(search { """{"id":"p1"}""" }.photo("p1"))
         assertNull(search(HttpStatusCode.Forbidden) { "{}" }.photo("p1"))
+    }
+
+    @Test
+    fun aPositionIsLookedUpWithTheLocationOnly() = runTest {
+        val search = search { """{"location":{"latitude":38.8864481,"longitude":-76.996479}}""" }
+        assertEquals(LatLng(38.8864481, -76.996479), search.position("p1"))
+        assertEquals("location", requests.single().headers["X-Goog-FieldMask"])
+        assertNull(search { """{"location":{"latitude":39.2904,"longitude":-76.6122}}""" }.position("far"))
     }
 }

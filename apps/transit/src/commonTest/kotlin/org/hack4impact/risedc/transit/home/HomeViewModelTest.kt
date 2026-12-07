@@ -40,6 +40,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 private val castle = PlaceSuggestion("castle", "Smithsonian Castle", "Jefferson Dr SW, Washington, DC, USA")
 
+private const val NOW = 1_000_000L
+
 class HomeViewModelTest {
     // Public places only (task 19): never anyone's home.
     private val unionStation = Place("union", "Union Station", 38.8977, -77.0063)
@@ -105,6 +107,7 @@ class HomeViewModelTest {
             search = search,
             findAddresses = true,
             photos = photos,
+            now = { NOW },
         )
         vm.state.first { !it.loading }
         return vm
@@ -339,6 +342,8 @@ class HomeViewModelTest {
 
         val photosAsked = mutableListOf<String>()
 
+        override suspend fun position(googlePlaceId: String): LatLng? = null
+
         override suspend fun photo(googlePlaceId: String): PlacePhoto? {
             photosAsked += googlePlaceId
             return PlacePhoto(byteArrayOf(1), "A Photographer")
@@ -428,7 +433,16 @@ class HomeViewModelTest {
         vm.state.first { it.addresses is AddressSearch.Found }
         vm.pickAddress(castle)
         val picked = vm.state.first { it.selected != null }.selected!!
-        assertEquals(Place(picked.id, "Smithsonian Castle", 38.8888, -77.026, googlePlaceId = "castle"), picked)
+        val expected =
+            Place(
+                picked.id,
+                "Smithsonian Castle",
+                38.8888,
+                -77.026,
+                googlePlaceId = "castle",
+                positionFetchedAtMillis = NOW,
+            )
+        assertEquals(expected, picked)
         assertEquals(search.asked.single().second, search.sessions.single())
 
         vm.select(null)

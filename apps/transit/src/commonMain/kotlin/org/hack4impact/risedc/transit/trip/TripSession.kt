@@ -28,6 +28,7 @@ import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.transit.Arrival
 import org.hack4impact.risedc.core.data.transit.ArrivalStatus
 import org.hack4impact.risedc.core.data.transit.ArrivalsResult
+import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.data.transit.TransitArrivals
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
@@ -55,6 +56,8 @@ data class ActiveTrip(
     val nextArrival: Arrival? = null,
     /** "Leave this trip?" is open. Kept here, not on a screen, so it lasts while the step changes underneath. */
     val confirmingLeave: Boolean = false,
+    /** Google's photo of the destination, when it has no staff photo: fetched once per trip, held in memory only. */
+    val destinationPhoto: PlacePhoto? = null,
 )
 
 data class PracticeControls(val speed: Int, val paused: Boolean = false)
@@ -85,6 +88,8 @@ class TripSession(
      * started, so it isn't kept after it's needed.
      */
     private val forget: suspend (Trip) -> Unit = {},
+    /** Google's photo of a place by its id, or null (no key, none, or offline). */
+    private val googlePhoto: suspend (String) -> PlacePhoto? = { null },
 ) {
     private var job: Job? = null
     private val inForeground = MutableStateFlow(true)
@@ -103,6 +108,7 @@ class TripSession(
         }
         mutableActive.value = ActiveTrip(trip, progress)
         save()
+        showDestinationPhoto(trip)
         job = scope.launch {
             val ticks = launch {
                 while (isActive) {
@@ -187,6 +193,15 @@ class TripSession(
             scope.launch { forget(active.trip) }
         }
         mutableActive.value = null
+    }
+
+    // Once per trip, for the card at the top of every step. Not stored: Google's terms allow showing it only.
+    private fun showDestinationPhoto(trip: Trip) {
+        val id = trip.googlePlaceId?.takeIf { trip.coverPhoto == null } ?: return
+        scope.launch {
+            val photo = googlePhoto(id) ?: return@launch
+            mutableActive.update { if (it?.trip?.id == trip.id) it.copy(destinationPhoto = photo) else it }
+        }
     }
 
     /** Opens or closes "Leave this trip?". */

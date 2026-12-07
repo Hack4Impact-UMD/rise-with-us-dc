@@ -1,5 +1,6 @@
 package org.hack4impact.risedc.core.data.transit
 
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 
 /** A match for typed text: [name] ("Eastern Market") and, when known, the rest of its address. */
@@ -25,6 +26,9 @@ interface PlaceSearch {
      * null if it has none or it couldn't be loaded. Not to be stored: Google's terms allow showing it only.
      */
     suspend fun photo(googlePlaceId: String): PlacePhoto?
+
+    /** Where the place Google knows as [googlePlaceId] is now; null if it couldn't be looked up. */
+    suspend fun position(googlePlaceId: String): LatLng?
 
     companion object {
         const val MAX_SUGGESTIONS = 5

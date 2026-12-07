@@ -1,12 +1,15 @@
 package org.hack4impact.risedc.transit
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import org.hack4impact.risedc.core.common.di.initKoin
 import org.hack4impact.risedc.core.data.di.dataModule
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
 import org.hack4impact.risedc.core.data.transit.FakeRoutePlanner
+import org.hack4impact.risedc.core.data.transit.GooglePositions
 import org.hack4impact.risedc.core.data.transit.PlaceSource
+import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
@@ -26,9 +29,11 @@ import org.hack4impact.risedc.transit.photos.placePhotoStore
 import org.hack4impact.risedc.transit.trip.PlanTripViewModel
 import org.hack4impact.risedc.transit.trip.TripSession
 import org.hack4impact.risedc.transit.trip.forStep
+import org.koin.compose.koinInject
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
+import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -40,6 +45,14 @@ import kotlin.uuid.Uuid
  */
 @Composable
 fun TransitApp(staffMode: Boolean = false) {
+    val places = koinInject<PlaceStore>()
+    val factory = koinInject<RoutesPlannerFactory>()
+    // Google's coordinates may be kept 30 days at most: on each launch, refresh saved places found by search.
+    LaunchedEffect(Unit) {
+        factory.placeSearch()?.let {
+            GooglePositions.refreshSaved(places, it, Clock.System.now().toEpochMilliseconds())
+        }
+    }
     RiseTheme {
         TransitNavHost(staffMode = staffMode)
     }
@@ -78,6 +91,8 @@ fun transitModule(debugBuild: Boolean) = module {
             planner = get(),
             trips = get(),
             checkpoints = get(),
+            search = get<RoutesPlannerFactory>().placeSearch(),
+            store = get(),
         )
     }
     viewModel {
@@ -95,7 +110,14 @@ fun transitModule(debugBuild: Boolean) = module {
     }
     single {
         val trips = get<TripStore>()
-        TripSession(get(), get(), get<TransitArrivals>()::forStep, forget = { trips.delete(it.id) })
+        val search = get<RoutesPlannerFactory>().placeSearch()
+        TripSession(
+            get(),
+            get(),
+            get<TransitArrivals>()::forStep,
+            forget = { trips.delete(it.id) },
+            googlePhoto = { id -> search?.photo(id) },
+        )
     }
 }
 

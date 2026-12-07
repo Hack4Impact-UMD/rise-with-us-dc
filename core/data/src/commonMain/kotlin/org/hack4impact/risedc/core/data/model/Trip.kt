@@ -9,6 +9,8 @@ data class Trip(
     val steps: List<TripStep>,
     val source: TripSource,
     val coverPhoto: PhotoRef? = null,
+    /** Google's id for the destination, when it came from address search: to show its photo (never stored). */
+    val googlePlaceId: String? = null,
 ) {
     init {
         require(steps.isNotEmpty()) { "A trip must have at least one step." }

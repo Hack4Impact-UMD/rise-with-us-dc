@@ -16,6 +16,7 @@ import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
+import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 
 /**
@@ -100,6 +101,17 @@ internal class GooglePlaceSearch(
         val image = http.get(if (media.startsWith("//")) "https:$media" else media) { expectSuccess = false }
         if (!image.status.isSuccess()) return@orNull null
         PlacePhoto(image.body(), photo.authorAttributions.firstOrNull()?.displayName)
+    }
+
+    // Location only: Google's Essentials group (10,000 free a month).
+    override suspend fun position(googlePlaceId: String): LatLng? = orNull {
+        http.get("$DETAILS_URL/${googlePlaceId.encodeURLPathPart()}") {
+            expectSuccess = false
+            identify()
+            header("X-Goog-FieldMask", "location")
+        }.bodyIfOk<PlaceDetails>()?.location
+            ?.takeIf { WmataServiceArea.contains(it.latitude, it.longitude) }
+            ?.let { LatLng(it.latitude, it.longitude) }
     }
 
     /** The place's first photo, from a fresh lookup (only the photos field: Google's free IDs Only group). */
