@@ -17,16 +17,20 @@ import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.Station
+import org.hack4impact.risedc.core.data.model.TransitStop
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.model.TripStep
+import org.hack4impact.risedc.core.data.model.Vehicle
 import org.hack4impact.risedc.core.data.transit.StationsUnavailableException
 import org.hack4impact.risedc.core.data.transit.TripPlanResult
 import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
 import org.hack4impact.risedc.core.data.transit.TripPlanner
 import org.hack4impact.risedc.core.data.transit.WmataServiceArea
+import org.hack4impact.risedc.core.data.transit.distanceMetersBetween
 import org.hack4impact.risedc.core.data.transit.isNonIoNetworkFailure
 import org.hack4impact.risedc.core.data.transit.progress.TripProgress
+import kotlin.time.Instant
 
 /** Ends planning with [reason]. Only thrown and caught inside this package. */
 internal class PlanFailure(val reason: Reason) : Exception(reason.name)
@@ -96,8 +100,6 @@ internal class GoogleTripPlanner(
 
     private suspend fun convert(route: ApiRoute): List<TripStep> {
         val steps = route.legs.flatMap { it.steps }
-        // Every ride's stops come from WMATA.
-        if (wmataKey.isBlank() && steps.any { it.travelMode == "TRANSIT" }) throw PlanFailure(Reason.NoKey)
         val waits = waitSeconds(route.duration, steps)
         return steps.flatMapIndexed { index, step ->
             when (step.travelMode) {
@@ -134,15 +136,53 @@ internal class GoogleTripPlanner(
             minutes = minutesFor(step.seconds()),
             meters = (step.distanceMeters ?: 0).coerceAtLeast(0),
         )
-        // Another agency's bus (DASH, Ride On, ART, ...) can't be matched to WMATA's stops. A reply without
-        // agencies is let through: the stop matching below still has to fit.
+        // Another agency's bus (Shuttle-UM, Ride On, DASH, ...) or a vehicle Metro doesn't run is followed with
+        // Google's data alone. A reply without agencies is taken as WMATA: its stops still have to match.
         val agencies = ride.line?.agencies.orEmpty()
-        if (agencies.isNotEmpty() && agencies.none { it.isWmata() }) throw PlanFailure(Reason.CantFollow)
-        return when (ride.line?.vehicle?.type.orEmpty()) {
-            in BUS_TYPES -> bus(ride)
-            in RAIL_TYPES -> rail(ride)
-            else -> throw PlanFailure(Reason.CantFollow)
+        val type = ride.line?.vehicle?.type.orEmpty()
+        val wmata = agencies.isEmpty() || agencies.any { it.isWmata() }
+        val metro = wmata && (type in BUS_TYPES || type in RAIL_TYPES)
+        if (metro && wmataKey.isBlank()) throw PlanFailure(Reason.NoKey)
+        return when {
+            wmata && type in BUS_TYPES -> bus(ride)
+            wmata && type in RAIL_TYPES -> rail(ride)
+            else -> other(ride, step, details)
         }
+    }
+
+    /**
+     * A ride WMATA doesn't run, from Google alone: the two stops, the line's path, and Google's departure time in
+     * place of live arrivals. The trip screens follow it by distance along the path, with no stop count.
+     */
+    private fun other(ride: Ride, step: ApiStep, details: ApiTransitDetails?): List<TripStep> {
+        val stops = details?.stopDetails
+        val line = (ride.line?.nameShort ?: ride.line?.name)?.takeIf { it.isNotBlank() }.orCantFollow()
+        val board = TransitStop(stops?.departureStop?.name.orCantFollow(), ride.board)
+        val exit = TransitStop(stops?.arrivalStop?.name.orCantFollow(), ride.exit)
+        val vehicle = if (ride.line?.vehicle?.type.orEmpty() in BUS_TYPES) Vehicle.BUS else Vehicle.TRAIN
+        val departs = stops?.departureTime?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() }
+        val path = pathBetween(ride.board, step.polyline?.encodedPolyline?.let(::decodePolyline), ride.exit)
+        return listOf(
+            TripStep.WaitOther(
+                board,
+                line,
+                vehicle,
+                headsign = ride.headsign,
+                agency = ride.line?.agencies?.firstOrNull()?.name,
+                departsAtMillis = departs,
+                minutes = ride.waitMinutes,
+                meters = 0,
+            ),
+            TripStep.RideOther(
+                board,
+                exit,
+                path,
+                vehicle,
+                ride.stopCount,
+                minutes = ride.minutes,
+                meters = ride.meters,
+            ),
+        )
     }
 
     private suspend fun bus(ride: Ride): List<TripStep> {
@@ -201,6 +241,28 @@ internal class GoogleTripPlanner(
         val meters: Int,
     )
 
+    /**
+     * [line]'s points from [board] to [exit], without near-duplicates; just the two stops without a line. The
+     * ends are always the stops themselves, so "Get off now" is at the exit stop.
+     */
+    private fun pathBetween(board: LatLng, line: List<LatLng>?, exit: LatLng): List<LatLng> {
+        val kept = (listOf(board) + line.orEmpty()).fold(emptyList<LatLng>()) { kept, point ->
+            if (kept.isNotEmpty() &&
+                distanceMetersBetween(kept.last(), point) < PATH_STEP_METERS
+            ) {
+                kept
+            } else {
+                kept + point
+            }
+        }
+        val beforeExit = if (kept.size > 1 && distanceMetersBetween(kept.last(), exit) < PATH_STEP_METERS) {
+            kept.dropLast(1)
+        } else {
+            kept
+        }
+        return beforeExit + exit
+    }
+
     private fun ApiStep.seconds(): Double = secondsOf(staticDuration) ?: throw PlanFailure(Reason.BadResponse)
 
     private companion object {
@@ -215,6 +277,9 @@ internal class GoogleTripPlanner(
 
         /** A station's point can be an entrance or the middle of a long platform. */
         const val STATION_RADIUS_METERS = 300.0
+
+        /** Path points this close to the one before add nothing. */
+        const val PATH_STEP_METERS = 5.0
 
         val BUS_TYPES = setOf("BUS", "TROLLEYBUS")
 

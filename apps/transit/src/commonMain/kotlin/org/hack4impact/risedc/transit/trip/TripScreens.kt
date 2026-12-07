@@ -377,4 +377,6 @@ private fun TripStep.endsAt(): LatLng? = when (this) {
     is TripStep.WaitRail -> station.position
     is TripStep.RideBus -> stops.last().position
     is TripStep.RideRail -> stops.last().position
+    is TripStep.WaitOther -> stop.position
+    is TripStep.RideOther -> exitAt.position
 }

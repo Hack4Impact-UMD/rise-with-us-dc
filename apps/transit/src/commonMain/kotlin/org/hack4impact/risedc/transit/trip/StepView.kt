@@ -4,6 +4,7 @@ import org.hack4impact.risedc.core.data.model.Maneuver
 import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripStep
+import org.hack4impact.risedc.core.data.model.Vehicle
 import org.hack4impact.risedc.core.data.model.instruction
 import org.hack4impact.risedc.core.data.transit.Arrival
 import org.hack4impact.risedc.core.data.transit.ArrivalStatus
@@ -44,7 +45,7 @@ sealed interface LineTag {
 
     data class Stop(override val text: String) : LineTag
 
-    /** Exactly as WMATA writes it. */
+    /** A bus route, or a line WMATA doesn't run, exactly as WMATA or Google writes it. */
     data class BusRoute(override val text: String) : LineTag
 
     data class Rail(val line: RailLine) : LineTag {
@@ -108,6 +109,8 @@ fun stepView(trip: Trip, progress: TripProgressState, nextArrival: Arrival? = nu
             StepIcon.TRAIN,
             step.exitAt.name,
         )
+        is TripStep.WaitOther -> otherWaitView(progress.phase, step)
+        is TripStep.RideOther -> otherRideView(progress, trip, step)
     }.copy(findingPosition = finding)
 }
 
@@ -116,6 +119,7 @@ private fun walkView(step: TripStep.Walk, leadsTo: TripStep?): StepView {
     val heading = when (leadsTo) {
         is TripStep.WaitBus -> "Walk to Bus Stop"
         is TripStep.WaitRail -> "Walk to Station"
+        is TripStep.WaitOther -> if (leadsTo.vehicle == Vehicle.BUS) "Walk to Bus Stop" else "Walk to Station"
         null -> "Walk to Your Destination"
         else -> "Walk"
     }
@@ -142,7 +146,7 @@ private fun walkView(step: TripStep.Walk, leadsTo: TripStep?): StepView {
     )
 }
 
-private fun waitView(phase: Phase, vehicle: String, icon: StepIcon, line: String, tag: LineTag, next: Arrival?) =
+internal fun waitView(phase: Phase, vehicle: String, icon: StepIcon, line: String, tag: LineTag, next: Arrival?) =
     if (phase == Phase.BOARD) {
         StepView("Get On $vehicle", icon, line, tag, StepCircle.Boarding, StepTone.GO, lineIcon = LineIcon.LOOK)
     } else {
@@ -167,7 +171,7 @@ private fun waitView(phase: Phase, vehicle: String, icon: StepIcon, line: String
         arrival?.let { view.copy(caption = it, spoken = "${view.spoken}. $it.") } ?: view
     }
 
-private fun rideView(stopsToGo: Int?, ring: Float, vehicle: String, icon: StepIcon, exit: String): StepView {
+internal fun rideView(stopsToGo: Int?, ring: Float, vehicle: String, icon: StepIcon, exit: String): StepView {
     val line = "Get off at $exit"
     val ride = StepView(
         "Stay on the $vehicle",
@@ -224,10 +228,13 @@ fun Trip.legs(): List<Leg> {
             is TripStep.Walk -> LegKind.WALK
             is TripStep.WaitBus, is TripStep.RideBus -> LegKind.BUS
             is TripStep.WaitRail, is TripStep.RideRail -> LegKind.TRAIN
+            is TripStep.WaitOther -> if (step.vehicle == Vehicle.BUS) LegKind.BUS else LegKind.TRAIN
+            is TripStep.RideOther -> if (step.vehicle == Vehicle.BUS) LegKind.BUS else LegKind.TRAIN
         }
         val last = legs.lastOrNull()
         // A wait starts a new transit leg; its ride joins it; walks join walks.
-        val joins = last != null && last.kind == kind && step !is TripStep.WaitBus && step !is TripStep.WaitRail
+        val isWait = step is TripStep.WaitBus || step is TripStep.WaitRail || step is TripStep.WaitOther
+        val joins = last != null && last.kind == kind && !isWait
         if (joins) legs[legs.lastIndex] = last.copy(steps = last.steps.first..i) else legs += Leg(kind, i..i)
     }
     return legs

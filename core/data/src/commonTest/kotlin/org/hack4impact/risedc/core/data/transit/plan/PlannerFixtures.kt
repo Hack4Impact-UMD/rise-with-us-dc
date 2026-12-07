@@ -30,6 +30,9 @@ const val WALK_TO_BUS = """{
   "navigationInstruction": {"maneuver": "DEPART", "instructions": "Head east on Pennsylvania Ave NW toward 13th St NW"}
 }"""
 
+/** D10's line along Pennsylvania Ave from 13th St to Independence Ave and 3rd St, as Google encodes it. */
+const val D10_LINE = "euklFnucuMhEyU|CmQbBkKhKoO|S}H"
+
 fun busRide(stopCount: Int = 5, line: String = """"nameShort": "D10", "name": "Federal Triangle - Capitol Hill"""") =
     """{
   "travelMode": "TRANSIT",
@@ -38,6 +41,7 @@ fun busRide(stopCount: Int = 5, line: String = """"nameShort": "D10", "name": "F
   "startLocation": $P13,
   "endLocation": $INDEPENDENCE_3,
   "navigationInstruction": {"instructions": "Bus towards Minnesota Ave Station"},
+  "polyline": {"encodedPolyline": "$D10_LINE"},
   "transitDetails": {
     "stopDetails": {
       "departureStop": {"name": "Pennsylvania Av NW & 13 St NW", "location": $P13},

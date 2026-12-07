@@ -61,6 +61,8 @@ internal class GoogleTransitRoutes(
             "$STEP.startLocation",
             "$STEP.endLocation",
             "$STEP.distanceMeters",
+            // The ride's line, to follow rides WMATA doesn't run.
+            "$STEP.polyline",
             "$STEP.staticDuration",
             "$STEP.transitDetails",
             // transitDetails covers transitLine, but agencies is named so a narrower mask can't drop it.
@@ -110,8 +112,12 @@ internal data class ApiStep(
     val endLocation: ApiLocation? = null,
     val distanceMeters: Int? = null,
     val staticDuration: String? = null,
+    val polyline: ApiPolyline? = null,
     val transitDetails: ApiTransitDetails? = null,
 )
+
+@Serializable
+internal data class ApiPolyline(val encodedPolyline: String? = null)
 
 @Serializable
 internal data class ApiNavigationInstruction(val maneuver: String? = null, val instructions: String? = null)

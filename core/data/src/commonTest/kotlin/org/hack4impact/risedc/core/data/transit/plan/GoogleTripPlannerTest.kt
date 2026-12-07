@@ -21,6 +21,7 @@ import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.model.TripStep
+import org.hack4impact.risedc.core.data.model.Vehicle
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.BundledStations
 import org.hack4impact.risedc.core.data.transit.TripPlanResult
@@ -34,6 +35,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.Instant
 
 class GoogleTripPlannerTest {
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, "application/json")
@@ -235,18 +237,55 @@ class GoogleTripPlannerTest {
     }
 
     @Test
-    fun anotherAgencysBusCantBeFollowed() = runTest {
-        val dash =
-            busRide(line = """"nameShort": "D10", "agencies": [{"name": "DASH", "uri": "https://www.dashbus.com"}]""")
-        assertEquals(
-            TripPlanResult.Unavailable(Reason.CantFollow),
-            planner(Fake(routes("960s", WALK_TO_BUS, dash, WALK_TO_RAIL))).plan(FREEDOM_PLAZA, EASTERN_MARKET),
+    fun anotherAgencysBusIsFollowedWithGooglesDataAlone() = runTest {
+        val dash = busRide(
+            line = """"nameShort": "AT8", "agencies": [{"name": "DASH", "uri": "https://www.dashbus.com"}]""",
         )
+        val fake = Fake(routes("960s", WALK_TO_BUS, dash, WALK_TO_RAIL))
+        val trip = assertIs<TripPlanResult.Planned>(planner(fake).plan(FREEDOM_PLAZA, EASTERN_MARKET)).trip
+        val wait = assertIs<TripStep.WaitOther>(trip.steps[1])
+        val ride = assertIs<TripStep.RideOther>(trip.steps[2])
+        assertEquals("AT8", wait.line)
+        assertEquals(Vehicle.BUS, wait.vehicle)
+        assertEquals("DASH", wait.agency)
+        assertEquals("Minnesota Ave Station", wait.headsign)
+        assertEquals("Pennsylvania Av NW & 13 St NW", wait.stop.name)
+        assertEquals(Instant.parse("2026-12-07T15:05:00Z").toEpochMilliseconds(), wait.departsAtMillis)
+        assertEquals("Independence Av SW & 3 St SW", ride.exitAt.name)
+        assertEquals(5, ride.stopCount)
+        // Google's line, from the boarding stop to the exit stop.
+        assertEquals(6, ride.path.size)
+        assertEquals(wait.stop.position, ride.path.first())
+        assertEquals(ride.exitAt.position, ride.path.last())
+        // WMATA isn't asked about it.
+        assertTrue(fake.requests.none { it.url.host == "api.wmata.com" })
+        assertEquals(emptyList(), TripProgress.missingPositions(trip))
+
+        var state = TripProgress.start(trip)
+        for (event in journeyAlong(trip)) state = TripProgress.next(trip, state, event)
+        assertEquals(Phase.ARRIVED, state.phase)
+
+        // Metrobus is still matched stop by stop.
         val metrobus = busRide(
             line = """"nameShort": "D10", "agencies": [{"name": "Metrobus", "uri": "https://www.wmata.com"}]""",
         )
+        val wmata = planner(
+            Fake(routes("960s", WALK_TO_BUS, metrobus, WALK_TO_RAIL)),
+        ).plan(FREEDOM_PLAZA, EASTERN_MARKET)
+        assertIs<TripStep.RideBus>(assertIs<TripPlanResult.Planned>(wmata).trip.steps[2])
+    }
+
+    @Test
+    fun anotherAgencysRideNeedsNoWmataKeyAndNamedStops() = runTest {
+        val rideOn = busRide(line = """"nameShort": "70", "agencies": [{"name": "Ride On"}]""")
         assertIs<TripPlanResult.Planned>(
-            planner(Fake(routes("960s", WALK_TO_BUS, metrobus, WALK_TO_RAIL))).plan(FREEDOM_PLAZA, EASTERN_MARKET),
+            planner(Fake(routes("960s", WALK_TO_BUS, rideOn, WALK_TO_RAIL)), wmataKey = "")
+                .plan(FREEDOM_PLAZA, EASTERN_MARKET),
+        )
+        val noNames = rideOn.replace(""""name": "Pennsylvania Av NW & 13 St NW", """, "")
+        assertEquals(
+            TripPlanResult.Unavailable(Reason.CantFollow),
+            planner(Fake(routes("960s", WALK_TO_BUS, noNames, WALK_TO_RAIL))).plan(FREEDOM_PLAZA, EASTERN_MARKET),
         )
     }
 
@@ -311,12 +350,12 @@ class GoogleTripPlannerTest {
     }
 
     @Test
-    fun ridesThatArentMetroCantBeFollowed() = runTest {
+    fun aVehicleMetroDoesntRunIsFollowedWithGooglesDataButAnUnknownMetroLineIsnt() = runTest {
         val streetcar = Fake(routes("900s", WALK_TO_RAIL, railRideStep(vehicle = "TRAM"), WALK_TO_PLACE))
-        assertEquals(
-            TripPlanResult.Unavailable(Reason.CantFollow),
-            planner(streetcar).plan(FREEDOM_PLAZA, EASTERN_MARKET),
-        )
+        val trip = assertIs<TripPlanResult.Planned>(planner(streetcar).plan(FREEDOM_PLAZA, EASTERN_MARKET)).trip
+        assertEquals(Vehicle.TRAIN, assertIs<TripStep.WaitOther>(trip.steps[1]).vehicle)
+        // No line from Google: just the two stops.
+        assertEquals(2, assertIs<TripStep.RideOther>(trip.steps[2]).path.size)
 
         val unknownLine = Fake(routes("900s", WALK_TO_RAIL, railRideStep(lineName = "Metrorail"), WALK_TO_PLACE))
         assertEquals(
@@ -415,13 +454,23 @@ private fun journeyAlong(trip: Trip): List<TripEvent> {
                 arrivals += track.timeMillis to TripEvent.Arrivals(index, arriving = true)
                 track.stay(WAIT_MILLIS)
             }
-            is TripStep.RideBus -> step.stops.drop(1).forEach { track.moveTo(it.position ?: fail(), RIDE_MPS) }
-            is TripStep.RideRail -> step.stops.drop(1).forEach { track.moveTo(it.position ?: fail(), RIDE_MPS) }
+            // No arrivals: the ride starts when the vehicle pulls away.
+            is TripStep.WaitOther -> track.stay(2 * WAIT_MILLIS)
+            else -> {
+                ridePoints(step).drop(1).forEach { track.moveTo(it, RIDE_MPS) }
+                track.stay(WAIT_MILLIS)
+            }
         }
-        if (step is TripStep.RideBus || step is TripStep.RideRail) track.stay(WAIT_MILLIS)
     }
     val fixes = track.build().map { it.timeMillis to TripEvent.Position(it) }
     return (fixes + arrivals).sortedBy { it.first }.map { it.second }
+}
+
+private fun ridePoints(step: TripStep): List<LatLng> = when (step) {
+    is TripStep.RideBus -> step.stops.map { it.position ?: fail() }
+    is TripStep.RideRail -> step.stops.map { it.position ?: fail() }
+    is TripStep.RideOther -> step.path
+    else -> fail("not a ride")
 }
 
 private const val WALK_MPS = 1.4
