@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import org.hack4impact.risedc.core.ui.resources.Res
+import org.hack4impact.risedc.core.ui.resources.afacad_semibold
 import org.hack4impact.risedc.core.ui.resources.lexend_bold
 import org.hack4impact.risedc.core.ui.resources.lexend_light
 import org.hack4impact.risedc.core.ui.resources.lexend_medium
@@ -32,12 +33,12 @@ private val InverseSurface = Color(0xFF2F3036)
 private val InversePrimary = Color(0xFFFFB59A)
 
 /**
- * Figma's grey button fill (Neutral/Dark/Lightest, #9294A1), for `RiseButtonStyle.Secondary`. It has no
- * role in the Material color scheme, so it lives here beside the palette. Its label is `onSurface`
- * (#1F2024, 5.40:1 on it); Figma's white label would be 3.01:1, below WCAG AA. Both numbers assume
- * this light scheme: recheck them if the scheme changes.
+ * The grey button fill, for `RiseButtonStyle.Secondary`, with Figma's white label. Figma's grey is
+ * #9294A1 (Neutral/Dark/Lightest), but white on it is 3.01:1, below WCAG AA; this is the same hue a
+ * shade darker, where white is 4.64:1. It also fills the grey "+" badges. It has no role in the
+ * Material color scheme, so it lives here beside the palette.
  */
-val SecondaryButtonColor = Color(0xFF9294A1)
+val SecondaryButtonColor = Color(0xFF717483)
 
 /** Trip headings and progress fill. */
 val RiseNavy = Color(0xFF2A2D41)
@@ -105,6 +106,10 @@ fun LexendFontFamily(): FontFamily = FontFamily(
     Font(Res.font.lexend_semibold, FontWeight.SemiBold),
     Font(Res.font.lexend_bold, FontWeight.Bold),
 )
+
+/** Afacad SemiBold, which Figma uses only for Edit Cookbook's "Add New Recipe" label (SIL OFL 1.1). */
+@Composable
+fun AfacadFontFamily(): FontFamily = FontFamily(Font(Res.font.afacad_semibold, FontWeight.SemiBold))
 
 /** Material's type scale (sizes and weights unchanged) in Lexend; built once per font family. */
 @Composable

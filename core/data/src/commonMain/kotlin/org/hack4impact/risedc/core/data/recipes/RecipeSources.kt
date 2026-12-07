@@ -3,6 +3,7 @@ package org.hack4impact.risedc.core.data.recipes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.hack4impact.risedc.core.data.model.Recipe
+import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 
 /**
@@ -30,6 +31,22 @@ fun RecipeStore.publishedMeals(bundled: List<Recipe> = BundledRecipes.all): Meal
         observeAll().map { saved ->
             (bundled + saved.filterNot { it.id in bundledIds }).filter { it.status == RecipeStatus.PUBLISHED }
         }
+    }
+}
+
+/** The custom (handwritten) recipes saved on this device, in the order they were added (decision 0012). */
+fun interface CustomRecipeSource {
+    fun observeCustom(): Flow<List<Recipe>>
+}
+
+/**
+ * [CustomRecipeSource] over the saved recipes: the [RecipeSource.COOKBOOK] ones that aren't [bundled].
+ * Snap & Cook's recipes are [RecipeSource.GENERATED], so they aren't listed.
+ */
+fun RecipeStore.customRecipes(bundled: List<Recipe> = BundledRecipes.all): CustomRecipeSource {
+    val bundledIds = bundled.map { it.id }.toSet()
+    return CustomRecipeSource {
+        observeAll().map { saved -> saved.filter { it.source == RecipeSource.COOKBOOK && it.id !in bundledIds } }
     }
 }
 

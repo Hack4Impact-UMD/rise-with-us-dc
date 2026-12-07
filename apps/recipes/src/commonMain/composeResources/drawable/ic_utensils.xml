@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="9dp"
+    android:height="16dp"
+    android:viewportWidth="9"
+    android:viewportHeight="16">
+    <!-- Fork and knife, from the RISE DC Figma Cooking Instructions button (189:1148). Tint it. -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M0.507844 0L0.00830541 5.86667C-0.141556 6.73067 1.78666 7.12533 1.75669 8L1.50692 14.9333C1.46696 16 2.506 16 2.506 16C2.506 16 3.54504 16 3.50508 14.9333L3.25531 8C3.22533 7.12533 4.98371 6.74133 5.00369 5.86667L4.50415 0H4.00461L3.75484 4.26667L3.00554 4.8L2.75577 0H2.25623L2.00646 4.8L1.25715 4.26667L1.00738 0H0.507844ZM9 0C8.26068 0 7.04181 0.693333 6.54227 1.74933C6.14264 2.528 6.00277 4.288 6.00277 5.33333V8C6.00277 8.87467 7.09176 9.06667 7.50138 9.06667L7.00185 14.9333C6.91193 16 8.00092 16 8.00092 16C8.00092 16 9 16 9 14.9333V0Z" />
+</vector>

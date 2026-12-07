@@ -62,7 +62,6 @@ import org.hack4impact.risedc.core.ui.components.TripStepScaffold
 import org.hack4impact.risedc.core.ui.components.appendTag
 import org.hack4impact.risedc.core.ui.theme.RiseNavy
 import org.hack4impact.risedc.core.ui.theme.RiseSlate
-import org.hack4impact.risedc.core.ui.theme.SecondaryButtonColor
 import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
 import org.hack4impact.risedc.transit.resources.Res
@@ -102,7 +101,9 @@ private class RingColors(
     val edgeWidth: Dp = RING_EDGE,
 )
 
-private val NeutralRing = RingColors(SecondaryButtonColor, RiseSlate, RiseSlate, RiseNavy)
+// Figma's grey (Neutral/Dark/Lightest). The band is decoration, so it keeps Figma's shade rather than the
+// darker button grey, which exists for white label contrast.
+private val NeutralRing = RingColors(Color(0xFF9294A1), RiseSlate, RiseSlate, RiseNavy)
 private val WaitRing = RingColors(Color(0xFFF8E4B4), Color(0xFFF0C359), Color(0xFFF0C359), Color(0xFFCD9103))
 private val RideRing = RingColors(Color(0xFFDBAFA2), Color(0xFFE17C60), Color(0xFFE17C60), edgeWidth = 4.dp)
 private val GoRing = RingColors(Color(0xFFD3E9DE), Color(0xFF65A486), Color(0xFF65A486))

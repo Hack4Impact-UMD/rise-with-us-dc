@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Filled circle with a plus cut out, from the RISE DC Figma ("Add Recipe" title, "Add New Recipe" button). Tint it. -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12 0C18.6167 0 24 5.38327 24 12C24 18.6167 18.6167 24 12 24C5.38327 24 0 18.6167 0 12C0 5.38327 5.38327 0 12 0ZM6.46154 12.9231H11.0769V17.5385H12.9231V12.9231H17.5385V11.0769H12.9231V6.46154H11.0769V11.0769H6.46154V12.9231Z" />
+</vector>

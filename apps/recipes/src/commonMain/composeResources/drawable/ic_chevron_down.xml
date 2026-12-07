@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp"
+    android:height="12dp"
+    android:viewportWidth="12"
+    android:viewportHeight="12">
+    <!-- Dropdown chevron, from the RISE DC Figma (Meal Type). Tint it. -->
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M11.5301 2.72585C11.2372 2.42482 10.7624 2.42482 10.4695 2.72585L6.00001 7.31967L1.53051 2.72585C1.23763 2.42482 0.762777 2.42482 0.469895 2.72585C0.177013 3.02688 0.177013 3.51494 0.469895 3.81597L6.00001 9.49992L11.5301 3.81597C11.823 3.51494 11.823 3.02688 11.5301 2.72585Z" />
+</vector>

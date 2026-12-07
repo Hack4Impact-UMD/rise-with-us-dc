@@ -4,18 +4,34 @@ import kotlinx.serialization.Serializable
 
 /**
  * Every screen in the Recipes app (spec: Screens). Participant flow:
- *   Home → Library → GetReady → Cook(step 0..n) → Done
+ *   Home → Library → GetReady → Cook(step 0..n); Finish on the last step closes the recipe
  *   Home → Snap → WhatISee → PickAMeal → GetReady
  *   Home → GroceriesHome → GroceryDraft[GroceryEdit → GroceryQuantities] → ShoppingList
- *   Home → AddRecipe
+ *   Home → Cookbook → CustomRecipeDraft[CustomRecipeInfo → CustomRecipeSteps]; Cookbook → GetReady
  * Staff: StaffHome → StaffEditor / ApprovalQueue / StaffSettings
  */
 sealed interface RecipesRoute {
     @Serializable
     data object Home : RecipesRoute
 
+    /**
+     * Edit Cookbook (Figma 496:1870): the custom recipes saved on this device, and Add New Recipe.
+     * Opened by Home's Add Recipe button.
+     */
     @Serializable
-    data object AddRecipe : RecipesRoute
+    data object Cookbook : RecipesRoute
+
+    /** Nested graph for the two Add Recipe screens, which share one draft. Popping the graph discards it. */
+    @Serializable
+    data object CustomRecipeDraft : RecipesRoute
+
+    /** Add Recipe, screen 1 (Figma 383:1143): information, ingredients and utensils. */
+    @Serializable
+    data object CustomRecipeInfo : RecipesRoute
+
+    /** Add Recipe, screen 2 (Figma 386:1910): the steps, and Save. */
+    @Serializable
+    data object CustomRecipeSteps : RecipesRoute
 
     @Serializable
     data object Library : RecipesRoute
@@ -23,12 +39,12 @@ sealed interface RecipesRoute {
     @Serializable
     data class GetReady(val recipeId: String) : RecipesRoute
 
-    /** One destination per step, so system Back goes to the previous step. [step] is zero-based. */
+    /**
+     * One destination per step, so system Back goes to the previous step. [step] is zero-based. There is
+     * no Done screen (the design has none): Finish on the last step closes the recipe.
+     */
     @Serializable
     data class Cook(val recipeId: String, val step: Int) : RecipesRoute
-
-    @Serializable
-    data class Done(val recipeId: String) : RecipesRoute
 
     @Serializable
     data object Snap : RecipesRoute
