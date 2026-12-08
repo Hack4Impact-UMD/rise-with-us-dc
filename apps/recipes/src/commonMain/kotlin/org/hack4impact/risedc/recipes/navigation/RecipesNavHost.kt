@@ -11,9 +11,10 @@ import org.hack4impact.risedc.core.ui.placeholder.PlaceholderScreen
 import org.hack4impact.risedc.recipes.cookbook.cookbookGraph
 import org.hack4impact.risedc.recipes.groceries.groceriesGraph
 import org.hack4impact.risedc.recipes.home.HomeScreen
+import org.hack4impact.risedc.recipes.library.libraryScreen
 import org.hack4impact.risedc.recipes.recipe.recipeGraph
 
-// The placeholder Library and Pick a Meal open the first bundled recipe until they are built.
+// The placeholder Pick a Meal opens the first bundled recipe until it is built.
 private val SAMPLE_RECIPE_ID = BundledRecipes.all.first().id
 
 /** The Recipes nav graph. Placeholders remain for screens not built yet; swap in real screens as they land. */
@@ -32,18 +33,7 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
             )
         }
         cookbookGraph(navController)
-        composable<RecipesRoute.Library> {
-            PlaceholderScreen(
-                title = "Library",
-                onBack = back,
-                links = listOf(
-                    "Get Ready" to { navController.navigate(RecipesRoute.GetReady(SAMPLE_RECIPE_ID)) },
-                    "Snap & Cook" to { navController.navigate(RecipesRoute.Snap) },
-                    "Groceries" to { navController.navigate(RecipesRoute.GroceriesHome) },
-                    "Staff" to { navController.navigate(RecipesRoute.StaffHome) },
-                ),
-            )
-        }
+        libraryScreen(navController)
         recipeGraph(navController)
 
         composable<RecipesRoute.Snap> {

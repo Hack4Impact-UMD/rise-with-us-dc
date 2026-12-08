@@ -142,54 +142,9 @@
     <string name="recipe_finish">Finish</string>
     <string name="recipe_loading">Loading</string>
     <string name="recipe_missing">This recipe isn’t here any more.</string>
-    <!-- Recipes & Cooking Flow -->
+
+    <!-- Recipes list (task 17, Figma 1:68) -->
     <string name="recipes_title">Recipes</string>
-    <string name="recipes_back">Back</string>
-    <string name="recipes_empty">No recipes yet</string>
-    <string name="recipes_missing">This recipe isn’t here any more.</string>
-    <string name="recipes_back_to_recipes">Back to Recipes</string>
-    <string name="recipes_keep_cooking">Keep cooking</string>
-    <string name="recipes_keep_cooking_step">%1$s — Step %2$d of %3$d</string>
-    <string name="recipes_keep_cooking_dismiss">Dismiss saved cooking progress</string>
-
-    <!-- Recipe Metadata -->
-    <plurals name="recipes_minutes">
-        <item quantity="one">%1$d minute</item>
-        <item quantity="other">%1$d minutes</item>
-    </plurals>
-    <plurals name="recipes_servings">
-        <item quantity="one">%1$d serving</item>
-        <item quantity="other">%1$d servings</item>
-    </plurals>
-    <string name="recipes_meal_breakfast">Breakfast</string>
-    <string name="recipes_meal_lunch">Lunch</string>
-    <string name="recipes_meal_dinner">Dinner</string>
-    <string name="recipes_meal_snack">Snack</string>
-    <string name="recipes_meal_dessert">Dessert</string>
-
-    <!-- Get Ready (Checklist) -->
-    <string name="recipes_ingredients">Ingredients</string>
-    <string name="recipes_utensils">Utensils</string>
-    <string name="recipes_item_checked">got it</string>
-    <string name="recipes_item_unchecked">still looking</string>
-    <string name="recipes_cooking_instructions">Cooking Instructions</string>
-
-    <!-- Cook (Step-by-step) -->
-    <string name="recipes_instructions">Instructions</string>
-    <string name="recipes_step_progress">Step %1$d of %2$d</string>
-    <string name="recipes_step_announcement">Step %1$d of %2$d. %3$s</string>
-    <string name="recipes_safety_hot">HOT — Be careful</string>
-    <string name="recipes_safety_sharp">SHARP — Be careful</string>
-    <string name="recipes_safety_cd">Safety warning: %1$s</string>
-    <string name="recipes_next">Next</string>
-    <string name="recipes_finish">Finish</string>
-
-    <!-- Done -->
-    <string name="recipes_done_subtitle">All done! Great job.</string>
-
-    <!-- Settings -->
-    <string name="settings_title">Settings</string>
-    <string name="settings_audio_heading">Audio</string>
-    <string name="settings_autoplay_label">Autoplay cooking instructions</string>
-    <string name="settings_autoplay_description">Read each step aloud automatically when you start cooking. Volume, mute, and voice follow your phone’s sound and Text-to-Speech settings.</string>
+    <string name="recipes_empty">No recipes yet.</string>
+    <string name="recipes_load_failed">The recipes didn’t load. Go back and try again.</string>
 </resources>

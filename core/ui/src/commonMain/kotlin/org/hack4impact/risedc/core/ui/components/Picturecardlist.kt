@@ -17,8 +17,13 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** What the list needs to draw one card. */
-data class PictureCardItem(val id: String, val label: String, val painter: Painter? = null)
+/** What the list needs to draw one card: a [painter], or a [stickerId] drawn with [StickerImage]. */
+data class PictureCardItem(
+    val id: String,
+    val label: String,
+    val painter: Painter? = null,
+    val stickerId: String? = null,
+)
 
 /** Width at which a window leaves the Compact size class (Material: 600dp). */
 private val CompactWidthLimit = 600.dp
@@ -66,6 +71,7 @@ fun PictureCardList(
                         PictureCard(
                             label = item.label,
                             painter = item.painter,
+                            stickerId = item.stickerId,
                             onClick = { onItemClick(item) },
                             modifier = Modifier.weight(1f),
                         )
