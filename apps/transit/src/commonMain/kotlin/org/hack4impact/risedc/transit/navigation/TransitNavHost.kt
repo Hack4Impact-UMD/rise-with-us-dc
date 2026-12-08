@@ -3,6 +3,7 @@ package org.hack4impact.risedc.transit.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
@@ -17,6 +18,7 @@ import androidx.navigation.toRoute
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.data.model.TripSource
+import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.TripStore
@@ -26,6 +28,10 @@ import org.hack4impact.risedc.transit.home.HomeActions
 import org.hack4impact.risedc.transit.home.HomeScreen
 import org.hack4impact.risedc.transit.home.HomeViewModel
 import org.hack4impact.risedc.transit.home.PlaceKind
+import org.hack4impact.risedc.transit.settings.EditPlaceActions
+import org.hack4impact.risedc.transit.settings.EditPlaceScreen
+import org.hack4impact.risedc.transit.settings.EditPlaceViewModel
+import org.hack4impact.risedc.transit.settings.SettingsScreen
 import org.hack4impact.risedc.transit.trip.PlanTripActions
 import org.hack4impact.risedc.transit.trip.PlanTripScreen
 import org.hack4impact.risedc.transit.trip.PlanTripViewModel
@@ -214,8 +220,8 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                 onBack = back,
                 links = listOf(
                     "Trip Builder" to { navController.navigate(TransitRoute.TripBuilder()) },
-                    "Places" to { navController.navigate(TransitRoute.StaffPlaces) },
-                    // Reached from the RISE logo on Home (debug builds); Settings can go here too.
+                    "Settings" to { navController.navigate(TransitRoute.Settings) },
+                    // Reached from the RISE logo on Home (debug builds).
                     "Dev" to { navController.navigate(TransitRoute.Dev) },
                 ),
             )
@@ -224,8 +230,37 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
             val tripId = entry.toRoute<TransitRoute.TripBuilder>().tripId
             PlaceholderScreen(title = "Trip Builder (${tripId ?: "new"})", onBack = back)
         }
-        composable<TransitRoute.StaffPlaces> {
-            PlaceholderScreen(title = "Staff Places", onBack = back)
+        composable<TransitRoute.Settings> {
+            val store = koinInject<PlaceStore>()
+            val places by remember(store) { store.observeAll() }.collectAsStateWithLifecycle(emptyList())
+            SettingsScreen(
+                places = places,
+                onBack = back,
+                onAdd = { navController.navigate(TransitRoute.EditPlace()) },
+                onEdit = { navController.navigate(TransitRoute.EditPlace(it.id)) },
+            )
+        }
+        composable<TransitRoute.EditPlace> { entry ->
+            val placeId = entry.toRoute<TransitRoute.EditPlace>().placeId
+            val viewModel = koinViewModel<EditPlaceViewModel> { parametersOf(placeId) }
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            EditPlaceScreen(
+                isNew = placeId == null,
+                state = state,
+                actions = EditPlaceActions(
+                    onBack = back,
+                    onName = viewModel::setName,
+                    onMealType = viewModel::setMealType,
+                    onAddress = viewModel::setAddress,
+                    onSearchAddress = viewModel::searchAddress,
+                    onPickAddress = viewModel::pickAddress,
+                    onAddPhoto = viewModel::addPhoto,
+                    onPhotoFailed = viewModel::photoFailed,
+                    onRemovePhoto = viewModel::removePhoto,
+                    onSave = viewModel::save,
+                    onDone = back,
+                ),
+            )
         }
         composable<TransitRoute.Dev> {
             DevScreen(onBack = back, onOpenTrip = { navController.navigate(TransitRoute.TripStep(it, index = 0)) })

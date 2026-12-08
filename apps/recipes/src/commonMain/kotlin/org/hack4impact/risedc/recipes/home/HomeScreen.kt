@@ -19,18 +19,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +29,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import org.hack4impact.risedc.core.data.model.SavedLocation
 import org.hack4impact.risedc.core.ui.components.BrandHeader
 import org.hack4impact.risedc.core.ui.components.PictureCard
 import org.hack4impact.risedc.core.ui.components.PictureCardSize
@@ -46,7 +36,6 @@ import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
 import org.hack4impact.risedc.core.ui.resources.Res
 import org.hack4impact.risedc.core.ui.resources.ic_add_circle
-import org.hack4impact.risedc.core.ui.resources.ic_image_placeholder
 import org.hack4impact.risedc.core.ui.resources.ic_settings
 import org.hack4impact.risedc.core.ui.resources.rise_logo
 import org.hack4impact.risedc.recipes.resources.home_create_recipe
@@ -82,10 +71,8 @@ fun HomeScreen(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    savedLocations: List<SavedLocation> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
-    var address by remember { mutableStateOf("") }
     val logo = painterResource(Res.drawable.rise_logo)
     val addIcon = painterResource(Res.drawable.ic_add_circle)
     val settingsIcon = painterResource(Res.drawable.ic_settings)
@@ -111,9 +98,6 @@ fun HomeScreen(
                     onGroceriesClick = onGroceriesClick,
                     onAddRecipeClick = onAddRecipeClick,
                     onSettingsClick = onSettingsClick,
-                    savedLocations = savedLocations,
-                    address = address,
-                    onAddressChange = { address = it },
                     minHeight = maxHeight,
                 )
             } else {
@@ -131,9 +115,6 @@ fun HomeScreen(
                     onGroceriesClick = onGroceriesClick,
                     onAddRecipeClick = onAddRecipeClick,
                     onSettingsClick = onSettingsClick,
-                    savedLocations = savedLocations,
-                    address = address,
-                    onAddressChange = { address = it },
                     bandWidth = bandWidth,
                     minHeight = maxHeight,
                 )
@@ -157,9 +138,6 @@ private fun HomePhoneLayout(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    savedLocations: List<SavedLocation>,
-    address: String,
-    onAddressChange: (String) -> Unit,
     minHeight: Dp,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -178,12 +156,6 @@ private fun HomePhoneLayout(
             appName = APP_NAME,
             contentColor = colors.primary,
             logoHeight = 60.dp,
-        )
-
-        SavedLocationsSection(
-            savedLocations = savedLocations,
-            address = address,
-            onAddressChange = onAddressChange,
         )
 
         Column(
@@ -249,9 +221,6 @@ private fun HomeTabletLayout(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
-    savedLocations: List<SavedLocation>,
-    address: String,
-    onAddressChange: (String) -> Unit,
     bandWidth: Dp,
     minHeight: Dp,
 ) {
@@ -323,12 +292,6 @@ private fun HomeTabletLayout(
                     .padding(horizontal = 32.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             ) {
-                SavedLocationsSection(
-                    savedLocations = savedLocations,
-                    address = address,
-                    onAddressChange = onAddressChange,
-                )
-
                 PictureCard(
                     label = "Create Recipe",
                     painter = pictures.createRecipe,
@@ -380,54 +343,6 @@ private fun HomeTabletLayout(
                             size = PictureCardSize.Large,
                             imageAspectRatio = TABLET_PAIR_CARD_ASPECT_RATIO,
                         )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SavedLocationsSection(
-    savedLocations: List<SavedLocation>,
-    address: String,
-    onAddressChange: (String) -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        OutlinedTextField(
-            value = address,
-            onValueChange = onAddressChange,
-            label = { Text("Search") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        if (address.isBlank()) {
-            savedLocations.forEach { location ->
-                Card(
-                    onClick = { onAddressChange(location.address) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_image_placeholder),
-                            contentDescription = "Photo for ${location.name}",
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(location.name, style = MaterialTheme.typography.titleMedium)
-                            Text(location.mealType, style = MaterialTheme.typography.bodyMedium)
-                            Text(location.address, style = MaterialTheme.typography.bodyMedium)
-                        }
                     }
                 }
             }

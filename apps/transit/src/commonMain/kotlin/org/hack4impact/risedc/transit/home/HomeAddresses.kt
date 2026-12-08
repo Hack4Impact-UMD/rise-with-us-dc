@@ -99,8 +99,9 @@ private fun AddressStatus(status: StringResource, addresses: AddressSearch, acti
     }
 }
 
+/** One address match; shared with Settings' Add Location. */
 @Composable
-private fun AddressRow(match: PlaceSuggestion, onClick: () -> Unit) {
+internal fun AddressRow(match: PlaceSuggestion, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
