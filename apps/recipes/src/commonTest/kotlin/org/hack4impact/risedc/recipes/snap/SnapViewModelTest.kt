@@ -17,6 +17,7 @@ import org.hack4impact.risedc.core.data.recipes.lookup
 import org.hack4impact.risedc.core.data.recipes.publishedMeals
 import org.hack4impact.risedc.core.data.snap.FailureReason
 import org.hack4impact.risedc.core.data.snap.SnapAndCook
+import org.hack4impact.risedc.core.data.snap.SnapDebugLog
 import org.hack4impact.risedc.core.data.snap.SnapResult
 import org.hack4impact.risedc.core.ui.camera.CapturedPhoto
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.recipe
@@ -175,6 +176,23 @@ class SnapViewModelTest : MainDispatcherTest() {
         limit.onPhoto(otherPhoto)
         assertEquals(1, snap.sent.size)
         assertFalse(limit.back())
+    }
+
+    @Test
+    fun debugBuildsShowWhatWentWrongAndReleaseBuildsDont() {
+        val broken = object : SnapAndCook {
+            override val isAvailable = true
+            override suspend fun recipesFrom(photo: ByteArray): SnapResult = error("boom")
+        }
+        val debug = SnapViewModel(broken, generated, store, hasCamera = true, debugLog = SnapDebugLog())
+        debug.onPhoto(photo)
+        val shown = assertIs<SnapState.Error>(debug.state.value)
+        assertEquals(SnapError.Broken, shown.error)
+        assertTrue("boom" in shown.details.orEmpty())
+
+        val release = SnapViewModel(broken, generated, store, hasCamera = true)
+        release.onPhoto(photo)
+        assertEquals(SnapState.Error(SnapError.Broken), release.state.value)
     }
 
     @Test

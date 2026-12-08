@@ -1,12 +1,12 @@
 package org.hack4impact.risedc.core.data.snap
 
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -30,6 +30,7 @@ internal class HttpGeminiClient(
     httpClient: HttpClient,
     private val apiKey: String,
     private val model: String = "gemini-4-hydrogen",
+    private val log: SnapDebugLog? = null,
 ) : GeminiClient {
     // Gemini sends nothing until the whole reply is ready, which can take 15-50 s. OkHttp's default
     // 10 s read timeout would report every slow reply as a network error, so wait past SnapAndCook's
@@ -41,6 +42,7 @@ internal class HttpGeminiClient(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught") // Any unreadable reply is INVALID_REPLY; named only to log it.
     override suspend fun generate(photo: PreparedPhoto, policy: SafetyPolicy): GeminiReply = try {
         // Encode the safety policy as JSON to send to the Gemini API
         val policyText = RiseJson.encodeToString(PolicyText(policy.neverUseIngredients, policy.allowedTools))
@@ -73,6 +75,10 @@ internal class HttpGeminiClient(
             )
         }
 
+        // Read as text so a debug build can show exactly what came back.
+        val raw = response.bodyAsText()
+        log?.note("HTTP ${response.status}\n$raw")
+
         when {
             // Don't retry since the 429 means the user has exceeded Gemini's limit for a given time period
             response.status == HttpStatusCode.TooManyRequests -> GeminiReply.Failure(
@@ -87,15 +93,17 @@ internal class HttpGeminiClient(
             )
 
             // Decode the response if the call is successful, otherwise return a failure with the appropriate reason
-            response.status.isSuccess() -> decode(response.body())
+            response.status.isSuccess() -> decode(RiseJson.decodeFromString<GenerateResponse>(raw))
             else -> GeminiReply.Failure(FailureReason.REQUEST, retryable = false)
         }
     } catch (e: CancellationException) {
         throw e // The timeout in SnapAndCook relies on cancellation reaching it.
-    } catch (_: IOException) {
+    } catch (e: IOException) {
+        log?.note("Network error:\n${e.stackTraceToString()}")
         GeminiReply.Failure(FailureReason.NETWORK, retryable = true)
-    } catch (_: Exception) {
+    } catch (e: Exception) {
         // Malformed JSON or an unreadable reply, such as a non-JSON content type.
+        log?.note("Couldn't read the reply:\n${e.stackTraceToString()}")
         GeminiReply.Failure(FailureReason.INVALID_REPLY, retryable = true)
     }
 

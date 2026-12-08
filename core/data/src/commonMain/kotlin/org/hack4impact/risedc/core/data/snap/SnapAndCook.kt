@@ -21,18 +21,26 @@ internal class GeminiSnapAndCook(
     private val hasKey: Boolean,
     // allows prepare to be overridden for testing
     private val prepare: suspend (ByteArray) -> PreparedPhoto? = ::preparePhoto,
+    // Debug builds only: notes each step for reading on the device.
+    private val log: SnapDebugLog? = null,
 ) : SnapAndCook {
     // Snap and Cook is unavailable if either the API key is missing or the safety policy is not configured
     override val isAvailable: Boolean get() = hasKey && policy != null
 
     override suspend fun recipesFrom(photo: ByteArray): SnapResult {
+        log?.clear()
         if (!hasKey || policy == null) return SnapResult.Failed(FailureReason.NOT_CONFIGURED)
 
         // prepare the photo and generate the recipes within a timeout
-        return withTimeoutOrNull(DEADLINE) {
-            val prepared = prepare(photo) ?: return@withTimeoutOrNull SnapResult.BadPhoto
+        val result = withTimeoutOrNull(DEADLINE) {
+            val prepared = prepare(photo) ?: run {
+                log?.note("The photo isn't a JPEG or PNG the app can read; nothing was sent.")
+                return@withTimeoutOrNull SnapResult.BadPhoto
+            }
             generate(prepared, policy)
-        } ?: SnapResult.TimedOut
+        } ?: SnapResult.TimedOut.also { log?.note("No answer within ${DEADLINE.inWholeSeconds} s.") }
+        log?.note("Result: $result")
+        return result
     }
 
     @Suppress("ReturnCount") // Each terminal outcome exits the bounded retry loop.
@@ -47,6 +55,7 @@ internal class GeminiSnapAndCook(
 
             // reserve a call in the budget before making the API call, or return LimitReached if over 50 calls today
             if (!budget.reserve()) return SnapResult.LimitReached
+            log?.note("Attempt ${attempt + 1}")
 
             // call the Gemini API to generate recipes
             when (val result = client.generate(photo, policy)) {
@@ -63,12 +72,14 @@ internal class GeminiSnapAndCook(
                     if (!reply.foodFound && reply.recipes.isEmpty()) return SnapResult.BadPhoto
 
                     if (!reply.foodFound || reply.recipes.size > SnapPrompt.MAX_RECIPES) {
+                        log?.note("Unusable reply: foodFound=${reply.foodFound}, ${reply.recipes.size} recipes.")
                         failure = FailureReason.INVALID_REPLY
                         return@repeat
                     }
 
                     // Filter through the policy after validating the response envelope.
                     val safe = reply.recipes.filter(validator::accepts)
+                    log?.let { noteRejections(it, validator, reply.recipes) }
 
                     // Even one safe recipe is better than showing nothing, so don't spend a retry on more.
                     if (safe.isNotEmpty()) {
@@ -79,6 +90,12 @@ internal class GeminiSnapAndCook(
             }
         }
         return SnapResult.Failed(failure)
+    }
+
+    private fun noteRejections(log: SnapDebugLog, validator: RecipeValidator, recipes: List<GeneratedRecipe>) {
+        recipes.filterNot(validator::accepts).forEach { recipe ->
+            log.note("Rejected \"${recipe.title}\":\n" + validator.rejections(recipe).joinToString("\n") { "- $it" })
+        }
     }
 
     @OptIn(ExperimentalUuidApi::class)

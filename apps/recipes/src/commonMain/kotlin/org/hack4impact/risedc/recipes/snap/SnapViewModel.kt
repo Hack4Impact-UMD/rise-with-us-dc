@@ -15,6 +15,7 @@ import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.snap.FailureReason
 import org.hack4impact.risedc.core.data.snap.SnapAndCook
+import org.hack4impact.risedc.core.data.snap.SnapDebugLog
 import org.hack4impact.risedc.core.data.snap.SnapResult
 import org.hack4impact.risedc.core.ui.camera.CapturedPhoto
 
@@ -26,7 +27,8 @@ sealed interface SnapState {
     /** Waiting for Gemini. */
     data object Working : SnapState
 
-    data class Error(val error: SnapError) : SnapState
+    /** [details]: debug builds only, what the request did (Gemini's full output), for the developer to read. */
+    data class Error(val error: SnapError, val details: String? = null) : SnapState
 
     /** The recipes from the last photo, one or two. */
     data class Results(val recipes: List<Recipe>) : SnapState
@@ -44,6 +46,7 @@ sealed interface SnapState {
  * recipes live in [generated] (memory) until Back from Results or the screen goes; only [save] writes one.
  *
  * @param hasCamera core/ui's `hasCamera`, passed with `parametersOf` so tests can choose.
+ * @param debugLog debug builds only: its text goes into [SnapState.Error.details].
  */
 // One screen with five states and their transitions (plan §3); splitting it would split the state machine.
 @Suppress("TooManyFunctions")
@@ -52,6 +55,7 @@ class SnapViewModel(
     private val generated: GeneratedRecipes,
     private val store: RecipeStore,
     hasCamera: Boolean,
+    private val debugLog: SnapDebugLog? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         when {
@@ -200,19 +204,21 @@ class SnapViewModel(
 
     @Suppress("TooGenericExceptionCaught")
     private suspend fun ask(bytes: ByteArray) {
+        var unexpected: String? = null
         val result = try {
             snap.recipesFrom(bytes)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             // The data layer turns every expected failure into a result; anything else is a bug.
+            unexpected = e.stackTraceToString()
             SnapResult.Failed(FailureReason.REQUEST)
         }
         request = null
-        onResult(result)
+        onResult(result, unexpected)
     }
 
-    private fun onResult(result: SnapResult) {
+    private fun onResult(result: SnapResult, unexpected: String? = null) {
         if (result is SnapResult.Recipes && result.recipes.isNotEmpty()) {
             photo = null
             // Into the holder before Results, so a card tapped straight away resolves.
@@ -224,7 +230,8 @@ class SnapViewModel(
         }
         val error = SnapError.from(result) ?: SnapError.NoRecipe
         if (!error.keepsPhoto) photo = null
-        _state.value = SnapState.Error(error)
+        val details = debugLog?.let { log -> listOfNotNull(log.text.ifBlank { null }, unexpected).joinToString("\n\n") }
+        _state.value = SnapState.Error(error, details?.ifBlank { null })
     }
 
     private fun showPreviousOrReady() {

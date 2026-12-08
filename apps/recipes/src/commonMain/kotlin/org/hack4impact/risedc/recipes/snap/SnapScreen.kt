@@ -1,5 +1,6 @@
 package org.hack4impact.risedc.recipes.snap
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,8 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +23,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.ui.components.PictureCardItem
@@ -75,10 +78,10 @@ class SnapActions(
 
 /**
  * Snap & Cook's screen ([org.hack4impact.risedc.recipes.navigation.RecipesRoute.Snap]): "Create Recipe" with the
- * camera, in the shared page layout. One state at a time (plan §4): Take Photo; a spinner while Gemini works; one
- * message with one button; the recipes as picture cards; after Finish, Save this recipe? Figma has no frames for
- * these yet (gaps G1-G9), so they're built from the pieces it has. Nothing here reads aloud on its own (rule 2); the
- * working message and errors are announced to screen readers.
+ * camera, in the shared page layout. One state at a time (plan §4): Take Photo; a cooking animation while Gemini
+ * works; one message with one button; the recipes as picture cards; after Finish, Save this recipe? Figma has no
+ * frames for these yet (gaps G1-G9), so they're built from the pieces it has. Nothing here reads aloud on its own
+ * (rule 2); the working message and errors are announced to screen readers.
  */
 @Composable
 fun SnapScreen(state: SnapState, actions: SnapActions, navBar: @Composable () -> Unit) {
@@ -102,7 +105,7 @@ fun SnapScreen(state: SnapState, actions: SnapActions, navBar: @Composable () ->
         when (state) {
             SnapState.Ready -> Message(stringResource(Res.string.snap_body), announce = false)
             SnapState.Working -> Working()
-            is SnapState.Error -> Message(stringResource(state.error.message), announce = true)
+            is SnapState.Error -> Message(stringResource(state.error.message), announce = true, details = state.details)
             is SnapState.Results -> RecipeCards(state.recipes, onOpen = actions.onOpen)
             is SnapState.AskSave -> AskSaveContent(state.recipe)
         }
@@ -177,8 +180,9 @@ private val SnapError.message: StringResource
         SnapError.CameraFailed -> Res.string.snap_err_camera
     }
 
+/** [details]: debug builds only, Gemini's full output under the message, selectable for copying. */
 @Composable
-private fun Message(text: String, announce: Boolean) {
+private fun Message(text: String, announce: Boolean, details: String? = null) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = PageMargin)) {
         Spacer(Modifier.height(16.dp))
         Text(
@@ -187,6 +191,26 @@ private fun Message(text: String, announce: Boolean) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        if (details != null) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "Debug build: full output",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(8.dp))
+            SelectionContainer {
+                Text(
+                    details,
+                    modifier = Modifier.fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+                        .padding(12.dp),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
@@ -197,8 +221,8 @@ private fun Working() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(32.dp))
-        // The spinner is decoration: the message says what is happening.
-        CircularProgressIndicator(Modifier.clearAndSetSemantics {})
+        // Decoration: the message says what is happening.
+        CookingAnimation()
         Spacer(Modifier.height(24.dp))
         Text(
             stringResource(Res.string.snap_working),
