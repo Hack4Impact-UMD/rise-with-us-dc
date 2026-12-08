@@ -115,7 +115,7 @@ enum class StepVerb(val stickerId: String, val params: List<StepParam>) {
     PUT_ON_PLATE("STEP01", listOf(StepParam.FOOD)),
     SPREAD("STEP02", listOf(StepParam.FOOD, StepParam.ONTO)),
     SQUEEZE("STEP03", listOf(StepParam.FOOD, StepParam.ONTO)),
-    SCOOP("STEP04", listOf(StepParam.FOOD)),
+    SCOOP("STEP04", listOf(StepParam.FOOD, StepParam.INTO)),
     POUR("STEP05", listOf(StepParam.FOOD, StepParam.INTO)),
     SPRINKLE("STEP06", listOf(StepParam.FOOD, StepParam.ONTO)),
     CUT("STEP07", listOf(StepParam.FOOD)),

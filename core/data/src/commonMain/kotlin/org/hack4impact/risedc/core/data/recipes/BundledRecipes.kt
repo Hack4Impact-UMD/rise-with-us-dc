@@ -36,6 +36,9 @@ object BundledRecipes {
     private val crackers =
         Ingredient("Crackers", "1 box", imageId = "R25", storeSection = StoreSection.SNACKS_AND_DRINKS)
 
+    private const val YOGURT_PARFAIT_IMAGE = "D05"
+    private const val CEREAL_IMAGE = "D06"
+
     private val plate = Utensil("Plate", "K41")
     private val knife = Utensil("Knife", "K46")
     private val toaster = Utensil("Toaster", "K26")
@@ -90,7 +93,7 @@ object BundledRecipes {
             mealTypes = listOf(MealType.BREAKFAST),
             minutes = 5,
             servings = 1,
-            imageId = "D05",
+            imageId = YOGURT_PARFAIT_IMAGE,
             ingredients = listOf(yogurt, granola, berries),
             utensils = listOf(spoon, cup),
             steps =
@@ -98,7 +101,7 @@ object BundledRecipes {
                 RecipeStep(
                     "Scoop 1 big spoon of yogurt into cup",
                     imageId = "STEP04",
-                    action = call(StepVerb.SCOOP, food = yogurt.inUse),
+                    action = call(StepVerb.SCOOP, food = yogurt.spoonful, into = cup.inUse),
                     ingredients = items(yogurt),
                     utensils = items(spoon, cup),
                 ),
@@ -112,14 +115,14 @@ object BundledRecipes {
                 RecipeStep(
                     "Scoop 1 small spoon of yogurt into cup",
                     imageId = "STEP04",
-                    action = call(StepVerb.SCOOP, food = yogurt.inUse),
+                    action = call(StepVerb.SCOOP, food = yogurt.spoonful, into = cup.inUse),
                     ingredients = items(yogurt),
                     utensils = items(spoon, cup),
                 ),
                 RecipeStep(
                     "Put berries on top",
                     imageId = "STEP18",
-                    action = call(StepVerb.PUT_ON_TOP, food = someBerries, onto = yogurt.inUse),
+                    action = call(StepVerb.PUT_ON_TOP, food = someBerries, onto = parfaitInCup),
                     ingredients = items(berries),
                     utensils = items(cup),
                 ),
@@ -135,7 +138,7 @@ object BundledRecipes {
             mealTypes = listOf(MealType.BREAKFAST),
             minutes = 5,
             servings = 1,
-            imageId = "D06",
+            imageId = CEREAL_IMAGE,
             ingredients = listOf(cereal, milk, berries),
             utensils = listOf(bowl, spoon),
             steps =
@@ -157,7 +160,7 @@ object BundledRecipes {
                 RecipeStep(
                     "Add berries or toppings (optional)",
                     imageId = "STEP18",
-                    action = call(StepVerb.PUT_ON_TOP, food = someBerries, onto = cereal.inUse),
+                    action = call(StepVerb.PUT_ON_TOP, food = someBerries, onto = cerealInBowl),
                     ingredients = items(berries),
                     utensils = items(bowl),
                 ),
@@ -243,6 +246,15 @@ object BundledRecipes {
     private val someBerries get() = StepItem(berries.name, InUseStickers.BERRIES)
 
     private val Utensil.item get() = StepItem(name, imageId)
+
+    // The parfait's layers in the cup before the berries go on: the finished dish, whose berries the step's
+    // berries cover.
+    private val parfaitInCup get() = StepItem(cup.name, YOGURT_PARFAIT_IMAGE)
+
+    // The cereal and milk in the bowl, for the berries to go on: the finished dish, as for the parfait.
+    private val cerealInBowl get() = StepItem(bowl.name, CEREAL_IMAGE)
+
+    private val Ingredient.spoonful get() = StepItem(name, InUseStickers.spoonful(imageId))
 
     /** The utensil as a step input: its in-use picture, such as the container open and empty. */
     private val Utensil.inUse get() = StepItem(name, InUseStickers.forStep(imageId))

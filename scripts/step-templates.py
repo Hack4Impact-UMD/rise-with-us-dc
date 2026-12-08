@@ -14,7 +14,11 @@ and StepTemplates.kt, the slot rectangles in the tile's 256 x 256 space.
 
 The scene inside a tile is the children of its last clipped group (the well). TEMPLATES names them by
 position: "3" is the well's fourth child, "3.6" that child's seventh child. Objects listed in `delete` are
-dropped; the rest go to the back layer if they come before `split`, otherwise to the front.
+dropped; the rest go to the back layer if they come before `split`, otherwise to the front. A template can
+also draw its own motion arrows (`arrows`) on top of the front layer's scene, where the tile's don't fit.
+An optional `transform` maps a kept object's path to an SVG transform that replaces the object's own, to
+move or resize it to fit the inputs (a lid sized to the container in the slot):
+{"4": "translate(112 50) rotate(-12) scale(0.76)"}.
 
     scripts/step-templates.py                 # write the layers and StepTemplates.kt
     scripts/step-templates.py --check         # exit 1 if what's committed is out of date
@@ -25,6 +29,7 @@ dropped; the rest go to the back layer if they come before `split`, otherwise to
 Rerun after changing TEMPLATES or the wiki tiles, and commit the result.
 """
 import copy
+import math
 import os
 import subprocess
 import sys
@@ -50,15 +55,28 @@ def slot(name, x, y, size):
     return {"name": name, "rect": (x, y, size, size)}
 
 
-# verb -> source tile, the food objects to delete, where the front layer starts, and the input slots.
-# Slots are drawn in list order, so a later slot overlaps an earlier one.
+def arrow(shaft, tip, heading):
+    """A motion arrow drawn like the tiles' own (an orange stroke on a dark outline): [shaft] is SVG path data
+    ending at [tip], and [heading] the way the arrow points there, in degrees clockwise from pointing right."""
+    (ax, ay), (bx, by) = ((tip[0] + 14 * math.cos(a), tip[1] + 14 * math.sin(a))
+                          for a in (math.radians(heading + 180 + side) for side in (-34, 34)))
+    return f"{shaft} M{ax:.1f},{ay:.1f} L{tip[0]},{tip[1]} L{bx:.1f},{by:.1f}"
+
+
+# verb -> source tile, the food objects to delete, where the front layer starts, the input slots, and any
+# arrows of the template's own (see arrow). Slots are drawn in list order, so a later slot overlaps an earlier one.
 TEMPLATES = {
     "PUT_ON_PLATE": dict(tile="STEP01", delete=["8"], split="9", slots=[slot("food", 82, 26, 92)]),
     "SPREAD": dict(tile="STEP02", delete=["3", "4", "5", "6"], split="7",
                    slots=[slot("onto", 52, 36, 120), slot("food", 142, 100, 80)]),
     "SQUEEZE": dict(tile="STEP03", delete=["7", "10"], split="8",
                     slots=[slot("onto", 84, 98, 88), slot("food", 90, 26, 76)]),
-    "SCOOP": dict(tile="STEP04", delete=["3", "4", "5"], split="6", slots=[slot("food", 40, 44, 112)]),
+    # scoop(food, into): the food is a spoonful (InUseStickers.spoonful), which brings its own spoon, going into
+    # its container. The tile's tub (3-5), spoon (6) and lift arrow (7, 8) go, and the tub's shadow (2): the
+    # into sticker brings its own. An arrow of its own arcs from the spoonful down into the container.
+    "SCOOP": dict(tile="STEP04", delete=[str(i) for i in range(2, 9)], split="9",
+                  slots=[slot("into", 112, 70, 112), slot("food", 34, 28, 120)],
+                  arrows=[arrow("M112,46 Q166,24 168,82", (168, 82), 88)]),
     # 6 is the bowl's ground shadow: the into sticker brings its own.
     "POUR": dict(tile="STEP05", delete=["2", "6", *[str(i) for i in range(7, 15)]], split="3",
                  slots=[slot("into", 86, 76, 110), slot("food", 34, 26, 92)]),
@@ -73,13 +91,19 @@ TEMPLATES = {
     "TOAST": dict(tile="STEP12", delete=["3.0", "3.1", "3.2", "3.3", "3.4", "3.5"], split="3.6",
                   slots=[slot("food", 80, 28, 80)]),
     "OPEN": dict(tile="STEP13", delete=["3"], split="4", slots=[slot("food", 72, 52, 108)]),
-    "LID_OFF": dict(tile="STEP14", delete=["3"], split="4", slots=[slot("food", 70, 62, 104)]),
-    "LID_ON": dict(tile="STEP15", delete=["3"], split="4", slots=[slot("food", 76, 66, 104)]),
+    # The food is the open container (InUseStickers: K49 -> P15). Its rim is 204 of the sticker's 256 wide, so
+    # the tile's lid (152 wide) is scaled to 0.76 to fit the 140 slot; LID_ON's arrow (5, 6) moves up with it.
+    "LID_OFF": dict(tile="STEP14", delete=["3"], split="4", slots=[slot("food", 44, 46, 140)],
+                    transform={"4": "translate(112 50) rotate(-12) scale(0.76)"}),
+    "LID_ON": dict(tile="STEP15", delete=["3"], split="4", slots=[slot("food", 58, 46, 140)],
+                   transform={"4": "translate(128 44) scale(0.76)", "5": "translate(0 -12)", "6": "translate(0 -12)"}),
     "RIP_OPEN": dict(tile="STEP16", delete=["3", "4"], split="5", slots=[slot("food", 66, 40, 124)]),
     "DIP": dict(tile="STEP17", delete=[str(i) for i in range(3, 12)], split="12",
                 slots=[slot("into", 44, 70, 112), slot("food", 124, 26, 96)]),
-    "PUT_ON_TOP": dict(tile="STEP18", delete=["3", "4"], split="5",
-                       slots=[slot("onto", 72, 88, 96), slot("food", 76, 26, 88)]),
+    # The food rests on the onto, so the tile's arrow between them (6, 7) goes: it hid the food. 5 is the
+    # motion marks.
+    "PUT_ON_TOP": dict(tile="STEP18", delete=["3", "4", "6", "7"], split="5",
+                       slots=[slot("onto", 58, 70, 116), slot("food", 72, 26, 92)]),
     "COOK_IN_PAN": dict(tile="STEP19", delete=["16"], split="17", slots=[slot("food", 58, 62, 90)]),
     "BOIL": dict(tile="STEP20", delete=[], split="18", slots=[slot("food", 90, 40, 72)]),
     "BAKE": dict(tile="STEP21", delete=["16"], split="17", slots=[slot("food", 92, 70, 72)]),
@@ -101,7 +125,7 @@ TEMPLATES = {
 PREVIEW = {
     "SPREAD": {"food": "J01", "onto": "P01"},
     "SQUEEZE": {"food": "Q01", "onto": "P01"},
-    "SCOOP": {"food": "P05"},
+    "SCOOP": {"food": "P05", "into": "P14"},
     "POUR": {"food": "308", "into": "K42"},
     "SPRINKLE": {"food": "111", "onto": "322"},
     "CUT": {"food": "10"},
@@ -109,10 +133,10 @@ PREVIEW = {
     "MIX": {"food": "R20"},
     "BLEND": {"food": "111"},
     "OPEN": {"food": "J01"},
-    "LID_ON": {"food": "322"},
+    "LID_ON": {"food": "P15"},
     "RIP_OPEN": {"food": "R20"},
     "DIP": {"food": "R25", "into": "322"},
-    "PUT_ON_TOP": {"food": "P03", "onto": "P01"},
+    "PUT_ON_TOP": {"food": "P11", "onto": "D05"},
     "BOIL": {"food": "370"},
     "DRAIN": {"food": "P06"},
     "STIR": {"food": "P07"},
@@ -121,7 +145,7 @@ PREVIEW = {
     "MEASURE": {"food": "R20"},
     "PUT_IN": {"food": "P04"},
     "POUR_DRY": {"food": "R18", "into": "K42"},
-    "LID_OFF": {"food": "P13"},
+    "LID_OFF": {"food": "P15"},
 }
 
 
@@ -130,7 +154,11 @@ def preview_id(verb, name):
 
 
 def key(path):
-    return tuple(int(p) for p in path.split("."))
+    """A well path such as "3.6" as indices; a negative one would silently count from the end, so it stops."""
+    parts = tuple(int(p) for p in path.split("."))
+    if any(p < 0 for p in parts):
+        sys.exit(f"{path}: a well path's indices can't be negative")
+    return parts
 
 
 def tile_file(tile_id):
@@ -161,6 +189,12 @@ def check_paths(verb, root, spec):
             sys.exit(f"{verb}: {path} isn't in {spec['tile']}'s well ({len(well)} children)")
         if len(p) == 2 and p[1] > len(well[p[0]]) - (0 if is_split else 1):
             sys.exit(f"{verb}: {path} isn't in {spec['tile']}'s well child {p[0]} ({len(well[p[0]])} children)")
+    for path in spec.get("transform", {}):
+        p = key(path)
+        if len(p) > 2 or p[0] >= len(well) or (len(p) == 2 and p[1] >= len(well[p[0]])):
+            sys.exit(f"{verb}: transform {path} isn't a well child or its child in {spec['tile']}")
+        if any(p[: len(key(d))] == key(d) for d in spec["delete"]):
+            sys.exit(f"{verb}: transform {path} names a deleted object")
 
 
 def prune_defs(root):
@@ -182,6 +216,10 @@ def layer(root, spec, front):
     t = copy.deepcopy(root)
     wi = well_index(t)
     well = t[wi]
+    # Set transforms before anything is removed, while the paths still name the tile's objects.
+    for path, transform in spec.get("transform", {}).items():
+        p = key(path)
+        (well[p[0]] if len(p) == 1 else well[p[0]][p[1]]).set("transform", transform)
     deleted = [key(p) for p in spec["delete"]]
     split = key(spec["split"])
 
@@ -202,6 +240,11 @@ def layer(root, spec, front):
         elif not keep((i,)):
             well.remove(child)
     # Elements before the well (shadow, outlines, frame) are back; those after it (well edge, label) front.
+    if front:
+        for d in spec.get("arrows", []):
+            for color, width in (("#854a0e", 13), ("#f2861a", 9)):
+                ET.SubElement(well, f"{{{NS}}}path", d=d, fill="none", stroke=color, **{
+                    "stroke-width": str(width), "stroke-linecap": "round", "stroke-linejoin": "round"})
     for i, child in reversed(list(enumerate(t))):
         if child.tag == f"{{{NS}}}defs" or i == wi:
             continue

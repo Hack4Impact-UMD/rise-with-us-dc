@@ -39,7 +39,7 @@ class StepPictureMappingTest {
                 step("Spread jam on the bread.").copy(verb = "SPREAD", food = "jam", onto = "bread"),
                 // The toaster is in TOAST's own picture: a utensil is never its food, so no toaster in a toaster.
                 step("Put the bread in the toaster.", "HOT").copy(verb = "TOAST", food = "Toaster"),
-                // A container verb's food may be a utensil: the container, drawn open and empty (P13).
+                // A container verb's food may be a utensil: the container, drawn open and empty (P15).
                 step("Take the lid off the container.").copy(verb = "LID_OFF", food = "container"),
             ),
         )
@@ -51,7 +51,43 @@ class StepPictureMappingTest {
         assertNull(spread.action)
         assertEquals("STEP12", toaster.imageId)
         assertNull(toaster.action)
-        assertEquals(StepAction(StepVerb.LID_OFF, mapOf(StepParam.FOOD to StepItem("Container", "P13"))), lid.action)
+        assertEquals(StepAction(StepVerb.LID_OFF, mapOf(StepParam.FOOD to StepItem("Container", "P15"))), lid.action)
+    }
+
+    @Test
+    fun scoopDrawsASpoonfulGoingIntoItsContainerOrKeepsItsTile() {
+        val generated = recipe.copy(
+            ingredients = listOf(
+                GeneratedIngredient("Yogurt", "1 tub", imageId = "322"),
+                GeneratedIngredient("Jam", "1 jar", imageId = "J01"),
+            ),
+            utensils = listOf(GeneratedUtensil("Cup", "K43")),
+            steps = listOf(
+                // The cup is drawn empty (P14), ready for the spoonful.
+                step("Scoop yogurt into the cup.").copy(verb = "SCOOP", food = "yogurt", into = "cup"),
+                // No spoonful picture of jam: the plain scoop tile, not a jar beside an arrow.
+                step("Scoop jam into the cup.").copy(verb = "SCOOP", food = "jam", into = "cup"),
+                // Scoop into where? Without its container the call isn't complete: the plain tile.
+                step("Scoop yogurt.").copy(verb = "SCOOP", food = "yogurt"),
+                // Anywhere but a scoop, yogurt is the tub.
+                step("Dip the jam in the yogurt.").copy(verb = "DIP", food = "jam", into = "yogurt"),
+            ),
+        )
+        val steps = generated.toRecipe("id").steps
+        val (yogurt, jam, nowhere) = steps
+        val dip = steps[3]
+        assertEquals(
+            StepAction(
+                StepVerb.SCOOP,
+                mapOf(StepParam.FOOD to StepItem("Yogurt", "P05"), StepParam.INTO to StepItem("Cup", "P14")),
+            ),
+            yogurt.action,
+        )
+        assertEquals("STEP04", jam.imageId)
+        assertNull(jam.action)
+        assertEquals("STEP04", nowhere.imageId)
+        assertNull(nowhere.action)
+        assertEquals(StepItem("Yogurt", "322"), dip.action?.inputsByName?.get("INTO"))
     }
 
     @Test

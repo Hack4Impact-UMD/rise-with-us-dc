@@ -23,8 +23,8 @@ val dishFolders = setOf("14")
 /** Step action tiles (put, spread, mix...), used as a step's picture. */
 val stepFolders = setOf("15", "19")
 
-/** 11 household, 13 app icons and 18 in-use food (InUseStickers, hand-kept). Any folder in none of these sets fails the run, so a new one isn't dropped silently. */
-val skippedFolders = setOf("11", "13", "18")
+/** 11 household, 13 app icons, 18 in-use food and 20 step inputs (InUseStickers, hand-kept). Any folder in none of these sets fails the run, so a new one isn't dropped silently. */
+val skippedFolders = setOf("11", "13", "18", "20")
 
 /** Manifest store_section text -> StoreSection enum constant. Unknown text fails the run. */
 val sections = mapOf(

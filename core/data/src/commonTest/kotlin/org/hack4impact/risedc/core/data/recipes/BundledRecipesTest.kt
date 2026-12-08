@@ -38,12 +38,13 @@ class BundledRecipesTest {
                 assertEquals(verb.stickerId, step.imageId, "${recipe.id} step $i: imageId is the verb's tile")
                 val inputs = assertNotNull(action.inputsInOrder(), "${recipe.id} step $i is missing an input")
                 for ((_, item) in inputs) {
-                    // The input names one of the recipe's items; its picture is that item's or an in-use one.
+                    // The input names one of the recipe's items; its picture is that item's, an in-use one, or
+                    // the recipe's own dish (what is in the cup or bowl so far, for the toppings to go on).
                     val own = items.filter { it.first == item.name }.map { it.second }
                     assertTrue(own.isNotEmpty(), "${recipe.id} step $i: ${item.name} isn't the recipe's")
                     assertTrue(
-                        item.imageId in own || item.imageId in InUseStickers.ids,
-                        "${recipe.id} step $i: ${item.name}'s picture is neither its own nor an in-use one",
+                        item.imageId in own || item.imageId in InUseStickers.ids || item.imageId == recipe.imageId,
+                        "${recipe.id} step $i: ${item.name}'s picture is neither its own, an in-use one nor the dish",
                     )
                 }
             }

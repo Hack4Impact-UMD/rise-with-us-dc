@@ -162,6 +162,7 @@ object BundledStickers {
         "P11",
         "P13",
         "P14",
+        "P15",
         "Q01",
         "Q03",
         "R01",

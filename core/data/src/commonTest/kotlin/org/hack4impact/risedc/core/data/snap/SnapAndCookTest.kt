@@ -576,8 +576,14 @@ class SnapAndCookTest {
 
     @Test
     fun deadlineAndCancellationDoNotBecomeGenericFailures() = runTest {
+        // The deadline is a minute and a half: a reply after a minute still counts.
+        val slow = service(budget()) {
+            kotlinx.coroutines.delay(60_000)
+            GeminiReply.Success(GeneratedReply(true, listOf(recipe, recipe)))
+        }.recipesFrom(byteArrayOf())
+        assertTrue(slow is SnapResult.Recipes, "a 60 s reply: $slow")
         val result = service(budget()) {
-            kotlinx.coroutines.delay(31_000)
+            kotlinx.coroutines.delay(91_000)
             GeminiReply.Success(GeneratedReply(true, listOf(recipe, recipe)))
         }.recipesFrom(byteArrayOf())
         assertEquals(SnapResult.TimedOut, result)

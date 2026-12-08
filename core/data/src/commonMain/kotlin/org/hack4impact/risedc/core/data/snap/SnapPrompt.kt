@@ -70,7 +70,8 @@ internal object SnapPrompt {
         Give each step the verb from Step verbs that matches its action, and fill that verb's inputs with
         items from the recipe's ingredient or utensil lists, written exactly as there: "bread", even after it
         is toasted. food is the ingredient the step moves or works on, onto is what it goes on and into is what
-        it goes in: "Spread the jam on the toast." is SPREAD with food "jam" and onto "bread". The verb's picture
+        it goes in: "Spread the jam on the toast." is SPREAD with food "jam" and onto "bread", and
+        "Scoop 1 spoon of yogurt into the cup." is SCOOP with food "yogurt" and into "cup". The verb's picture
         already shows its tool or appliance, so never give the knife, toaster, pan or microwave as an input.
         Leave out an input the verb doesn't take. Use $NO_IMAGE for the verb when none fits.
 

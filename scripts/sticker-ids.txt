@@ -136,7 +136,7 @@ D23
 D24
 D25
 D26
-# In-use pictures of food for step inputs (core/data/.../sticker/InUseStickers.kt; wiki folder 18-prepared).
+# In-use pictures of food for step inputs (core/data/.../sticker/InUseStickers.kt; wiki folders 18-prepared and 20-step-inputs).
 P01
 P02
 P03
@@ -150,5 +150,7 @@ P10
 P11
 Q01
 Q03
+P15
+# Retired by P15, kept so Snap & Cook recipes saved with it still draw their step pictures.
 P13
 P14

@@ -85,8 +85,9 @@ private fun GeneratedStep.pictureVerb(): StepVerb? {
 
 /**
  * The step's [verb] call, with each input's in-use picture (InUseStickers), or null when an input it takes doesn't
- * name an item in the recipe's lists. Food is an ingredient, or for [containerVerbs] a utensil too; onto and into
- * may be either. So a tool the verb's picture already shows, like the toaster, is never drawn inside it.
+ * name an item in the recipe's lists, or has no picture for this verb (a SCOOP's food with no spoonful).
+ * Food is an ingredient, or for [containerVerbs] a utensil too; onto and into may be either. So a tool the verb's
+ * picture already shows, like the toaster, is never drawn inside it.
  */
 private fun GeneratedStep.action(
     verb: StepVerb,
@@ -96,20 +97,23 @@ private fun GeneratedStep.action(
     // An ingredient and a utensil with one name is unlikely; the ingredient wins.
     val anyItem = utensilsByName + ingredientsByName
     val foodItems = if (verb in containerVerbs) anyItem else ingredientsByName
-    val inputs = verb.params.associateWith { param ->
+    val inputs = verb.params.mapNotNull { param ->
         val (name, items) = when (param) {
             StepParam.FOOD -> food to foodItems
             StepParam.ONTO -> onto to anyItem
             StepParam.INTO -> into to anyItem
         }
-        val item = items[name.key()] ?: return null
-        if (param == StepParam.FOOD &&
-            verb in packageVerbs
-        ) {
-            item
-        } else {
-            item.copy(imageId = InUseStickers.forStep(item.imageId))
-        }
+        items[name.key()]?.asInput(verb, param)?.let { param to it }
     }
-    return StepAction(verb, inputs)
+    return if (inputs.size == verb.params.size) StepAction(verb, inputs.toMap()) else null
+}
+
+/**
+ * This item as drawn in [verb]'s [param] slot: the package as bought for [packageVerbs]' food, a spoonful for
+ * SCOOP's food (null if there's no picture of one), else its in-use picture.
+ */
+private fun StepItem.asInput(verb: StepVerb, param: StepParam): StepItem? = when {
+    param == StepParam.FOOD && verb in packageVerbs -> this
+    param == StepParam.FOOD && verb == StepVerb.SCOOP -> InUseStickers.spoonful(imageId)?.let { copy(imageId = it) }
+    else -> copy(imageId = InUseStickers.forStep(imageId))
 }

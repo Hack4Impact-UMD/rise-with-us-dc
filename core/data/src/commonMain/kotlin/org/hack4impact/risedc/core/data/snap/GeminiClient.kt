@@ -130,6 +130,6 @@ internal class HttpGeminiClient(
 
     private companion object {
         const val MAX_OUTPUT_TOKENS = 4096
-        const val TIMEOUT_MILLIS = 35_000L
+        const val TIMEOUT_MILLIS = 95_000L
     }
 }

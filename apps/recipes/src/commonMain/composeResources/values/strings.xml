@@ -165,7 +165,7 @@
     <string name="snap_body">Put your food on the table. Then take one photo.</string>
     <string name="snap_take_photo">Take Photo</string>
     <!-- [1b] Working -->
-    <string name="snap_working">Making recipes. This takes about half a minute.</string>
+    <string name="snap_working">Making recipes. This can take up to a minute and a half.</string>
     <!-- [1d] Results -->
     <string name="snap_pick">Pick a recipe</string>
     <string name="snap_take_another">Take Another Photo</string>

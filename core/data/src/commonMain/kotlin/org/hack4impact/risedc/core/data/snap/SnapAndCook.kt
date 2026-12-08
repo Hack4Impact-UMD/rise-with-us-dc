@@ -103,7 +103,7 @@ internal class GeminiSnapAndCook(
 
     // timeout and retry constants for the GeminiSnapAndCook implementation
     private companion object {
-        val DEADLINE = 30.seconds
+        val DEADLINE = 90.seconds
         val RETRY_DELAY = 0.5.seconds
     }
 }

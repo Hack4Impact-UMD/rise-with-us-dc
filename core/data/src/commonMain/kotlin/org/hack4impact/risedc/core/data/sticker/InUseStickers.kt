@@ -10,7 +10,6 @@ package org.hack4impact.risedc.core.data.sticker
  */
 object InUseStickers {
     private const val BREAD_SLICE = "P01"
-    private const val YOGURT_SCOOP = "P05"
     private const val BUTTER_PAT = "P09"
     private const val COOKED_RICE = "P10"
 
@@ -24,8 +23,6 @@ object InUseStickers {
         "R01" to BREAD_SLICE, // Sandwich bread
         "R07" to "P03", // American cheese slices -> one slice
         "R25" to "P04", // Saltine crackers -> one cracker
-        "321" to YOGURT_SCOOP, // Plain Greek yogurt
-        "322" to YOGURT_SCOOP, // Plain regular yogurt
         "370" to "P06", // Spaghetti -> cooked
         "R20" to "P07", // Granola -> a pile
         "R18" to "P08", // Breakfast cereal -> a pile
@@ -37,13 +34,25 @@ object InUseStickers {
         "476" to "Q01", // Ketchup -> upright squeeze bottle
         "475" to "Q03", // Mayonnaise (a jar) -> squeeze bottle
         // Containers, drawn empty and open, so a step can put food in or take the lid off.
-        "K49" to "P13", // Food storage container (closed, full) -> open and empty
+        "K49" to "P15", // Food storage container (closed, full) -> open and empty, blue like the step tiles' lid
         "K43" to "P14", // Drinking cup (with water) -> empty
     )
 
+    /**
+     * Spoonfuls, for a SCOOP step: the spoon is part of the picture. Kept apart from [byStoreSticker] because
+     * yogurt dipped into or sprinkled onto is the tub, not a spoonful.
+     */
+    private val spoonfuls: Map<String, String> = mapOf(
+        "321" to "P05", // Plain Greek yogurt
+        "322" to "P05", // Plain regular yogurt
+    )
+
     /** Every in-use sticker id, so they can be bundled. */
-    val ids: Set<String> = byStoreSticker.values.toSet() + TOAST_SLICE + BERRIES
+    val ids: Set<String> = byStoreSticker.values.toSet() + spoonfuls.values + TOAST_SLICE + BERRIES
 
     /** The in-use picture for an ingredient's [storeStickerId], or the same id when it has none. */
     fun forStep(storeStickerId: String?): String? = storeStickerId?.let { byStoreSticker[it] ?: it }
+
+    /** A spoonful of the ingredient with [storeStickerId], or null when there's no picture of one. */
+    fun spoonful(storeStickerId: String?): String? = storeStickerId?.let { spoonfuls[it] }
 }

@@ -13,7 +13,7 @@ enum class SnapError(val action: Action) {
     /** Gemini's reply was unusable or blocked. */
     NoRecipe(Action.TakeAnotherPhoto),
 
-    /** Took longer than the data layer's 30 s. */
+    /** Took longer than the data layer's 90 s. */
     TooSlow(Action.TryAgain),
     NoInternet(Action.TryAgain),
 

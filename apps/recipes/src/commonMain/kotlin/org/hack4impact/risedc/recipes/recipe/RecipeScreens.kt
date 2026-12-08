@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -19,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -146,7 +150,8 @@ fun RecipeChecklistScreen(
  * step's picture, then Back and Next, in the same place on every step. Back on the first step returns
  * to the checklist; on the last step Next reads Finish, which closes the recipe. Safety badges go above
  * the instruction. [onShown] runs each time the step is on screen (with its warnings, to read first) and
- * [onHidden] when it leaves or the app is paused.
+ * [onHidden] when it leaves or the app is paused. Back and Next are pinned above the nav bar, and each step
+ * opens scrolled to its instructions, so Next doesn't send the reader back to the recipe's header.
  */
 @Composable
 fun RecipeStepScreen(
@@ -170,7 +175,26 @@ fun RecipeStepScreen(
         onShown(warnings)
         onPauseOrDispose { onHidden() }
     }
-    RecipePage(recipe, onBack, navBar) {
+    // Back and Next are pinned above the nav bar, so they're in the same spot on every step (design rule 1).
+    val buttons: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            FlowButton(
+                text = stringResource(Res.string.back),
+                onClick = onBack,
+                style = RiseButtonStyle.Secondary,
+                leadingIcon = painterResource(Res.drawable.ic_arrow_left),
+                modifier = Modifier.weight(1f),
+            )
+            FlowButton(
+                text = stringResource(if (last) Res.string.recipe_finish else Res.string.recipe_next),
+                onClick = if (last) onFinish else onNext,
+                trailingIcon = painterResource(if (last) CoreRes.drawable.coreCheck else Res.drawable.ic_arrow_right),
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+    // Every step opens on its own dots, warnings and instruction, not on the recipe's header.
+    RecipePage(recipe, onBack, navBar, openAtContent = true, bottomBar = buttons) {
         RecipeSectionTitle(stringResource(Res.string.recipe_instructions))
         Spacer(Modifier.height(8.dp))
         StepDots(count = recipe.steps.size, current = step)
@@ -188,38 +212,30 @@ fun RecipeStepScreen(
         val plainPicture = plainStepPicture(current)
         if (template != null || plainPicture != null) {
             Spacer(Modifier.height(24.dp))
+            // As wide as the page (up to StepPictureMaxSize) and square, as the tiles are: at Figma's 149dp the
+            // food in a tile was too small to make out. In landscape, no taller than half the window, so it fits
+            // on screen with the instruction.
+            val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+            val pictureModifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = minOf(StepPictureMaxSize, windowHeight / 2))
+                .fillMaxWidth()
+                .aspectRatio(1f)
             if (template != null) {
-                // Square, so as tall as the plain picture's 190 x 149 frame shows a square tile.
                 StepTemplateImage(
                     verb = template.first,
                     inputs = template.second,
                     fallbackImageId = plainPicture,
                     contentDescription = null, // the instruction says it
-                    modifier = Modifier.align(Alignment.CenterHorizontally).size(StepPictureHeight),
+                    modifier = pictureModifier,
                 )
             } else {
                 StickerImage(
                     imageId = plainPicture,
                     contentDescription = null, // the instruction says it
-                    modifier = Modifier.align(Alignment.CenterHorizontally).size(StepPictureWidth, StepPictureHeight),
+                    modifier = pictureModifier,
                 )
             }
-        }
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-            FlowButton(
-                text = stringResource(Res.string.back),
-                onClick = onBack,
-                style = RiseButtonStyle.Secondary,
-                leadingIcon = painterResource(Res.drawable.ic_arrow_left),
-                modifier = Modifier.weight(1f),
-            )
-            FlowButton(
-                text = stringResource(if (last) Res.string.recipe_finish else Res.string.recipe_next),
-                onClick = if (last) onFinish else onNext,
-                trailingIcon = painterResource(if (last) CoreRes.drawable.coreCheck else Res.drawable.ic_arrow_right),
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 }
@@ -319,9 +335,11 @@ private fun CookWithStaffBanner() {
     }
 }
 
-/** Figma "image 14" on the step page. */
-private val StepPictureWidth = 190.dp
-private val StepPictureHeight = 149.dp
+/**
+ * The step picture's largest side. Figma's "image 14" is 190 x 149; it's drawn larger so the food reads, and capped
+ * so a tablet doesn't push Back and Next off the screen.
+ */
+private val StepPictureMaxSize = 360.dp
 
 /** Above this many steps the dots also say "Step 3 of 9". */
 private const val MAX_DOTS_WITHOUT_TEXT = 6

@@ -117,4 +117,15 @@ class RecipeSerializationTest {
         assertNull(action.verb)
         assertNull(action.inputsInOrder())
     }
+
+    @Test
+    fun aScoopSavedBeforeItTookIntoStillLoadsAndShowsItsPlainTile() {
+        // SCOOP once took only its food: such a step loads, but isn't a complete call, so its tile shows.
+        val saved = """{"instruction":"Scoop yogurt into cup","imageId":"STEP04",
+            "action":{"verb":"SCOOP","inputs":{"FOOD":{"name":"Yogurt","imageId":"P05"}}}}"""
+        val step = json.decodeFromString(RecipeStep.serializer(), saved)
+        assertEquals("STEP04", step.imageId)
+        assertEquals(StepVerb.SCOOP, step.action?.verb)
+        assertNull(step.action?.inputsInOrder())
+    }
 }

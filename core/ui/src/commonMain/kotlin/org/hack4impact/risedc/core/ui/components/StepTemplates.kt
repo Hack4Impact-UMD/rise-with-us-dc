@@ -23,7 +23,8 @@ object StepTemplates {
             TemplateSlot("food", SlotRect(90f, 26f, 76f, 76f)),
         ),
         "SCOOP" to listOf(
-            TemplateSlot("food", SlotRect(40f, 44f, 112f, 112f)),
+            TemplateSlot("into", SlotRect(112f, 70f, 112f, 112f)),
+            TemplateSlot("food", SlotRect(34f, 28f, 120f, 120f)),
         ),
         "POUR" to listOf(
             TemplateSlot("into", SlotRect(86f, 76f, 110f, 110f)),
@@ -55,10 +56,10 @@ object StepTemplates {
             TemplateSlot("food", SlotRect(72f, 52f, 108f, 108f)),
         ),
         "LID_OFF" to listOf(
-            TemplateSlot("food", SlotRect(70f, 62f, 104f, 104f)),
+            TemplateSlot("food", SlotRect(44f, 46f, 140f, 140f)),
         ),
         "LID_ON" to listOf(
-            TemplateSlot("food", SlotRect(76f, 66f, 104f, 104f)),
+            TemplateSlot("food", SlotRect(58f, 46f, 140f, 140f)),
         ),
         "RIP_OPEN" to listOf(
             TemplateSlot("food", SlotRect(66f, 40f, 124f, 124f)),
@@ -68,8 +69,8 @@ object StepTemplates {
             TemplateSlot("food", SlotRect(124f, 26f, 96f, 96f)),
         ),
         "PUT_ON_TOP" to listOf(
-            TemplateSlot("onto", SlotRect(72f, 88f, 96f, 96f)),
-            TemplateSlot("food", SlotRect(76f, 26f, 88f, 88f)),
+            TemplateSlot("onto", SlotRect(58f, 70f, 116f, 116f)),
+            TemplateSlot("food", SlotRect(72f, 26f, 92f, 92f)),
         ),
         "COOK_IN_PAN" to listOf(
             TemplateSlot("food", SlotRect(58f, 62f, 90f, 90f)),
