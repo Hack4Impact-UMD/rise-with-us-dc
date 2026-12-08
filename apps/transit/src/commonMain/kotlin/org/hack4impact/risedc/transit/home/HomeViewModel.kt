@@ -106,10 +106,10 @@ class HomeViewModel(
         }
     }
 
-    /** Opens a match as an unsaved place: OpenStreetMap's name and position, which may be kept. */
+    /** Opens a match as an unsaved place: OpenStreetMap's name, address and position, which may be kept. */
     fun pickAddress(match: PlaceSuggestion) {
         ui.update { it.copy(addresses = AddressSearch.Idle) }
-        select(Place(newId(), match.name, match.lat, match.lng))
+        select(Place(newId(), match.name, match.lat, match.lng, address = match.address))
     }
 
     // Waits for a pause in typing, so each key doesn't cost a call.

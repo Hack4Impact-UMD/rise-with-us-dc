@@ -36,4 +36,19 @@
     <string name="home_remove_yes">Yes, remove</string>
     <string name="home_remove_keep">Keep it</string>
     <string name="home_staff_tools">Staff and developer tools</string>
+    <!-- Settings: pinned locations (Figma "Add Pinned Location"; staff mode) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_pinned">Pinned Locations</string>
+    <string name="settings_none">No pinned locations yet.</string>
+    <string name="settings_add">Add Location</string>
+    <string name="settings_edit_heading">Edit Location</string>
+    <string name="settings_edit_place">Edit %1$s</string>
+    <string name="settings_name">Location Title</string>
+    <string name="settings_address">Address</string>
+    <string name="settings_address_pick">Pick the address from the list.</string>
+    <string name="settings_photo">Photo</string>
+    <string name="settings_photo_web">Photos can’t be added in the browser.</string>
+    <string name="settings_required">required</string>
+    <string name="settings_save_changes">Save Changes</string>
+    <string name="settings_missing">This location is gone. Go back to see the others.</string>
 </resources>
