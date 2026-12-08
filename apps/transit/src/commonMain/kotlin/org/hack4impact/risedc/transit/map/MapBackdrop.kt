@@ -18,4 +18,12 @@ internal val DowntownDc = LatLng(38.9007, -77.0300)
  * something, and screen readers skip it. If it can't load, a plain [MapFallbackColor] surface shows instead.
  */
 @Composable
-expect fun MapBackdrop(here: LatLng?, place: LatLng?, bottomInset: Dp, modifier: Modifier = Modifier)
+fun MapBackdrop(here: LatLng?, place: LatLng?, bottomInset: Dp, modifier: Modifier = Modifier) =
+    PlatformMap(here, place, bottomInset, modifier)
+
+/**
+ * This platform's map, with its own credit: MapLibre with OpenFreeMap's tiles on Android, Apple's MapKit on iOS,
+ * a plain surface on web.
+ */
+@Composable
+internal expect fun PlatformMap(here: LatLng?, place: LatLng?, bottomInset: Dp, modifier: Modifier = Modifier)

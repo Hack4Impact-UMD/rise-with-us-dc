@@ -83,7 +83,56 @@ sealed interface TripStep {
             requireTimeAndDistance()
         }
     }
+
+    /**
+     * A wait for a bus or train WMATA doesn't run (Ride On, DASH, ...): no live arrivals, so [departsAtMillis] is
+     * the timetable's time for it (epoch milliseconds), when given.
+     */
+    @Serializable
+    @SerialName("waitOther")
+    data class WaitOther(
+        val stop: TransitStop,
+        /** The line's short name ("104"), or its long name. */
+        val line: String,
+        val vehicle: Vehicle,
+        val headsign: String? = null,
+        val agency: String? = null,
+        val departsAtMillis: Long? = null,
+        override val minutes: Int? = null,
+        override val meters: Int? = null,
+    ) : TripStep {
+        init {
+            requireTimeAndDistance()
+        }
+    }
+
+    /**
+     * A train or streetcar WMATA doesn't run, followed along [path] (its line, from the boarding stop to
+     * [exitAt]) rather than stop by stop. [stopCount] leaves out the boarding stop.
+     */
+    @Serializable
+    @SerialName("rideOther")
+    data class RideOther(
+        val board: TransitStop,
+        val exitAt: TransitStop,
+        val path: List<LatLng>,
+        val vehicle: Vehicle,
+        val stopCount: Int? = null,
+        override val minutes: Int? = null,
+        override val meters: Int? = null,
+    ) : TripStep {
+        init {
+            require(path.size >= 2) { "A ride's path needs at least its two ends." }
+            requireTimeAndDistance()
+        }
+    }
 }
+
+/** A stop by name and position, for rides WMATA doesn't run. */
+@Serializable
+data class TransitStop(val name: String, val position: LatLng)
+
+enum class Vehicle { BUS, TRAIN }
 
 private fun TripStep.requireTimeAndDistance() {
     require((minutes ?: 0) >= 0 && (meters ?: 0) >= 0) { "Time and distance must not be negative." }

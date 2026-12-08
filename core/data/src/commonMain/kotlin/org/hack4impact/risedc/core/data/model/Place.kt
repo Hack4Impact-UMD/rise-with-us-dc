@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 private const val MAX_LATITUDE = 90.0
 private const val MAX_LONGITUDE = 180.0
 
-/** Coordinates are in degrees. */
+/** Coordinates are in degrees. [photo] is a staff photo on this device. */
 @Serializable
 data class Place(val id: String, val name: String, val lat: Double, val lng: Double, val photo: PhotoRef? = null) {
     init {

@@ -13,6 +13,7 @@ import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Maneuver
+import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripSource
@@ -27,6 +28,7 @@ import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reaso
 import org.hack4impact.risedc.core.data.transit.TripPlanner
 import org.hack4impact.risedc.core.data.transit.TripStore
 import org.hack4impact.risedc.core.data.transit.progress.Phase
+import org.hack4impact.risedc.transit.navigation.TransitRoute
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -71,6 +73,7 @@ class PlanTripViewModelTest {
         planner: TripPlanner = RecordingPlanner(TripPlanResult.Planned(trip)),
         location: LocationResult = freedomPlaza,
         placeId: String? = easternMarket.id,
+        unsaved: Place? = null,
     ) = PlanTripViewModel(
         placeId,
         PlaceSource(PlaceStore(settings, RiseJson), listOf(easternMarket)),
@@ -78,6 +81,7 @@ class PlanTripViewModelTest {
         planner,
         trips,
         checkpoints,
+        unsaved,
     )
 
     /** The state once planning is over: the store and planner may finish on another dispatcher. */
@@ -182,5 +186,26 @@ class PlanTripViewModelTest {
         vm.plan()
         assertEquals(PlanState.Ready("planned"), vm.settled())
         assertEquals(inProgress, trips.get("in-progress"))
+    }
+
+    @Test
+    fun aPlacePickedFromSearchAndNotSavedIsPlanned() = runTest {
+        // Address search opens a place that isn't in the place list until staff save it.
+        val stamp = Place("picked", "Stamp Student Union", 38.9881, -76.9447)
+        val planner = RecordingPlanner(TripPlanResult.Planned(trip))
+        val vm = viewModel(planner, placeId = stamp.id, unsaved = stamp)
+        vm.plan()
+        assertEquals(PlanState.Ready("planned"), vm.settled())
+    }
+
+    @Test
+    fun anUnsavedPickKeepsItsPhotoOnTheTrip() = runTest {
+        val picked = Place("picked", "Eastern Market", 38.8865, -76.9965, PhotoRef("place-photos/p.jpg"))
+        // Through the route, as Start sends it.
+        val carried = TransitRoute.TripOverview.to(picked, saved = false).unsaved
+        val vm = viewModel(placeId = picked.id, unsaved = carried)
+        vm.plan()
+        assertEquals(PlanState.Ready("planned"), vm.settled())
+        assertEquals(PhotoRef("place-photos/p.jpg"), trips.get("planned")?.coverPhoto)
     }
 }

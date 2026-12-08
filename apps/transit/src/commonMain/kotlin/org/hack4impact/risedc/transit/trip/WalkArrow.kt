@@ -1,16 +1,18 @@
 package org.hack4impact.risedc.transit.trip
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -30,7 +32,6 @@ import org.koin.compose.koinInject
 
 private const val FULL_TURN = 360f
 private const val HALF_TURN = 180f
-private const val ARROW_TURN_MILLIS = 250
 private const val AT_END_METERS = 15.0
 private const val HOLD_MILLIS = 5_000L
 
@@ -41,9 +42,21 @@ private const val HOLD_MILLIS = 5_000L
  */
 @Composable
 internal fun WalkArrow(maneuver: Maneuver, here: LatLng?, end: LatLng?, color: Color, size: Dp) {
-    val degrees = rememberDirectionTo(here, end)
-    val turn = degrees?.let { smoothTurn(it) } ?: maneuver.degrees
-    Icon(painterResource(Res.drawable.ic_walk_direction), null, Modifier.size(size).rotate(turn), tint = color)
+    val target = rememberDirectionTo(here, end) ?: maneuver.degrees
+    val turn = remember { Animatable(target) }
+    // A spring keeps its speed as new readings arrive many times a second, so the arrow follows smoothly; the
+    // short way round, so 359 to 1 is a small step, not a full spin.
+    LaunchedEffect(target) {
+        val delta = ((target - turn.value) % FULL_TURN + FULL_TURN + HALF_TURN) % FULL_TURN - HALF_TURN
+        turn.animateTo(turn.value + delta, spring(stiffness = Spring.StiffnessMediumLow))
+    }
+    // Rotated when drawn, so each reading doesn't recompose.
+    Icon(
+        painterResource(Res.drawable.ic_walk_direction),
+        null,
+        Modifier.size(size).graphicsLayer { rotationZ = turn.value },
+        tint = color,
+    )
 }
 
 /**
@@ -62,24 +75,20 @@ private fun rememberDirectionTo(here: LatLng?, end: LatLng?): Float? {
         value = null
         if (end == null || first == null) return@produceState
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            headings.headings(first.lat, first.lng).distinctUntilChanged().collectLatest { reading ->
-                if (reading == null) delay(HOLD_MILLIS)
-                value = reading
+            try {
+                headings.headings(first.lat, first.lng).distinctUntilChanged().collectLatest { reading ->
+                    if (reading == null) delay(HOLD_MILLIS)
+                    value = reading
+                }
+            } finally {
+                // Away from the screen the person may have turned round: an old reading isn't held on return.
+                value = null
             }
         }
     }
     val facing = heading
     if (here == null || end == null || facing == null) return null
     return (bearingDegrees(here, end) - facing).toFloat().takeIf { distanceMetersBetween(here, end) >= AT_END_METERS }
-}
-
-/** Turns smoothly to [degrees] the short way round, so 359 to 1 is a small step, not a full spin. */
-@Composable
-private fun smoothTurn(degrees: Float): Float {
-    val last = remember { FloatArray(1) { degrees } }
-    val delta = ((degrees - last[0]) % FULL_TURN + FULL_TURN + HALF_TURN) % FULL_TURN - HALF_TURN
-    last[0] += delta
-    return animateFloatAsState(last[0], tween(ARROW_TURN_MILLIS)).value
 }
 
 /** A fixed turn icon, for when the compass can't point the way. */

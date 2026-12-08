@@ -6,8 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,9 +57,10 @@ import org.hack4impact.risedc.core.data.model.LatLng as RiseLatLng
 import org.maplibre.android.geometry.LatLng as MapLatLng
 
 // OpenFreeMap: free OpenStreetMap tiles with no key or account. The OpenMapTiles schema (CC-BY) and OSM's
-// licence need MAP_CREDIT to stay visible on the map; it is plain text because the app never leaves itself.
+// licence need MAP_CREDIT to stay visible on the map (their shortest form, on one line); it is plain text
+// because the app never leaves itself.
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
-private const val MAP_CREDIT = "© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors"
+private const val MAP_CREDIT = "© OpenMapTiles © OpenStreetMap"
 private const val PLACE_SOURCE = "rise-place"
 private const val HERE_SOURCE = "rise-here"
 private const val PLACE_COLOR = "#BB3B00"
@@ -80,7 +83,7 @@ private val CreditMargin = 6.dp
 private val CreditBackground = Color(0xB3FFFFFF)
 
 @Composable
-actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, modifier: Modifier) {
+internal actual fun PlatformMap(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, modifier: Modifier) {
     val context = LocalContext.current
     val density = LocalDensity.current
     var heightPx by remember { mutableIntStateOf(0) }
@@ -126,10 +129,13 @@ actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, m
                 MAP_CREDIT,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = CreditMargin, bottom = bottomInset + CreditMargin)
+                    // Clear of the navigation bar when nothing (no sheet) covers it, as in the wide layout.
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = CreditMargin, end = CreditMargin, bottom = bottomInset + CreditMargin)
                     .background(CreditBackground, RoundedCornerShape(4.dp))
                     .padding(horizontal = 4.dp, vertical = 1.dp),
                 style = MaterialTheme.typography.labelSmall,
+                // One line where it fits; it wraps rather than being cut off on a narrow map.
                 color = Color(0xFF3D3D3D),
             )
         }

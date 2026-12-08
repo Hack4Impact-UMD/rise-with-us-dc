@@ -133,6 +133,8 @@ fun TripStepScaffold(
     modifier: Modifier = Modifier,
     status: String? = null,
     lineIcon: Painter? = null,
+    /** The destination's photo, if it has one. */
+    picture: Painter? = null,
     extra: @Composable ColumnScope.() -> Unit = {},
     backdrop: @Composable (bottomInset: Dp) -> Unit = {},
 ) {
@@ -231,7 +233,7 @@ fun TripStepScaffold(
         if (wide) {
             Row(content) {
                 Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TopBar(destination, onClose)
+                    TopBar(destination, picture, onClose)
                     extra()
                 }
                 sheet(Modifier.width(SIDE_SHEET_WIDTH).fillMaxHeight())
@@ -242,7 +244,7 @@ fun TripStepScaffold(
                     Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TopBar(destination, onClose)
+                    TopBar(destination, picture, onClose)
                     extra()
                 }
                 Spacer(Modifier.weight(1f))
@@ -253,7 +255,7 @@ fun TripStepScaffold(
 }
 
 @Composable
-private fun TopBar(destination: String, onClose: () -> Unit) {
+private fun TopBar(destination: String, picture: Painter?, onClose: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FilledIconButton(
             onClick = onClose,
@@ -271,18 +273,19 @@ private fun TopBar(destination: String, onClose: () -> Unit) {
             modifier = Modifier.weight(1f),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PictureWell(null, Modifier.size(CARD_HEIGHT), iconTint = PictureIconColor)
-                // Capped so the step stays in view at large font sizes.
-                Text(
-                    destination,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontSize = TEXT_SIZE,
-                    fontWeight = FontWeight.SemiBold,
-                    color = RiseNavy,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
+                PictureWell(picture, Modifier.size(CARD_HEIGHT), iconTint = PictureIconColor)
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    // Capped so the step stays in view at large font sizes.
+                    Text(
+                        destination,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontSize = TEXT_SIZE,
+                        fontWeight = FontWeight.SemiBold,
+                        color = RiseNavy,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

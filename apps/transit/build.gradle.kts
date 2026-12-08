@@ -6,6 +6,9 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.navigationevent.compose)
+            // Place photos: the camera and file pickers, app storage and resizing; Coil draws them.
+            implementation(libs.filekit.dialogs.compose)
+            implementation(libs.coil.compose)
         }
         androidMain.dependencies {
             // The Home map, and the location permission prompt.

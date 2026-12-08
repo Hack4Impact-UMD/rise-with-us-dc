@@ -14,9 +14,15 @@ import platform.CoreLocation.CLDeviceOrientationPortraitUpsideDown
 import platform.CoreLocation.CLHeading
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
+import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
+import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
 import platform.CoreLocation.kCLLocationAccuracyKilometer
-import platform.UIKit.UIDevice
-import platform.UIKit.UIDeviceOrientation
+import platform.UIKit.UIApplication
+import platform.UIKit.UIInterfaceOrientationLandscapeLeft
+import platform.UIKit.UIInterfaceOrientationLandscapeRight
+import platform.UIKit.UIInterfaceOrientationPortrait
+import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
+import platform.UIKit.UIWindowScene
 import platform.darwin.NSObject
 
 internal class IosHeadingProvider : HeadingProvider {
@@ -25,36 +31,45 @@ internal class IosHeadingProvider : HeadingProvider {
         if (!CLLocationManager.headingAvailable()) emptyFlow() else updates().flowOn(Dispatchers.Main)
 
     private fun updates() = callbackFlow<Double?> {
-        val device = UIDevice.currentDevice
-        device.beginGeneratingDeviceOrientationNotifications()
         val manager = CLLocationManager()
-        val delegate = HeadingDelegate(
-            orientation = { screenOrientation(device.orientation) },
-            send = { trySend(it) },
-        )
+        val delegate = HeadingDelegate(orientation = ::screenOrientation, send = { trySend(it) })
         manager.delegate = delegate
-        // trueHeading stays -1 unless this manager is also getting locations. A coarse fix is enough for the
-        // declination, and the trip already has location permission.
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
-        manager.startUpdatingLocation()
+        // Set before the first reading, so it's already the screen's.
+        screenOrientation()?.let { manager.headingOrientation = it }
+        // trueHeading stays -1 unless this manager is also getting locations: a coarse fix is enough for the
+        // declination. Only with permission (a practice run may have none): magnetic is used until then.
+        val status = manager.authorizationStatus
+        val allowed =
+            status == kCLAuthorizationStatusAuthorizedWhenInUse || status == kCLAuthorizationStatusAuthorizedAlways
+        if (allowed) {
+            manager.desiredAccuracy = kCLLocationAccuracyKilometer
+            manager.startUpdatingLocation()
+        }
         manager.startUpdatingHeading()
         awaitClose {
             manager.stopUpdatingHeading()
-            manager.stopUpdatingLocation()
+            if (allowed) manager.stopUpdatingLocation()
             manager.delegate = null
-            device.endGeneratingDeviceOrientationNotifications()
             // The manager holds its delegate weakly; this keeps it alive until here.
             delegate.hashCode()
         }
     }
 
-    private fun screenOrientation(orientation: UIDeviceOrientation): CLDeviceOrientation? = when (orientation) {
-        UIDeviceOrientation.UIDeviceOrientationPortrait -> CLDeviceOrientationPortrait
-        UIDeviceOrientation.UIDeviceOrientationLandscapeLeft -> CLDeviceOrientationLandscapeLeft
-        UIDeviceOrientation.UIDeviceOrientationLandscapeRight -> CLDeviceOrientationLandscapeRight
-        UIDeviceOrientation.UIDeviceOrientationPortraitUpsideDown -> CLDeviceOrientationPortraitUpsideDown
-        // Face up or down, or unknown: keep the last one.
-        else -> null
+    /**
+     * Which way the screen is, from the app's window (so a phone with rotation locked stays portrait), as the
+     * compass wants it. The interface's landscape left is the device's landscape right, and the other way round.
+     */
+    private fun screenOrientation(): CLDeviceOrientation? {
+        val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull {
+            it is UIWindowScene
+        } as? UIWindowScene
+        return when (scene?.interfaceOrientation) {
+            UIInterfaceOrientationPortrait -> CLDeviceOrientationPortrait
+            UIInterfaceOrientationPortraitUpsideDown -> CLDeviceOrientationPortraitUpsideDown
+            UIInterfaceOrientationLandscapeLeft -> CLDeviceOrientationLandscapeRight
+            UIInterfaceOrientationLandscapeRight -> CLDeviceOrientationLandscapeLeft
+            else -> null
+        }
     }
 }
 
@@ -64,7 +79,7 @@ private class HeadingDelegate(
 ) : NSObject(),
     CLLocationManagerDelegateProtocol {
     override fun locationManager(manager: CLLocationManager, didUpdateHeading: CLHeading) {
-        // Follow the screen as it turns, so the heading is the top of the screen's.
+        // Follow the screen as it turns, so the heading is the top of the screen's (from the next reading on).
         orientation()?.takeIf { it != manager.headingOrientation }?.let { manager.headingOrientation = it }
         val accuracy = didUpdateHeading.headingAccuracy
         // trueHeading is negative until iOS knows where it is; magnetic is within a few degrees in DC.

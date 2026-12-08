@@ -177,12 +177,6 @@ class TransitArrivals(
             Fetched.Failed(UNREACHABLE)
         }
 
-    /**
-     * Station codes along [line], terminal to terminal, from the same cached copy the arrivals use; null if
-     * WMATA couldn't be reached (or doesn't list the line).
-     */
-    suspend fun lineStations(line: RailLine): List<String>? = stationOrder(line.name)
-
     // lineOrder is read and written under `lock`, but the loading in between is not: fetch() takes the
     // same non-reentrant lock. Two concurrent first loads of one line may both fetch; the result is the same.
     private suspend fun stationOrder(lineCode: String): List<String>? {
