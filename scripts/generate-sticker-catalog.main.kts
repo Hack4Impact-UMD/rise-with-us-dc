@@ -21,10 +21,10 @@ val utensilFolders = setOf("10", "16")
 val dishFolders = setOf("14")
 
 /** Step action tiles (put, spread, mix...), used as a step's picture. */
-val stepFolders = setOf("15")
+val stepFolders = setOf("15", "19")
 
-/** 11 household and 13 app icons. Any folder in none of these sets fails the run, so a new one isn't dropped silently. */
-val skippedFolders = setOf("11", "13")
+/** 11 household, 13 app icons and 18 in-use food (InUseStickers, hand-kept). Any folder in none of these sets fails the run, so a new one isn't dropped silently. */
+val skippedFolders = setOf("11", "13", "18")
 
 /** Manifest store_section text -> StoreSection enum constant. Unknown text fails the run. */
 val sections = mapOf(
@@ -85,10 +85,21 @@ fun kotlinString(s: String): String =
 data class Row(val id: String, val name: String, val section: String)
 
 if (!manifest.isFile) fail("manifest not found: ${manifest.path}")
-val lines = manifest.readLines().filter { it.isNotBlank() }
-val header = parseCsvLine(lines.first())
+
+// Folders added after the first set keep their own <folder>/manifest.csv (the wiki's raw files are never edited),
+// read after the main one in folder order.
+val folderManifests = manifest.parentFile.listFiles().orEmpty()
+    .filter { it.isDirectory }
+    .map { File(it, "manifest.csv") }
+    .filter { it.isFile }
+    .sortedBy { it.parentFile.name }
 val expected = listOf("file", "id", "name", "category", "store_section")
-if (header != expected) fail("unexpected manifest header $header, expected $expected")
+val lines = (listOf(manifest) + folderManifests).flatMap { file ->
+    val fileLines = file.readLines().map { it.trimEnd('\r') }.filter { it.isNotBlank() }
+    val header = parseCsvLine(fileLines.first())
+    if (header != expected) fail("unexpected header $header in ${file.path}, expected $expected")
+    fileLines.drop(1)
+}
 
 val ingredients = mutableListOf<Row>()
 val utensils = mutableListOf<Row>()
@@ -97,8 +108,8 @@ val steps = mutableListOf<Row>()
 val seenIds = mutableSetOf<String>()
 val unsectioned = mutableListOf<String>()
 
-for ((index, line) in lines.drop(1).withIndex()) {
-    val lineNo = index + 2
+for ((index, line) in lines.withIndex()) {
+    val lineNo = index + 2 // counted across the manifests, after the main one's header
     val fields = parseCsvLine(line)
     if (fields.size != expected.size) fail("line $lineNo has ${fields.size} fields, expected ${expected.size}")
     val (file, id, name, _, section) = fields.map { it.trim() }

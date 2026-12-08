@@ -8,6 +8,7 @@ import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.model.keyOf
+import org.hack4impact.risedc.core.data.sticker.InUseStickers
 import org.hack4impact.risedc.core.data.sticker.StickerCatalog
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,6 +25,28 @@ class BundledRecipesTest {
         for (recipe in all) {
             assertEquals(RecipeSource.COOKBOOK, recipe.source, recipe.id)
             assertEquals(RecipeStatus.PUBLISHED, recipe.status, recipe.id)
+        }
+    }
+
+    @Test
+    fun everyStepActionIsACompleteCallWithTheVerbsOwnTileAndTheRecipesItems() {
+        for (recipe in all) {
+            val items = recipe.ingredients.map { it.name to it.imageId } + recipe.utensils.map { it.name to it.imageId }
+            recipe.steps.forEachIndexed { i, step ->
+                val action = step.action ?: return@forEachIndexed // a step may show only its plain picture
+                val verb = assertNotNull(action.verb, "${recipe.id} step $i: unknown verb ${action.verbName}")
+                assertEquals(verb.stickerId, step.imageId, "${recipe.id} step $i: imageId is the verb's tile")
+                val inputs = assertNotNull(action.inputsInOrder(), "${recipe.id} step $i is missing an input")
+                for ((_, item) in inputs) {
+                    // The input names one of the recipe's items; its picture is that item's or an in-use one.
+                    val own = items.filter { it.first == item.name }.map { it.second }
+                    assertTrue(own.isNotEmpty(), "${recipe.id} step $i: ${item.name} isn't the recipe's")
+                    assertTrue(
+                        item.imageId in own || item.imageId in InUseStickers.ids,
+                        "${recipe.id} step $i: ${item.name}'s picture is neither its own nor an in-use one",
+                    )
+                }
+            }
         }
     }
 

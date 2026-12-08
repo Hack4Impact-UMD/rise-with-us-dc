@@ -6,6 +6,9 @@
 #   scripts/copy-stickers.sh --check                  # exit 1 if the copied set is out of date
 #   STICKERS_DIR=path/to/stickers scripts/copy-stickers.sh
 #
+# Ids are looked up in manifest.csv and in any <folder>/manifest.csv next to it (folders added later keep their
+# own manifest, since the wiki's raw files are never edited).
+#
 # Referenced ids are every GroceryCatalogEntry("<id>", ...) in GroceryCatalog.kt, plus the ids listed
 # one per line in scripts/sticker-ids.txt (for pictures used outside the catalog; # starts a comment).
 # Rerun whenever either changes and commit the result. Only referenced stickers are bundled, to keep
@@ -37,12 +40,16 @@ catalog_ids="$(grep -oE 'GroceryCatalogEntry\("[^"]+"' "$catalog" | sed -E 's/.*
 extra_ids="$(sed -E 's/#.*//; s/[[:space:]]//g' "$extra" | grep -v '^$' || true)"
 ids="$(printf '%s\n%s\n' "$catalog_ids" "$extra_ids" | grep -v '^$' | sort -u)"
 
+shopt -s nullglob
+manifests=("$manifest" "$stickers"/*/manifest.csv)
+shopt -u nullglob
+
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 status=0
 for id in $ids; do
-  # file,id,... : the first two columns never contain commas.
-  file="$(awk -F, -v id="$id" 'NR > 1 && $2 == id { print $1; exit }' "$manifest")"
+  # file,id,... : the first two columns never contain commas. Each manifest's first line is its header.
+  file="$(awk -F, -v id="$id" 'FNR > 1 && $2 == id { print $1; exit }' "${manifests[@]}")"
   if [[ -z "$file" || ! -f "$stickers/$file" ]]; then
     echo "Sticker $id is not in the manifest, or its file is missing" >&2
     status=1

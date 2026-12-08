@@ -26,10 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import org.hack4impact.risedc.core.data.model.RecipeStep
 import org.hack4impact.risedc.core.ui.components.CheckTile
 import org.hack4impact.risedc.core.ui.components.IngredientTileGrid
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
+import org.hack4impact.risedc.core.ui.components.StepTemplateImage
 import org.hack4impact.risedc.core.ui.components.StickerImage
+import org.hack4impact.risedc.core.ui.components.canDrawStepTemplate
 import org.hack4impact.risedc.core.ui.theme.SecondaryButtonColor
 import org.hack4impact.risedc.recipes.recipe.ChecklistItem.Kind
 import org.hack4impact.risedc.recipes.resources.Res
@@ -181,13 +184,26 @@ fun RecipeStepScreen(
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp),
             color = MaterialTheme.colorScheme.onSurface,
         )
-        if (current.imageId != null) {
+        val template = stepTemplate(current)
+        val plainPicture = plainStepPicture(current)
+        if (template != null || plainPicture != null) {
             Spacer(Modifier.height(24.dp))
-            StickerImage(
-                imageId = current.imageId,
-                contentDescription = null, // the instruction says it
-                modifier = Modifier.align(Alignment.CenterHorizontally).size(StepPictureWidth, StepPictureHeight),
-            )
+            if (template != null) {
+                // Square, so as tall as the plain picture's 190 x 149 frame shows a square tile.
+                StepTemplateImage(
+                    verb = template.first,
+                    inputs = template.second,
+                    fallbackImageId = plainPicture,
+                    contentDescription = null, // the instruction says it
+                    modifier = Modifier.align(Alignment.CenterHorizontally).size(StepPictureHeight),
+                )
+            } else {
+                StickerImage(
+                    imageId = plainPicture,
+                    contentDescription = null, // the instruction says it
+                    modifier = Modifier.align(Alignment.CenterHorizontally).size(StepPictureWidth, StepPictureHeight),
+                )
+            }
         }
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -207,6 +223,22 @@ fun RecipeStepScreen(
         }
     }
 }
+
+/**
+ * The step's action as a step template to draw (its verb and a sticker id per input slot), or null when it has
+ * no action or the template can't draw it, such as an unknown verb or an input with no bundled sticker; then the
+ * step shows [plainStepPicture].
+ */
+internal fun stepTemplate(step: RecipeStep): Pair<String, Map<String, String>>? {
+    val action = step.action ?: return null
+    val ids = action.inputsInOrder()
+        ?.mapNotNull { (param, item) -> item.imageId?.let { param.name.lowercase() to it } }
+        ?.toMap()
+    return ids?.takeIf { canDrawStepTemplate(action.verbName, it) }?.let { action.verbName to it }
+}
+
+/** The step's single picture: its own [RecipeStep.imageId], else its verb's plain tile, or null for none. */
+internal fun plainStepPicture(step: RecipeStep): String? = step.imageId ?: step.action?.verb?.stickerId
 
 /** A step's safety tag as shown and read aloud: "HOT" and "SHARP" are known; anything else as written. */
 @Composable

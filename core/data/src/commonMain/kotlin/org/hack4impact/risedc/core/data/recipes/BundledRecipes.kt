@@ -6,9 +6,13 @@ import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.model.RecipeStep
+import org.hack4impact.risedc.core.data.model.StepAction
 import org.hack4impact.risedc.core.data.model.StepItem
+import org.hack4impact.risedc.core.data.model.StepParam
+import org.hack4impact.risedc.core.data.model.StepVerb
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.model.Utensil
+import org.hack4impact.risedc.core.data.sticker.InUseStickers
 
 /**
  * Read-only recipes that ship with the app, transcribed from the RISE cookbook (wording kept as written).
@@ -55,12 +59,14 @@ object BundledRecipes {
                 RecipeStep(
                     "Put both slices of bread in the toaster",
                     imageId = "STEP12",
+                    action = call(StepVerb.TOAST, food = bread.inUse),
                     ingredients = items(bread),
                     utensils = items(toaster),
                 ),
                 RecipeStep(
                     "Take toast out and put on plate - be careful, It will be HOT!",
                     imageId = "STEP01",
+                    action = call(StepVerb.PUT_ON_PLATE, food = toast),
                     ingredients = items(bread),
                     utensils = items(toaster, plate),
                     safety = listOf(HOT),
@@ -68,6 +74,7 @@ object BundledRecipes {
                 RecipeStep(
                     "Spread jelly on the toast",
                     imageId = "STEP02",
+                    action = call(StepVerb.SPREAD, food = jelly.item, onto = toast),
                     ingredients = items(jelly),
                     utensils = items(knife, plate),
                 ),
@@ -91,24 +98,28 @@ object BundledRecipes {
                 RecipeStep(
                     "Scoop 1 big spoon of yogurt into cup",
                     imageId = "STEP04",
+                    action = call(StepVerb.SCOOP, food = yogurt.inUse),
                     ingredients = items(yogurt),
                     utensils = items(spoon, cup),
                 ),
                 RecipeStep(
                     "Pour granola into cup",
-                    imageId = "STEP05",
+                    imageId = "STEP31",
+                    action = call(StepVerb.POUR_DRY, food = granola.item, into = cup.inUse),
                     ingredients = items(granola),
                     utensils = items(cup),
                 ),
                 RecipeStep(
                     "Scoop 1 small spoon of yogurt into cup",
                     imageId = "STEP04",
+                    action = call(StepVerb.SCOOP, food = yogurt.inUse),
                     ingredients = items(yogurt),
                     utensils = items(spoon, cup),
                 ),
                 RecipeStep(
                     "Put berries on top",
                     imageId = "STEP18",
+                    action = call(StepVerb.PUT_ON_TOP, food = someBerries, onto = yogurt.inUse),
                     ingredients = items(berries),
                     utensils = items(cup),
                 ),
@@ -131,19 +142,22 @@ object BundledRecipes {
             listOf(
                 RecipeStep(
                     "Pour cereal into bowl",
-                    imageId = "STEP05",
+                    imageId = "STEP31",
+                    action = call(StepVerb.POUR_DRY, food = cereal.item, into = bowl.item),
                     ingredients = items(cereal),
                     utensils = items(bowl),
                 ),
                 RecipeStep(
                     "Pour milk into bowl",
                     imageId = "STEP05",
+                    action = call(StepVerb.POUR, food = milk.item, into = bowl.item),
                     ingredients = items(milk),
                     utensils = items(bowl),
                 ),
                 RecipeStep(
                     "Add berries or toppings (optional)",
                     imageId = "STEP18",
+                    action = call(StepVerb.PUT_ON_TOP, food = someBerries, onto = cereal.inUse),
                     ingredients = items(berries),
                     utensils = items(bowl),
                 ),
@@ -167,29 +181,34 @@ object BundledRecipes {
                 RecipeStep(
                     "Take off container lid",
                     imageId = "STEP14",
+                    action = call(StepVerb.LID_OFF, food = container.inUse),
                     utensils = items(container),
                 ),
                 RecipeStep(
                     "Put cracker inside",
-                    imageId = "STEP18",
+                    imageId = "STEP30",
+                    action = call(StepVerb.PUT_IN, food = crackers.inUse),
                     ingredients = items(crackers),
                     utensils = items(container),
                 ),
                 RecipeStep(
                     "Put cheese slice inside",
-                    imageId = "STEP18",
+                    imageId = "STEP30",
+                    action = call(StepVerb.PUT_IN, food = cheeseSlices.inUse),
                     ingredients = items(cheeseSlices),
                     utensils = items(container),
                 ),
                 RecipeStep(
                     "Alternate crackers and cheese until container is full",
                     imageId = "STEP18",
+                    action = call(StepVerb.PUT_ON_TOP, food = cheeseSlices.inUse, onto = crackers.inUse),
                     ingredients = items(crackers, cheeseSlices),
                     utensils = items(container),
                 ),
                 RecipeStep(
                     "Put on container lid",
                     imageId = "STEP15",
+                    action = call(StepVerb.LID_ON, food = container.inUse),
                     utensils = items(container),
                 ),
             ),
@@ -202,7 +221,33 @@ object BundledRecipes {
     /** Safety tag for heat steps, as Snap & Cook tags them. */
     private const val HOT = "HOT"
 
-    private fun items(vararg ingredients: Ingredient) = ingredients.map { StepItem(it.name, it.imageId) }
+    /** A step's action: [verb] with the given inputs (pass the ones [StepVerb.params] names). */
+    private fun call(verb: StepVerb, food: StepItem? = null, onto: StepItem? = null, into: StepItem? = null) =
+        StepAction(
+            verb,
+            listOfNotNull(
+                food?.let { StepParam.FOOD to it },
+                onto?.let { StepParam.ONTO to it },
+                into?.let { StepParam.INTO to it },
+            ).toMap(),
+        )
 
-    private fun items(vararg utensils: Utensil) = utensils.map { StepItem(it.name, it.imageId) }
+    private val Ingredient.item get() = StepItem(name, imageId)
+
+    /** The ingredient as a step input: its in-use picture, such as a bread slice for the bagged loaf. */
+    private val Ingredient.inUse get() = StepItem(name, InUseStickers.forStep(imageId))
+
+    // Inputs with no store sticker to map from: the bread once it's toasted, and berries for the "Berries"
+    // ingredient, whose list picture is blueberries.
+    private val toast get() = StepItem(bread.name, InUseStickers.TOAST_SLICE)
+    private val someBerries get() = StepItem(berries.name, InUseStickers.BERRIES)
+
+    private val Utensil.item get() = StepItem(name, imageId)
+
+    /** The utensil as a step input: its in-use picture, such as the container open and empty. */
+    private val Utensil.inUse get() = StepItem(name, InUseStickers.forStep(imageId))
+
+    private fun items(vararg ingredients: Ingredient) = ingredients.map { it.item }
+
+    private fun items(vararg utensils: Utensil) = utensils.map { it.item }
 }

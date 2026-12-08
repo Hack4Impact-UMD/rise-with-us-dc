@@ -1,0 +1,96 @@
+package org.hack4impact.risedc.core.data.snap
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.hack4impact.risedc.core.data.model.MealType
+import org.hack4impact.risedc.core.data.model.StepAction
+import org.hack4impact.risedc.core.data.model.StepItem
+import org.hack4impact.risedc.core.data.model.StepParam
+import org.hack4impact.risedc.core.data.model.StepVerb
+import org.hack4impact.risedc.core.data.network.RiseJson
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** How a Gemini step's verb and inputs become the step's picture: its action, or its verb's plain tile. */
+class StepPictureMappingTest {
+    private val recipe = GeneratedRecipe(
+        title = "Toast",
+        mealType = MealType.BREAKFAST,
+        minutes = 5,
+        servings = 1,
+        ingredients = emptyList(),
+        utensils = emptyList(),
+        steps = emptyList(),
+    )
+
+    @Test
+    fun aVerbWithAnInputOutsideTheRecipeKeepsItsTileButNoAction() {
+        val generated = recipe.copy(
+            ingredients = listOf(GeneratedIngredient("Bread", "1 loaf", imageId = "R01")),
+            utensils = listOf(GeneratedUtensil("Toaster", "K26"), GeneratedUtensil("Container", "K49")),
+            steps = listOf(
+                // Verbs match whatever their case; an input the verb doesn't take is ignored.
+                step("Toast the bread for 2 minutes.", "HOT").copy(verb = "toast", food = "bread", into = "jam"),
+                // "jam" isn't one of the recipe's ingredients, so there's nothing to draw in the food slot.
+                step("Spread jam on the bread.").copy(verb = "SPREAD", food = "jam", onto = "bread"),
+                // The toaster is in TOAST's own picture: a utensil is never its food, so no toaster in a toaster.
+                step("Put the bread in the toaster.", "HOT").copy(verb = "TOAST", food = "Toaster"),
+                // A container verb's food may be a utensil: the container, drawn open and empty (P13).
+                step("Take the lid off the container.").copy(verb = "LID_OFF", food = "container"),
+            ),
+        )
+        val steps = generated.toRecipe("id").steps
+        val (toast, spread, toaster) = steps
+        val lid = steps[3]
+        assertEquals(StepAction(StepVerb.TOAST, mapOf(StepParam.FOOD to StepItem("Bread", "P01"))), toast.action)
+        assertEquals("STEP02", spread.imageId)
+        assertNull(spread.action)
+        assertEquals("STEP12", toaster.imageId)
+        assertNull(toaster.action)
+        assertEquals(StepAction(StepVerb.LID_OFF, mapOf(StepParam.FOOD to StepItem("Container", "P13"))), lid.action)
+    }
+
+    @Test
+    fun aHazardVerbOnAStepWithoutItsWarningGetsNoPicture() {
+        val generated = recipe.copy(
+            ingredients = listOf(GeneratedIngredient("Bread", "1 loaf", imageId = "R01")),
+            steps = listOf(
+                step("Warm the bread.").copy(verb = "BAKE", food = "bread"),
+                step("Break the bread.").copy(verb = "CUT", food = "bread"),
+                step("Bake the bread for 5 minutes at 350°F.", "HOT").copy(verb = "BAKE", food = "bread"),
+            ),
+        )
+        val (warm, cut, bake) = generated.toRecipe("id").steps
+        assertNull(warm.imageId, "a flame picture on a step not tagged HOT")
+        assertNull(warm.action)
+        assertNull(cut.imageId, "a knife picture on a step not tagged SHARP")
+        assertEquals("STEP21", bake.imageId)
+        assertEquals(StepVerb.BAKE, bake.action?.verb)
+    }
+
+    @Test
+    fun theSchemaOffersEveryVerbAndLeavesInputsOptional() {
+        val step = SnapPrompt.RESPONSE_SCHEMA.obj("properties").obj("recipes").obj("items")
+            .obj("properties").obj("steps").obj("items")
+        val verbs = step.obj("properties").obj("verb")["enum"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertEquals(StepVerb.entries.map { it.name } + SnapPrompt.NO_IMAGE, verbs)
+        val required = step["required"]!!.jsonArray.map { it.jsonPrimitive.content }
+        assertTrue("verb" in required)
+        assertEquals(emptyList(), listOf("food", "onto", "into").filter { it in required })
+        assertTrue(listOf("food", "onto", "into").all { it in step.obj("properties") })
+        // A reply that leaves the inputs out still decodes.
+        val reply = """{"foodFound":true,"recipes":[{"title":"Toast","mealType":"BREAKFAST","minutes":5,"servings":1,
+            "imageId":"NONE","ingredients":[],"utensils":[],"steps":[{"instruction":"Wait.","verb":"WAIT",
+            "ingredients":[],"utensils":[],"safety":[]}]}]}"""
+        val decoded = RiseJson.decodeFromString(GeneratedReply.serializer(), reply)
+        assertEquals("", decoded.recipes.single().steps.single().food)
+    }
+
+    private fun JsonObject.obj(key: String): JsonObject = this[key]!!.jsonObject
+
+    private fun step(instruction: String, vararg safety: String) = GeneratedStep(instruction, safety = safety.toList())
+}

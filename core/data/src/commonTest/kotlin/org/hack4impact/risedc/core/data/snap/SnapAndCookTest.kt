@@ -8,7 +8,10 @@ import kotlinx.datetime.LocalDate
 import org.hack4impact.risedc.core.data.model.Ingredient
 import org.hack4impact.risedc.core.data.model.MealType
 import org.hack4impact.risedc.core.data.model.RecipeSource
+import org.hack4impact.risedc.core.data.model.StepAction
 import org.hack4impact.risedc.core.data.model.StepItem
+import org.hack4impact.risedc.core.data.model.StepParam
+import org.hack4impact.risedc.core.data.model.StepVerb
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.model.Utensil
 import kotlin.test.Test
@@ -328,7 +331,9 @@ class SnapAndCookTest {
             steps = listOf(
                 GeneratedStep(
                     instruction = "Spread 1 tbsp of jelly on the bread.",
-                    imageId = "STEP02",
+                    verb = "SPREAD",
+                    food = "Jelly ",
+                    onto = "bread",
                     ingredients = listOf("jelly", "BREAD"),
                     utensils = listOf("knife"),
                 ),
@@ -344,7 +349,17 @@ class SnapAndCookTest {
         assertNull(mapped.ingredients[1].imageId, "an id that isn't in the catalog becomes null")
         assertEquals(listOf(Utensil("Knife", "K46"), Utensil("Plate", null)), mapped.utensils)
         val step = mapped.steps.single()
-        assertEquals("STEP02", step.imageId)
+        assertEquals("STEP02", step.imageId, "the verb's own tile")
+        assertEquals(
+            StepAction(
+                StepVerb.SPREAD,
+                mapOf(
+                    StepParam.FOOD to StepItem("Jelly", null),
+                    StepParam.ONTO to StepItem("Bread", "P01"),
+                ),
+            ),
+            step.action,
+        )
         assertEquals(listOf(StepItem("Jelly", null), StepItem("Bread", "R01")), step.ingredients)
         assertEquals(listOf(StepItem("Knife", "K46")), step.utensils)
     }
@@ -355,12 +370,13 @@ class SnapAndCookTest {
         val generated = recipe.copy(
             imageId = "STEP02",
             ingredients = listOf(GeneratedIngredient("Toast", "1 slice", imageId = "D01")),
-            steps = listOf(step("Mix the beans.").copy(imageId = "K45")),
+            steps = listOf(step("Mix the beans.").copy(verb = "STEP09")),
         )
         val mapped = generated.toRecipe("id")
         assertNull(mapped.imageId)
         assertNull(mapped.ingredients.single().imageId)
-        assertNull(mapped.steps.single().imageId)
+        assertNull(mapped.steps.single().imageId, "a tile id isn't a verb")
+        assertNull(mapped.steps.single().action)
     }
 
     @Test

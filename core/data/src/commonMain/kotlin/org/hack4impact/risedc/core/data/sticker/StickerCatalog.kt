@@ -711,5 +711,13 @@ object StickerCatalog {
         Sticker("STEP21", "Step: Bake in the oven"),
         Sticker("STEP22", "Step: Flip"),
         Sticker("STEP23", "Step: Drain"),
+        Sticker("STEP24", "Step: Stir"),
+        Sticker("STEP25", "Step: Wash"),
+        Sticker("STEP26", "Step: Wait"),
+        Sticker("STEP27", "Step: Wrap"),
+        Sticker("STEP28", "Step: Roll up"),
+        Sticker("STEP29", "Step: Measure"),
+        Sticker("STEP30", "Step: Put in"),
+        Sticker("STEP31", "Step: Pour (dry)"),
     ).associateBy { it.id }
 }

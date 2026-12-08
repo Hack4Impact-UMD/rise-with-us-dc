@@ -104,6 +104,14 @@ STEP20
 STEP21
 STEP22
 STEP23
+STEP24
+STEP25
+STEP26
+STEP27
+STEP28
+STEP29
+STEP30
+STEP31
 D02
 D03
 D04
@@ -128,3 +136,19 @@ D23
 D24
 D25
 D26
+# In-use pictures of food for step inputs (core/data/.../sticker/InUseStickers.kt; wiki folder 18-prepared).
+P01
+P02
+P03
+P04
+P05
+P06
+P07
+P08
+P09
+P10
+P11
+Q01
+Q03
+P13
+P14

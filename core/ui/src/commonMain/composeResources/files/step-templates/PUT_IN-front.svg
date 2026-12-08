@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs><clipPath id="stepinc1"><path d="M58,112 Q58,100 70,100 H186 Q198,100 198,112 L196,122 H60Z" /></clipPath><clipPath id="stepinc7"><path d="M60,120 H196 L192,152 Q191,160 182,160 H74 Q65,160 64,152Z" /></clipPath><linearGradient id="steping8" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#80b9de" /><stop offset="0.55" stop-color="#2b8ac8" /><stop offset="1" stop-color="#1e618c" /></linearGradient><clipPath id="stepinc9"><path d="M119,128H137Q140,128 140,131V133Q140,136 137,136H119Q116,136 116,133V131Q116,128 119,128Z" /></clipPath><linearGradient id="steping10" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7caccc" /><stop offset="0.55" stop-color="#2575aa" /><stop offset="1" stop-color="#236ea0" /></linearGradient><clipPath id="stepinc15"><path d="M54,26H202Q224,26 224,48V164Q224,186 202,186H54Q32,186 32,164V48Q32,26 54,26Z" /></clipPath></defs>
+<g clip-path="url(#stepinc15)">
+<path d="M106,28 v8 M128,26 v10 M150,28 v8" fill="none" stroke="#9aa1a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8" data-s="0" />
+<path d="M128,84 L128,110 M120.1,98.4 L128,110 L135.9,98.4" fill="none" stroke="#854a0e" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" data-s="0" />
+<path d="M128,84 L128,110 M120.1,98.4 L128,110 L135.9,98.4" fill="none" stroke="#f2861a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" data-s="0" />
+<g clip-path="url(#stepinc7)"><path d="M60,120 H196 L192,152 Q191,160 182,160 H74 Q65,160 64,152Z" fill="#226c9c" /><path d="M60,120 H196 L192,152 Q191,160 182,160 H74 Q65,160 64,152Z" fill="url(#steping8)" transform="translate(-2 -3)" data-s="0" /></g>
+<path d="M60,120 H196 L192,152 Q191,160 182,160 H74 Q65,160 64,152Z" fill="none" stroke="#113750" stroke-width="2.6" stroke-linejoin="round" />
+<path d="M70,128 L74,152" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.55" data-s="0" />
+<path d="M60,120 H196" fill="none" stroke="#113750" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" data-s="0" />
+<g clip-path="url(#stepinc9)"><path d="M119,128H137Q140,128 140,131V133Q140,136 137,136H119Q116,136 116,133V131Q116,128 119,128Z" fill="#1d5b85" /><path d="M119,128H137Q140,128 140,131V133Q140,136 137,136H119Q116,136 116,133V131Q116,128 119,128Z" fill="url(#steping10)" transform="translate(-1 -1)" data-s="0" /></g>
+<path d="M119,128H137Q140,128 140,131V133Q140,136 137,136H119Q116,136 116,133V131Q116,128 119,128Z" fill="none" stroke="#113750" stroke-width="2" stroke-linejoin="round" />
+</g>
+<path d="M54,26H202Q224,26 224,48V164Q224,186 202,186H54Q32,186 32,164V48Q32,26 54,26Z" fill="none" stroke="#0c4643" stroke-width="2.2" data-s="0" />
+<text x="128" y="218.9" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="800" font-size="22" text-anchor="middle" fill="#ffffff" letter-spacing="0" textLength="84.5" lengthAdjust="spacingAndGlyphs">PUT IN</text>
+<path d="M40,40 Q44,30 60,30" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.7" data-s="0" />
+</svg>
