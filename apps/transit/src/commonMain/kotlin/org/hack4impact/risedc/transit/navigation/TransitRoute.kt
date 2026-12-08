@@ -8,7 +8,7 @@ import org.hack4impact.risedc.core.data.model.Place
  * Every screen in the Transit app (spec: Screens). Participant flow:
  *   Home (saved places) → TripOverview → TripStep(0..n) → YouMadeIt, with TripHelp from any step
  * MyTrips and Places are the spec's old entry screens; Home replaces them for now (task 19).
- * Staff: StaffHome → TripBuilder / StaffPlaces
+ * Staff: StaffHome → TripBuilder / Settings (pinned locations) → EditPlace
  */
 sealed interface TransitRoute {
     @Serializable
@@ -74,8 +74,13 @@ sealed interface TransitRoute {
     @Serializable
     data class TripBuilder(val tripId: String? = null) : TransitRoute
 
+    /** Pinned Locations: the places saved on this device (Figma "Add Pinned Location"). */
     @Serializable
-    data object StaffPlaces : TransitRoute
+    data object Settings : TransitRoute
+
+    /** Add Location ([placeId] null) or Edit Location for a saved place. */
+    @Serializable
+    data class EditPlace(val placeId: String? = null) : TransitRoute
 
     @Serializable
     data object Dev : TransitRoute

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.first
 import org.hack4impact.risedc.core.common.di.initKoin
 import org.hack4impact.risedc.core.data.di.dataModule
+import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.transit.PlaceSource
@@ -25,6 +26,7 @@ import org.hack4impact.risedc.transit.home.HomeViewModel
 import org.hack4impact.risedc.transit.navigation.TransitNavHost
 import org.hack4impact.risedc.transit.photos.PlacePhotoStore
 import org.hack4impact.risedc.transit.photos.placePhotoStore
+import org.hack4impact.risedc.transit.settings.EditPlaceViewModel
 import org.hack4impact.risedc.transit.trip.PlanTripViewModel
 import org.hack4impact.risedc.transit.trip.TripSession
 import org.hack4impact.risedc.transit.trip.forStep
@@ -96,18 +98,31 @@ fun transitModule(debugBuild: Boolean) = module {
             // Adding places isn't restricted: everyone can search addresses.
             findAddresses = true,
             photos = get(),
-            photoInUse = { ref ->
-                get<TripStore>().observeAll().first().any { trip ->
-                    trip.coverPhoto == ref || trip.steps.any { (it as? TripStep.Walk)?.photo == ref }
-                } ||
-                    get<PlaceStore>().observeAll().first().any { it.photo == ref }
-            },
+            photoInUse = photoInUse(get(), get()),
+        )
+    }
+    viewModel { (placeId: String?) ->
+        EditPlaceViewModel(
+            placeId = placeId,
+            store = get(),
+            newId = { Uuid.random().toString() },
+            search = get<RoutesPlannerFactory>().placeSearch(),
+            photos = get(),
+            photoInUse = photoInUse(get(), get()),
         )
     }
     single {
         val trips = get<TripStore>()
         TripSession(get(), get(), get<TransitArrivals>()::forStep, forget = { trips.delete(it.id) })
     }
+}
+
+/** True while a trip (cover or landmark) or a saved place still shows the photo, so it isn't deleted under it. */
+private fun photoInUse(trips: TripStore, places: PlaceStore): suspend (PhotoRef) -> Boolean = { ref ->
+    trips.observeAll().first().any { trip ->
+        trip.coverPhoto == ref || trip.steps.any { (it as? TripStep.Walk)?.photo == ref }
+    } ||
+        places.observeAll().first().any { it.photo == ref }
 }
 
 /** @param debugBuild see [transitModule]; pass the same value as [TransitApp]'s staffMode. */

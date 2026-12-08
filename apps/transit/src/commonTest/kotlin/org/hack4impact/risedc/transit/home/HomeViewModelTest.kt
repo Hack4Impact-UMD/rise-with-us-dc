@@ -406,7 +406,7 @@ class HomeViewModelTest {
         vm.state.first { it.addresses is AddressSearch.Found }
         vm.pickAddress(castle)
         val picked = vm.state.first { it.selected != null }.selected!!
-        assertEquals(Place(picked.id, "Smithsonian Castle", 38.8888, -77.026), picked)
+        assertEquals(Place(picked.id, "Smithsonian Castle", 38.8888, -77.026, address = castle.address), picked)
         assertEquals(PlaceKind.Unsaved, vm.state.value.selectedKind)
     }
 

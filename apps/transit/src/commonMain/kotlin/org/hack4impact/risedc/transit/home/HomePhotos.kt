@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import org.hack4impact.risedc.core.data.model.Place
@@ -39,10 +40,31 @@ internal fun PlacePicture(place: Place, modifier: Modifier) {
 /** Take or choose the place's photo, or remove it. Only where photos can be kept (not the browser). */
 @Composable
 internal fun PhotoButtons(place: Place, state: HomeState, actions: HomeActions) {
-    val camera = rememberCamera({ actions.onAddPhoto(it, true) }, actions.onPhotoFailed)
-    val files =
-        rememberFilePickerLauncher(type = FileKitType.Image) { picked -> picked?.let { actions.onAddPhoto(it, false) } }
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    PhotoButtons(
+        hasPhoto = place.photo != null,
+        failed = state.photoFailed,
+        onAddPhoto = actions.onAddPhoto,
+        onFailed = actions.onPhotoFailed,
+        onRemovePhoto = actions.onRemovePhoto,
+    )
+}
+
+/**
+ * Take or choose a photo (the camera's is a temporary file: true), or remove the one there is. Shared by Home and
+ * Settings' Add Location. Only where photos can be kept (not the browser).
+ */
+@Composable
+internal fun PhotoButtons(
+    hasPhoto: Boolean,
+    failed: Boolean,
+    onAddPhoto: (PlatformFile, Boolean) -> Unit,
+    onFailed: () -> Unit,
+    onRemovePhoto: () -> Unit,
+    modifier: Modifier = Modifier.padding(top = 12.dp),
+) {
+    val camera = rememberCamera({ onAddPhoto(it, true) }, onFailed)
+    val files = rememberFilePickerLauncher(type = FileKitType.Image) { picked -> picked?.let { onAddPhoto(it, false) } }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // The project's rule: no participant photos anywhere.
         Text(
             stringResource(Res.string.home_photo_guidance),
@@ -65,15 +87,15 @@ internal fun PhotoButtons(place: Place, state: HomeState, actions: HomeActions) 
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons(Modifier.weight(1f)) }
         }
-        if (place.photo != null) {
+        if (hasPhoto) {
             RiseButton(
                 stringResource(Res.string.home_remove_photo),
-                actions.onRemovePhoto,
+                onRemovePhoto,
                 Modifier.fillMaxWidth(),
                 style = RiseButtonStyle.Secondary,
             )
         }
-        if (state.photoFailed) {
+        if (failed) {
             Text(
                 stringResource(Res.string.home_photo_failed),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
