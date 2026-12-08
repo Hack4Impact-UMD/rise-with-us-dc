@@ -1,7 +1,6 @@
 package org.hack4impact.risedc.core.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,12 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** What the list needs to draw one card. */
-data class PictureCardItem(
-    val id: String,
-    val label: String,
-    val painter: Painter? = null,
-    val picture: (@Composable BoxScope.() -> Unit)? = null,
-)
+data class PictureCardItem(val id: String, val label: String, val painter: Painter? = null)
 
 /** Width at which a window leaves the Compact size class (Material: 600dp). */
 private val CompactWidthLimit = 600.dp
@@ -74,7 +68,6 @@ fun PictureCardList(
                             painter = item.painter,
                             onClick = { onItemClick(item) },
                             modifier = Modifier.weight(1f),
-                            picture = item.picture,
                         )
                     }
                     repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }

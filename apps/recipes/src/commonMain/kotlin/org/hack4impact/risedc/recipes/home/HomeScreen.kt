@@ -38,8 +38,6 @@ import org.hack4impact.risedc.core.ui.resources.Res
 import org.hack4impact.risedc.core.ui.resources.ic_add_circle
 import org.hack4impact.risedc.core.ui.resources.ic_settings
 import org.hack4impact.risedc.core.ui.resources.rise_logo
-import org.hack4impact.risedc.recipes.cooking.InProgressRecipe
-import org.hack4impact.risedc.recipes.cooking.KeepCookingBanner
 import org.hack4impact.risedc.recipes.resources.home_create_recipe
 import org.hack4impact.risedc.recipes.resources.home_groceries
 import org.hack4impact.risedc.recipes.resources.home_recipes
@@ -74,9 +72,6 @@ fun HomeScreen(
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
-    inProgress: InProgressRecipe? = null,
-    onKeepCooking: (InProgressRecipe) -> Unit = {},
-    onDismissKeepCooking: () -> Unit = {},
 ) {
     val logo = painterResource(Res.drawable.rise_logo)
     val addIcon = painterResource(Res.drawable.ic_add_circle)
@@ -98,9 +93,6 @@ fun HomeScreen(
                     addIcon = addIcon,
                     settingsIcon = settingsIcon,
                     pictures = pictures,
-                    inProgress = inProgress,
-                    onKeepCooking = onKeepCooking,
-                    onDismissKeepCooking = onDismissKeepCooking,
                     onCreateRecipeClick = onCreateRecipeClick,
                     onRecipesClick = onRecipesClick,
                     onGroceriesClick = onGroceriesClick,
@@ -118,9 +110,6 @@ fun HomeScreen(
                     addIcon = addIcon,
                     settingsIcon = settingsIcon,
                     pictures = pictures,
-                    inProgress = inProgress,
-                    onKeepCooking = onKeepCooking,
-                    onDismissKeepCooking = onDismissKeepCooking,
                     onCreateRecipeClick = onCreateRecipeClick,
                     onRecipesClick = onRecipesClick,
                     onGroceriesClick = onGroceriesClick,
@@ -144,9 +133,6 @@ private fun HomePhoneLayout(
     addIcon: Painter,
     settingsIcon: Painter,
     pictures: HomePictures,
-    inProgress: InProgressRecipe?,
-    onKeepCooking: (InProgressRecipe) -> Unit,
-    onDismissKeepCooking: () -> Unit,
     onCreateRecipeClick: () -> Unit,
     onRecipesClick: () -> Unit,
     onGroceriesClick: () -> Unit,
@@ -171,16 +157,6 @@ private fun HomePhoneLayout(
             contentColor = colors.primary,
             logoHeight = 60.dp,
         )
-
-        inProgress?.let { active ->
-            KeepCookingBanner(
-                recipeTitle = active.recipe.title,
-                stepNumber = active.stepIndex + 1,
-                totalSteps = active.recipe.steps.size,
-                onResume = { onKeepCooking(active) },
-                onDismiss = onDismissKeepCooking,
-            )
-        }
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -240,9 +216,6 @@ private fun HomeTabletLayout(
     addIcon: Painter,
     settingsIcon: Painter,
     pictures: HomePictures,
-    inProgress: InProgressRecipe?,
-    onKeepCooking: (InProgressRecipe) -> Unit,
-    onDismissKeepCooking: () -> Unit,
     onCreateRecipeClick: () -> Unit,
     onRecipesClick: () -> Unit,
     onGroceriesClick: () -> Unit,
@@ -319,15 +292,6 @@ private fun HomeTabletLayout(
                     .padding(horizontal = 32.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             ) {
-                inProgress?.let { active ->
-                    KeepCookingBanner(
-                        recipeTitle = active.recipe.title,
-                        stepNumber = active.stepIndex + 1,
-                        totalSteps = active.recipe.steps.size,
-                        onResume = { onKeepCooking(active) },
-                        onDismiss = onDismissKeepCooking,
-                    )
-                }
                 PictureCard(
                     label = "Create Recipe",
                     painter = pictures.createRecipe,
