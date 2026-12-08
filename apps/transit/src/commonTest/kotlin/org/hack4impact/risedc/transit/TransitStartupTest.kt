@@ -39,7 +39,7 @@ class TransitStartupTest {
         override val canKeep = true
         var kept: Set<PhotoRef>? = null
 
-        override suspend fun keep(picked: PlatformFile): PhotoRef? = null
+        override suspend fun keep(picked: PlatformFile, temporary: Boolean): PhotoRef? = null
 
         override suspend fun bytes(ref: PhotoRef): ByteArray? = null
 
@@ -93,4 +93,19 @@ class TransitStartupTest {
     }
 
     private suspend fun TripStore.observeAllIds() = observeAll().first().map { it.id }
+
+    @Test
+    fun aSavedTripsLandmarkPhotosAreKept() = runTest {
+        val landmark = PhotoRef("place-photos/landmark.jpg")
+        val saved = Trip(
+            "saved",
+            "Saved",
+            listOf(TripStep.Walk(Maneuver.DEPART, 1, landmark, end = LatLng(38.9, -77.0))),
+            TripSource.SAVED,
+        )
+        trips.save(saved)
+        val photos = Photos()
+        startup(photos, atMillis = 0).runOnce()
+        assertEquals(setOf(landmark), photos.kept)
+    }
 }

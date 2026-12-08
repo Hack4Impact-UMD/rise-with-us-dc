@@ -2,10 +2,17 @@ package org.hack4impact.risedc.transit
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import org.hack4impact.risedc.core.common.di.initKoin
 import org.hack4impact.risedc.core.data.di.dataModule
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.transit.PlaceSource
+import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RoutesPlannerFactory
 import org.hack4impact.risedc.core.data.transit.TransitArrivals
@@ -37,10 +44,15 @@ import kotlin.uuid.Uuid
 @Composable
 fun TransitApp(staffMode: Boolean = false) {
     val startup = koinInject<TransitStartup>()
-    // Once per app start, however often this screen is recreated (TransitStartup).
-    LaunchedEffect(Unit) { startup.runOnce() }
+    var ready by remember { mutableStateOf(startup.done) }
+    // Once per app start, however often this screen is recreated, and before Home (a moment: it's all local), so
+    // an expired "Keep going" never shows and nothing made on Home can be cleaned up by mistake.
+    LaunchedEffect(Unit) {
+        startup.runOnce()
+        ready = true
+    }
     RiseTheme {
-        TransitNavHost(staffMode = staffMode)
+        if (ready) TransitNavHost(staffMode = staffMode)
     }
 }
 
@@ -84,6 +96,12 @@ fun transitModule(debugBuild: Boolean) = module {
             // Adding places isn't restricted: everyone can search addresses.
             findAddresses = true,
             photos = get(),
+            photoInUse = { ref ->
+                get<TripStore>().observeAll().first().any { trip ->
+                    trip.coverPhoto == ref || trip.steps.any { (it as? TripStep.Walk)?.photo == ref }
+                } ||
+                    get<PlaceStore>().observeAll().first().any { it.photo == ref }
+            },
         )
     }
     single {

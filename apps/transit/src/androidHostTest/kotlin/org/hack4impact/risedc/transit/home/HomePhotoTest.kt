@@ -35,9 +35,13 @@ class HomePhotoTest {
     private class Photos(var answer: PhotoRef?) : PlacePhotoStore {
         override val canKeep = true
         val kept = mutableListOf<PlatformFile>()
+        val temporary = mutableListOf<Boolean>()
         val deleted = mutableListOf<PhotoRef>()
 
-        override suspend fun keep(picked: PlatformFile): PhotoRef? = answer.also { kept += picked }
+        override suspend fun keep(picked: PlatformFile, temporary: Boolean): PhotoRef? = answer.also {
+            kept += picked
+            this.temporary += temporary
+        }
 
         override suspend fun bytes(ref: PhotoRef): ByteArray? = null
 
@@ -94,5 +98,22 @@ class HomePhotoTest {
         vm.addPhoto(picked)
         assertTrue(vm.state.first { it.photoFailed }.photoFailed)
         assertEquals(place, store.get("saved"))
+    }
+
+    @Test
+    fun aCameraPhotosFileIsMarkedTemporaryAndAFailureOnlyShowsOnItsPlace() = runTest {
+        val placeA = Place("a", "A", 38.9, -77.0)
+        val placeB = Place("b", "B", 38.9, -77.0)
+        store.save(placeA)
+        store.save(placeB)
+        val photos = Photos(answer = null)
+        val vm = home(photos)
+        vm.select(placeA)
+        vm.addPhoto(picked, fromCamera = true)
+        assertTrue(vm.state.first { it.photoFailed }.photoFailed)
+        assertEquals(listOf(true), photos.temporary)
+        // A failure for a place that's no longer open isn't shown on the next one.
+        vm.select(placeB)
+        assertEquals(false, vm.state.first { it.selected == placeB }.photoFailed)
     }
 }

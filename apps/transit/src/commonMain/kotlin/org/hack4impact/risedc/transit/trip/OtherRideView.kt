@@ -19,7 +19,7 @@ private const val GET_OFF_METERS = 60.0
  */
 internal fun otherWaitView(phase: Phase, step: TripStep.WaitOther): StepView {
     val bus = step.vehicle == Vehicle.BUS
-    val toward = step.headsign?.let { " to $it" }.orEmpty()
+    val toward = step.headsign?.takeIf { it.isNotBlank() }?.let { " to $it" }.orEmpty()
     val line = if (bus) "Look for Bus ${step.line}$toward" else "Look for the ${step.line} train$toward"
     val view = waitView(
         phase,

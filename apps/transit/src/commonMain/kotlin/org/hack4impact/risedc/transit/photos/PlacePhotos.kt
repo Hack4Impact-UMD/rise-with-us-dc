@@ -16,8 +16,11 @@ import org.koin.compose.koinInject
 interface PlacePhotoStore {
     val canKeep: Boolean
 
-    /** A resized copy of [picked] (camera or file), kept for good; null if it couldn't be read or written. */
-    suspend fun keep(picked: PlatformFile): PhotoRef?
+    /**
+     * A resized copy of [picked] (camera or file), kept for good; null if it couldn't be read or written.
+     * [temporary] is the camera's own file, deleted afterwards either way.
+     */
+    suspend fun keep(picked: PlatformFile, temporary: Boolean = false): PhotoRef?
 
     suspend fun bytes(ref: PhotoRef): ByteArray?
 
@@ -30,9 +33,12 @@ interface PlacePhotoStore {
 /** This platform's store. */
 internal expect fun placePhotoStore(): PlacePhotoStore
 
-/** Opens the camera, calling [onPhoto] with the picture taken; null where there is no camera (the browser). */
+/**
+ * Opens the camera, calling [onPhoto] with the picture taken (a temporary file) or [onError] if it couldn't open;
+ * null where there is no camera (the browser).
+ */
 @Composable
-internal expect fun rememberCamera(onPhoto: (PlatformFile) -> Unit): (() -> Unit)?
+internal expect fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)?
 
 /** The photo [ref] points at, ready to draw, or null while loading, when missing, or when [ref] is null. */
 @Composable

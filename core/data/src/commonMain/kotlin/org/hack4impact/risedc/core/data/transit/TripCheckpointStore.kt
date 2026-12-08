@@ -1,6 +1,9 @@
 package org.hack4impact.risedc.core.data.transit
 
 import com.russhwolf.settings.Settings
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.hack4impact.risedc.core.data.transit.progress.Phase
@@ -19,8 +22,15 @@ class TripCheckpointStore(
     private val json: Json,
     private val clock: Clock = Clock.System,
 ) {
+    private val mutableCurrent = MutableStateFlow(read())
+
+    /** The checkpoint as it changes, for Home's "Keep going". */
+    val current: StateFlow<TripCheckpoint?> = mutableCurrent.asStateFlow()
+
     /** Null if there is none, or if it can't be read. */
-    fun get(): TripCheckpoint? = settings.getStringOrNull(KEY)?.let {
+    fun get(): TripCheckpoint? = mutableCurrent.value
+
+    private fun read(): TripCheckpoint? = settings.getStringOrNull(KEY)?.let {
         try {
             json.decodeFromString<TripCheckpoint>(it)
         } catch (_: IllegalArgumentException) { // includes SerializationException
@@ -31,6 +41,7 @@ class TripCheckpointStore(
     fun save(checkpoint: TripCheckpoint) {
         settings.putString(KEY, json.encodeToString(checkpoint))
         settings.putLong(SAVED_AT_KEY, clock.now().toEpochMilliseconds())
+        mutableCurrent.value = checkpoint
     }
 
     /** When the checkpoint was last saved, or null (none, or saved before this was recorded). */
@@ -39,5 +50,6 @@ class TripCheckpointStore(
     fun clear() {
         settings.remove(KEY)
         settings.remove(SAVED_AT_KEY)
+        mutableCurrent.value = null
     }
 }

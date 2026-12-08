@@ -8,7 +8,7 @@ import org.hack4impact.risedc.core.data.model.PhotoRef
 private object NoPlacePhotos : PlacePhotoStore {
     override val canKeep = false
 
-    override suspend fun keep(picked: PlatformFile): PhotoRef? = null
+    override suspend fun keep(picked: PlatformFile, temporary: Boolean): PhotoRef? = null
 
     override suspend fun bytes(ref: PhotoRef): ByteArray? = null
 
@@ -20,4 +20,4 @@ private object NoPlacePhotos : PlacePhotoStore {
 internal actual fun placePhotoStore(): PlacePhotoStore = NoPlacePhotos
 
 @Composable
-internal actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit): (() -> Unit)? = null
+internal actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)? = null

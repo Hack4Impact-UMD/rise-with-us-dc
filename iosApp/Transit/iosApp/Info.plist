@@ -7,6 +7,6 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Use your location to find a route and show where you are on your trip.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Staff take a photo of a place so it's easy to recognize.</string>
+	<string>Take a photo of a place so it's easy to recognize.</string>
 </dict>
 </plist>

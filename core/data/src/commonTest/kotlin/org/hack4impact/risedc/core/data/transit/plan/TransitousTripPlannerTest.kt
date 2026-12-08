@@ -215,6 +215,60 @@ class TransitousTripPlannerTest {
             )
         assertEquals(TripPlanResult.Unavailable(Reason.NoNetwork), stuck.plan(FREEDOM_PLAZA, EASTERN_MARKET))
     }
+
+    @Test
+    fun aWalksStreetComesFromTheStepItRunsAlong() = runTest {
+        val trip = assertIs<TripPlanResult.Planned>(planner { RED_YELLOW_BUS_TRIP }.plan(UNION_STATION, STAMP)).trip
+        val lastWalk = trip.steps.takeLastWhile { it is TripStep.Walk }.map { it as TripStep.Walk }
+        // The live answer names Baltimore Avenue for the walk's first stretch, off the bus.
+        assertEquals("Baltimore Avenue", lastWalk.first().street)
+    }
+
+    @Test
+    fun aWalkOnlyAnswerIsAWalkOnlyTrip() = runTest {
+        // Transitous's "direct" answer: the first walk, all the way to the place.
+        val plan = RiseJson.decodeFromString(MotisPlan.serializer(), ORANGE_LINE_TRIP).itineraries.single()
+        val direct = plan.copy(legs = listOf(plan.legs.first().copy(to = plan.legs.last().to)))
+        val walk = RiseJson.encodeToString(MotisPlan.serializer(), MotisPlan(direct = listOf(direct)))
+        val trip = planner { walk }.planned()
+        assertTrue(trip.steps.all { it is TripStep.Walk })
+    }
+
+    @Test
+    fun aStreetcarIsFollowedAlongItsLine() = runTest {
+        val tram = ORANGE_LINE_TRIP.replace("\"mode\": \"SUBWAY\"", "\"mode\": \"TRAM\"")
+            .replace("\"agencyName\": \"WMATA\"", "\"agencyName\": \"DC Streetcar\"")
+            .replace("us-dc-WMATA-rail_PF_", "us-dc-streetcar_")
+        val trip = planner { tram }.planned()
+        assertEquals(Vehicle.TRAIN, trip.steps.filterIsInstance<TripStep.WaitOther>().single().vehicle)
+        val ride = trip.steps.filterIsInstance<TripStep.RideOther>().single()
+        assertTrue(ride.path.zipWithNext().all { (a, b) -> distanceMetersBetween(a, b) <= 25.5 })
+        assertEquals(emptyList(), TripProgress.missingPositions(trip))
+    }
+
+    @Test
+    fun aReusedPlanGetsANewTripIdAndSeveralPlacesAreKept() = runTest {
+        val planner = planner()
+        val first = planner.planned()
+        val again = planner.planned()
+        assertEquals(1, requests.size)
+        assertTrue(first.id != again.id, "a reused trip has a new id")
+        val other = EASTERN_MARKET.copy(id = "other", name = "Other")
+        planner.plan(FREEDOM_PLAZA, other)
+        planner.planned()
+        // Back to the first place: still reused.
+        assertEquals(2, requests.size)
+        // A place that moved is planned again.
+        planner.plan(FREEDOM_PLAZA, EASTERN_MARKET.copy(lat = EASTERN_MARKET.lat + 0.01))
+        assertEquals(3, requests.size)
+    }
+
+    @Test
+    fun homesTimeIsTheItinerarysArrival() = runTest {
+        val summary = assertIs<RouteSummaryResult.Ready>(planner { RED_YELLOW_BUS_TRIP }.summary(UNION_STATION, STAMP))
+        // Planned at 14:00 for 14:54, not each step's minutes rounded up and added.
+        assertEquals(54, summary.minutes)
+    }
 }
 
 /** A made-up journey along [trip]: walk to each end, wait, ride stop to stop (or along the line), stand at the exit. */

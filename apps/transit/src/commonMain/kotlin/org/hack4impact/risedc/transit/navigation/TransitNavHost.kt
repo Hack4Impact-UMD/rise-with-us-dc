@@ -3,11 +3,10 @@ package org.hack4impact.risedc.transit.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -15,6 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
@@ -62,11 +62,12 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
     }
 
     // Follows the trip from [checkpoint] (if it still fits) and opens the step the session starts on.
-    // [stillWanted] is checked once the trip is loaded: the person may have tapped Back to Home meanwhile.
+    // [stillWanted] waits, once the trip is loaded, until planning is in front again (Help may be open) and says
+    // whether it's still wanted: false if the person tapped Back to Home meanwhile.
     fun openTrip(
         tripId: String,
         checkpoint: TripCheckpoint?,
-        stillWanted: () -> Boolean = { true },
+        stillWanted: suspend () -> Boolean = { true },
         onMissing: () -> Unit = {},
     ) {
         scope.launch {
@@ -91,14 +92,15 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
             val viewModel = koinViewModel<HomeViewModel>()
             val state by viewModel.state.collectAsStateWithLifecycle()
             val checkpoints = koinInject<TripCheckpointStore>()
-            var saved by remember { mutableStateOf(checkpoints.get()) }
+            // Live: gone as soon as a trip ends, is left, or is too old to resume.
+            val saved by checkpoints.current.collectAsStateWithLifecycle()
             val keepGoing = saved?.let { checkpoint ->
-                {
-                    openTrip(checkpoint.tripId, checkpoint) {
-                        checkpoints.clear()
-                        saved = null
-                    }
-                }
+                { openTrip(checkpoint.tripId, checkpoint) { checkpoints.clear() } }
+            }
+            // Back on Home after a trip or a while away: an old position is found again.
+            LifecycleResumeEffect(viewModel) {
+                viewModel.refreshLocationIfStale()
+                onPauseOrDispose { }
             }
             HomeScreen(
                 state = state,
@@ -116,6 +118,7 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                     onSearchAddress = viewModel::searchAddress,
                     onPickAddress = viewModel::pickAddress,
                     onAddPhoto = viewModel::addPhoto,
+                    onPhotoFailed = viewModel::photoFailed,
                     onRemovePhoto = viewModel::removePhoto,
                     onSave = viewModel::save,
                     onAskToRemove = viewModel::askToRemove,
@@ -164,8 +167,12 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                             openTrip(
                                 tripId,
                                 checkpoint = null,
-                                // Back to Home destroys this entry; only being in the background doesn't.
-                                stillWanted = { entry.lifecycle.currentState.isAtLeast(Lifecycle.State.CREATED) },
+                                // Back to Home destroys this entry; Help or the background only pause it.
+                                stillWanted = {
+                                    entry.lifecycle.currentStateFlow.first {
+                                        it == Lifecycle.State.DESTROYED || it.isAtLeast(Lifecycle.State.STARTED)
+                                    } != Lifecycle.State.DESTROYED
+                                },
                                 onMissing = viewModel::couldNotOpen,
                             )
                         },

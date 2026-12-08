@@ -41,7 +41,13 @@ internal actual fun PlatformMap(here: LatLng?, place: LatLng?, bottomInset: Dp, 
     val bottom = (bottomInset + EdgeMargin).value
     Box(modifier.background(MapFallbackColor).clearAndSetSemantics { }) {
         UIKitView(
-            factory = { MKMapView().apply { accessibilityElementsHidden = true } },
+            // A backdrop: nothing on it is the only way to do something, so it isn't touched.
+            factory = {
+                MKMapView().apply {
+                    accessibilityElementsHidden = true
+                    userInteractionEnabled = false
+                }
+            },
             modifier = Modifier.fillMaxSize(),
             update = { map -> map.show(here, place, top.toDouble(), bottom.toDouble()) },
         )
@@ -49,10 +55,12 @@ internal actual fun PlatformMap(here: LatLng?, place: LatLng?, bottomInset: Dp, 
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun MKMapView.show(here: LatLng?, place: LatLng?, top: Double, bottom: Double) {
-    removeAnnotations(annotations)
-    place?.let { addAnnotation(pin(it, "Destination")) }
-    here?.let { addAnnotation(pin(it, "You are here")) }
+private fun MKMapView.show(here: LatLng?, place: LatLng?, top: Double, bottomWanted: Double) {
+    // Moved in place, not removed and added again on every position (they'd flicker).
+    pinAt("Destination", place)
+    pinAt("You are here", here)
+    // On a short screen or with large text the sheet can cover most of the map: keep a strip in view to frame in.
+    val bottom = min(bottomWanted, max(0.0, bounds.useContents { size.height } - top - MIN_VISIBLE_MAP))
 
     val points = listOfNotNull(place, here)
     val around = if (points.isEmpty()) AROUND_CITY_METERS else AROUND_ONE_POINT_METERS
@@ -84,7 +92,18 @@ private fun MKMapView.show(here: LatLng?, place: LatLng?, top: Double, bottom: D
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun pin(at: LatLng, title: String) = MKPointAnnotation().apply {
-    setCoordinate(CLLocationCoordinate2DMake(at.lat, at.lng))
-    setTitle(title)
+private fun MKMapView.pinAt(title: String, at: LatLng?) {
+    val existing = annotations.filterIsInstance<MKPointAnnotation>().firstOrNull { it.title == title }
+    when {
+        at == null -> existing?.let { removeAnnotation(it) }
+        existing != null -> existing.setCoordinate(CLLocationCoordinate2DMake(at.lat, at.lng))
+        else -> addAnnotation(
+            MKPointAnnotation().apply {
+                setCoordinate(CLLocationCoordinate2DMake(at.lat, at.lng))
+                setTitle(title)
+            },
+        )
+    }
 }
+
+private const val MIN_VISIBLE_MAP = 120.0

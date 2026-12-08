@@ -23,8 +23,22 @@ class TransitRouteTest {
 
     @Test
     fun routesHoldOnlySimpleValues() {
+        // Every route with fields (the others are objects); add new ones here.
         assertSimple(TransitRoute.TripOverview.serializer().descriptor)
         assertSimple(TransitRoute.TripStep.serializer().descriptor)
+        assertSimple(TransitRoute.YouMadeIt.serializer().descriptor)
+        assertSimple(TransitRoute.TripBuilder.serializer().descriptor)
+    }
+
+    private companion object {
+        val SIMPLE = setOf(
+            PrimitiveKind.STRING,
+            PrimitiveKind.INT,
+            PrimitiveKind.LONG,
+            PrimitiveKind.FLOAT,
+            PrimitiveKind.DOUBLE,
+            PrimitiveKind.BOOLEAN,
+        )
     }
 
     @Test

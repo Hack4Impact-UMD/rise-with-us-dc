@@ -38,8 +38,12 @@ data class Thresholds(
     val staleMillis: Long = 30_000,
     /** Fixes closer together than this give no speed. */
     val minSpeedMillis: Long = 1_000,
-    /** On a ride followed along a line (not stop by stop), how far ahead a fix may match. */
+    /** On a ride followed along a line (not stop by stop), how far ahead a fix may match at least. */
     val pathAheadMeters: Double = 500.0,
+    /** ...and further after a gap: as far as a train could have gone since the last fix. */
+    val fastestVehicleMps: Double = 35.0,
+    /** On such a ride, this close to the exit stop along the line is the stop ("Get off now"). */
+    val getOffMeters: Double = 60.0,
 )
 
 data class TripProgressState(
@@ -213,16 +217,26 @@ private class Rules(val trip: Trip, val state: TripProgressState, val fix: Fix, 
         val segments = window.first until window.last
         val closest = segments.minByOrNull { segmentDistanceMeters(here, stops[it], stops[it + 1]) }
         val onSegment = closest?.takeIf { segmentDistanceMeters(here, stops[it], stops[it + 1]) <= t.nearStopMeters }
-        val passed = listOfNotNull(nearStop, onSegment).maxOrNull()
+        val passed = listOfNotNull(nearStop, onSegment).maxOrNull() ?: caughtUp(j, stops, window)
         val moving = (speed ?: 0.0) > t.vehicleSpeedMps
         return when {
             passed == null -> null
+            stillAtStartOfLine(j, stops[0]) -> null
             // Still at the boarding stop: that's the wait until the vehicle pulls away.
             passed == 0 && !(moving && distanceMetersBetween(here, stops[0]) > t.leftStopMeters) -> null
             // Only a moving vehicle counts as boarding, since a walk can pass the route's stops.
             state.stepIndex < j && !moving -> null
             else -> Target(j, Phase.RIDE, passed)
         }
+    }
+
+    /**
+     * A line's points are close together, so the boarding-stop check can't see the platform: before the ride has
+     * started, still within 75 m of where it starts is still waiting.
+     */
+    private fun stillAtStartOfLine(j: Int, start: LatLng): Boolean {
+        val boarding = state.stepIndex < j || state.phase != Phase.RIDE
+        return trip.steps[j] is TripStep.RideOther && boarding && distanceMetersBetween(here, start) <= t.leftStopMeters
     }
 
     /**
@@ -233,22 +247,62 @@ private class Rules(val trip: Trip, val state: TripProgressState, val fix: Fix, 
     private fun window(j: Int, points: List<LatLng>): IntRange {
         if (trip.steps[j] !is TripStep.RideOther) return points.indices
         val from = if (j == state.stepIndex && state.phase == Phase.RIDE) state.lastStopPassed ?: 0 else 0
-        var meters = 0.0
+        // After a gap (a tunnel, no signal) the vehicle may be well along: as far as it could have gone since.
+        val elapsedSeconds = state.lastFix?.let { (fix.timeMillis - it.timeMillis) / MILLIS_PER_SECOND } ?: 0.0
+        val ahead = if (state.positionKnown) {
+            maxOf(
+                t.pathAheadMeters,
+                elapsedSeconds * t.fastestVehicleMps,
+            )
+        } else {
+            Double.MAX_VALUE
+        }
+        // A position proposed by the last fix (waiting for a second to agree) is in reach too, with room past it.
+        val pending = state.candidate?.takeIf { it.stepIndex == j }?.lastStopPassed ?: from
+        return from..maxOf(reach(points, from, ahead), reach(points, pending, t.pathAheadMeters))
+    }
+
+    /**
+     * On a ride followed along a line, already riding, with nothing in the window: after a long gap (a tunnel) the
+     * vehicle may be further on. The first point ahead near the fix, not the furthest, so a route that comes back
+     * near itself can't jump to its far side; a second fix still has to agree.
+     */
+    private fun caughtUp(j: Int, points: List<LatLng>, window: IntRange): Int? {
+        val riding = trip.steps[j] is TripStep.RideOther && j == state.stepIndex && state.phase == Phase.RIDE
+        if (!riding) return null
+        return (window.last until points.lastIndex).firstOrNull {
+            segmentDistanceMeters(here, points[it], points[it + 1]) <= t.nearStopMeters
+        }
+    }
+
+    /** The last point within [meters] along [points] from [from]. */
+    private fun reach(points: List<LatLng>, from: Int, meters: Double): Int {
+        var along = 0.0
         var to = from
-        while (to < points.lastIndex && meters <= t.pathAheadMeters) {
-            meters += distanceMetersBetween(points[to], points[to + 1])
+        while (to < points.lastIndex && along <= meters) {
+            along += distanceMetersBetween(points[to], points[to + 1])
             to++
         }
-        return from..to
+        return to
     }
 
     /** At the exit stop with 0 to go, then slowed to walking speed there, or walking away from it. */
     private fun exited(j: Int): Target? {
         val exit = trip.steps[j].stopPoints().last() ?: return null
-        val atZero = current == Target(j, Phase.RIDE, trip.steps[j].stopPoints().lastIndex)
+        val step = trip.steps[j]
+        val atZero = current == Target(j, Phase.RIDE, step.stopPoints().lastIndex) ||
+            // Along a line, "Get off now" shows within getOffMeters, so that's the stop too.
+            (
+                step is TripStep.RideOther &&
+                    current.stepIndex == j &&
+                    current.phase == Phase.RIDE &&
+                    pathMeters(step.path, from = current.lastStopPassed ?: 0) <= t.getOffMeters
+                )
         val walking = speed != null && speed < t.walkingSpeedMps
         val d = distanceMetersBetween(here, exit)
-        return trip.entry(j + 1).takeIf { atZero && walking && (d <= t.nearStopMeters || d > t.leftStopMeters) }
+        // A long platform's far end can be 75 m from the stop's point.
+        val nearExit = d <= (if (step is TripStep.RideOther) t.leftStopMeters else t.nearStopMeters)
+        return trip.entry(j + 1).takeIf { atZero && walking && (nearExit || d > t.leftStopMeters) }
     }
 }
 

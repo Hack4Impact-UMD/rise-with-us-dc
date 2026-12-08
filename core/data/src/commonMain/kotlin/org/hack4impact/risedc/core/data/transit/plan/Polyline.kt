@@ -7,7 +7,7 @@ private const val CHUNK_BITS = 5
 private const val CHUNK_MASK = 0x1f
 private const val MORE = 0x20
 private const val OFFSET = 63
-private const val MAX_SHIFT = 30
+private const val MAX_SHIFT = 35
 private const val DEFAULT_PRECISION = 5
 private val POWERS_OF_TEN = listOf(1.0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7)
 private const val MAX_LAT_DEGREES = 90
@@ -22,8 +22,8 @@ internal fun decodePolyline(encoded: String, precision: Int = DEFAULT_PRECISION)
     val scale = POWERS_OF_TEN.getOrNull(precision) ?: return null
     val reader = PolylineReader(encoded)
     val points = mutableListOf<LatLng>()
-    var lat = 0
-    var lng = 0
+    var lat = 0L
+    var lng = 0L
     var valid = true
     while (valid && !reader.done) {
         val dLat = reader.next()
@@ -38,7 +38,7 @@ internal fun decodePolyline(encoded: String, precision: Int = DEFAULT_PRECISION)
     return points.takeIf { valid }
 }
 
-private fun onGlobe(lat: Int, lng: Int, scale: Double) =
+private fun onGlobe(lat: Long, lng: Long, scale: Double) =
     abs(lat) <= MAX_LAT_DEGREES * scale && abs(lng) <= MAX_LNG_DEGREES * scale
 
 private class PolylineReader(private val text: String) {
@@ -47,16 +47,17 @@ private class PolylineReader(private val text: String) {
     val done get() = index >= text.length
 
     /** The next value, or null if the text ends or breaks the format. */
-    fun next(): Int? {
-        var result = 0
+    fun next(): Long? {
+        var result = 0L
         var shift = 0
-        var value: Int? = null
+        var value: Long? = null
         while (value == null && shift <= MAX_SHIFT) {
             val char = text.getOrNull(index++)?.takeIf { it in '?'..'~' } ?: break
             val chunk = char.code - OFFSET
-            result = result or ((chunk and CHUNK_MASK) shl shift)
+            result = result or ((chunk and CHUNK_MASK).toLong() shl shift)
             shift += CHUNK_BITS
-            if (chunk and MORE == 0) value = if (result and 1 != 0) (result shr 1).inv() else result shr 1
+            // 64 bits and an unsigned shift: a large value can't wrap round into a wrong sign.
+            if (chunk and MORE == 0) value = if (result and 1L != 0L) (result ushr 1).inv() else result ushr 1
         }
         return value
     }

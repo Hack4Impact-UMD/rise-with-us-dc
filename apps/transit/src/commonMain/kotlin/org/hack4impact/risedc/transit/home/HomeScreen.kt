@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -64,9 +66,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
@@ -137,8 +142,10 @@ class HomeActions(
     val onSearchAddress: () -> Unit,
     /** open an address match as a place. */
     val onPickAddress: (PlaceSuggestion) -> Unit,
-    /** a photo from the camera or a file, for the open place. */
-    val onAddPhoto: (PlatformFile) -> Unit,
+    /** A photo from the camera (true: its temporary file) or a file, for the open place. */
+    val onAddPhoto: (PlatformFile, Boolean) -> Unit,
+    /** The camera couldn't open. */
+    val onPhotoFailed: () -> Unit,
     /** the open place goes back to no photo. */
     val onRemovePhoto: () -> Unit,
     val onSave: (Place) -> Unit,
@@ -296,6 +303,7 @@ private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askFor
         contentPadding = PaddingValues(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        addressStatusItem(state.addresses, actions)
         actions.onKeepGoing?.let { keepGoing ->
             item(key = "keepGoing") {
                 RiseButton(
@@ -404,11 +412,15 @@ private fun ColumnScope.PlaceDetail(place: Place, state: HomeState, actions: Hom
         TripSummary(state, actions, askForLocation, Modifier.padding(top = 4.dp))
         // Transitous's policy: a visible link to its sources page, which credits the agencies and OpenStreetMap.
         val credit = stringResource(Res.string.home_route_credit)
+        val linkStyle = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
         Text(
             buildAnnotatedString {
-                withLink(LinkAnnotation.Url(RoutesPlannerFactory.TRANSITOUS_SOURCES_URL)) { append(credit) }
+                withLink(LinkAnnotation.Url(RoutesPlannerFactory.TRANSITOUS_SOURCES_URL, linkStyle)) { append(credit) }
             },
-            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+            // Small text, but a full-size place to tap.
+            modifier = Modifier.padding(
+                bottom = 8.dp,
+            ).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

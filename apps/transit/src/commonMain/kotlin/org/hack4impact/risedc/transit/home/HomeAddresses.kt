@@ -37,15 +37,24 @@ import org.hack4impact.risedc.transit.resources.home_try_again
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** OpenStreetMap's matches for the typed text, after the saved places, or why there are none. */
-internal fun LazyListScope.addressItems(addresses: AddressSearch, actions: HomeActions) {
+/**
+ * How the address search is going ("Looking up addresses…", or why there are none), at the top of the list, where
+ * it's in view and a screen reader announces it, however many saved places match.
+ */
+internal fun LazyListScope.addressStatusItem(addresses: AddressSearch, actions: HomeActions) {
     val status = when (addresses) {
-        AddressSearch.Idle -> return
+        AddressSearch.Idle -> null
         AddressSearch.Searching -> Res.string.home_addresses_searching
         AddressSearch.Failed -> Res.string.home_addresses_failed
         AddressSearch.Unavailable -> Res.string.home_addresses_unavailable
         is AddressSearch.Found -> if (addresses.matches.isEmpty()) Res.string.home_addresses_none else null
-    }
+    } ?: return
+    item(key = "addressStatus") { AddressStatus(status, addresses, actions) }
+}
+
+/** OpenStreetMap's matches for the typed text, after the saved places. */
+internal fun LazyListScope.addressItems(addresses: AddressSearch, actions: HomeActions) {
+    if (addresses !is AddressSearch.Found || addresses.matches.isEmpty()) return
     item(key = "addresses") {
         Column {
             Text(
@@ -62,9 +71,6 @@ internal fun LazyListScope.addressItems(addresses: AddressSearch, actions: HomeA
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-    if (status != null) {
-        item(key = "addressStatus") { AddressStatus(status, addresses, actions) }
     }
     val matches = (addresses as? AddressSearch.Found)?.matches.orEmpty()
     items(matches, key = { "address-${it.id}" }) { match -> AddressRow(match) { actions.onPickAddress(match) } }

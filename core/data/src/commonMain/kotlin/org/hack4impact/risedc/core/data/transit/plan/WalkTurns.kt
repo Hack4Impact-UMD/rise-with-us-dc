@@ -6,14 +6,26 @@ import org.hack4impact.risedc.core.data.transit.bearingDegrees
 import org.hack4impact.risedc.core.data.transit.distanceMetersBetween
 import kotlin.math.abs
 
-/** One stretch of a walk, from a turn (or the start) to the next turn (or the end). */
-internal data class WalkPart(val maneuver: Maneuver, val meters: Double, val end: LatLng, val street: String?)
+/** One stretch of a walk, from a turn (or the start) to the next turn (or the end). [turn] is signed (left < 0). */
+internal data class WalkPart(
+    val maneuver: Maneuver,
+    val meters: Double,
+    val end: LatLng,
+    val street: String?,
+    val turn: Double = 0.0,
+)
+
+/** A named street along path points [from] to [to] (inclusive), from one of Transitous's steps. */
+internal data class StreetSpan(val from: Int, val to: Int, val name: String)
 
 private const val FULL_TURN = 360.0
 private const val HALF_TURN = 180.0
 
 /** How far ahead and behind a point its direction is measured, so a kerb's wiggle isn't a turn. */
 private const val LOOK_METERS = 15.0
+
+/** Points closer than this are the same point (Transitous repeats each step's first point). */
+private const val SAME_POINT_METERS = 0.5
 
 /** A change of heading smaller than this is going straight on. */
 private const val TURN_DEGREES = 40.0
@@ -26,21 +38,14 @@ private const val UTURN_DEGREES = 160.0
 
 /**
  * Splits a walk along [path] into parts at its turns: Transitous gives no turn instructions, so they come from the
- * path's shape. The first part starts with DEPART. [streets] are (path index, street name) pairs from Transitous's
- * steps; a part takes the name of the street it runs along, when known.
+ * path's shape. The first part starts with DEPART. A part takes the name of the street it runs along most, from
+ * [streets].
  */
-internal fun walkParts(path: List<LatLng>, streets: List<Pair<Int, String>> = emptyList()): List<WalkPart> {
+internal fun walkParts(path: List<LatLng>, streets: List<StreetSpan> = emptyList()): List<WalkPart> {
     if (path.size < 2) return listOfNotNull(path.lastOrNull()?.let { WalkPart(Maneuver.DEPART, 0.0, it, null) })
     val along = path.runningFoldIndexed(0.0) { i, acc, _ ->
-        if (i ==
-            0
-        ) {
-            acc
-        } else {
-            acc + distanceMetersBetween(path[i - 1], path[i])
-        }
-    }
-        .drop(1)
+        if (i == 0) acc else acc + distanceMetersBetween(path[i - 1], path[i])
+    }.drop(1)
     val turns = mutableListOf<Pair<Int, Double>>()
     var i = 1
     while (i < path.lastIndex) {
@@ -58,15 +63,21 @@ internal fun walkParts(path: List<LatLng>, streets: List<Pair<Int, String>> = em
     }
     val cuts = listOf(0) + turns.map { it.first } + path.lastIndex
     val parts = cuts.zipWithNext().mapIndexed { k, (a, b) ->
-        val maneuver = if (k == 0) Maneuver.DEPART else maneuverFor(turns[k - 1].second)
-        WalkPart(maneuver, along[b] - along[a], path[b], streetAlong(streets, a, b))
+        val turn = if (k == 0) 0.0 else turns[k - 1].second
+        val maneuver = if (k == 0) Maneuver.DEPART else maneuverFor(turn)
+        WalkPart(maneuver, along[b] - along[a], path[b], streetAlong(streets, a, b), turn)
     }
     return joinShort(parts)
 }
 
-/** The change of heading at point [i], measured over [LOOK_METERS] either side. */
-private fun turnAt(path: List<LatLng>, along: List<Double>, i: Int): Double =
-    signedTurn(bearingDegrees(pointBack(path, along, i), path[i]), bearingDegrees(path[i], pointAhead(path, along, i)))
+/** The change of heading at point [i], measured over [LOOK_METERS] either side; 0 where there's no direction. */
+private fun turnAt(path: List<LatLng>, along: List<Double>, i: Int): Double {
+    val back = pointBack(path, along, i)
+    val ahead = pointAhead(path, along, i)
+    val noDirection = distanceMetersBetween(back, path[i]) < SAME_POINT_METERS ||
+        distanceMetersBetween(path[i], ahead) < SAME_POINT_METERS
+    return if (noDirection) 0.0 else signedTurn(bearingDegrees(back, path[i]), bearingDegrees(path[i], ahead))
+}
 
 private fun pointBack(path: List<LatLng>, along: List<Double>, i: Int): LatLng =
     path[(i downTo 0).firstOrNull { along[i] - along[it] >= LOOK_METERS } ?: 0]
@@ -89,27 +100,44 @@ internal fun maneuverFor(change: Double): Maneuver {
     }
 }
 
-/** The street most of the part runs along, from Transitous's steps that start inside it. */
-private fun streetAlong(streets: List<Pair<Int, String>>, from: Int, to: Int): String? =
-    streets.filter { (at, name) -> at in from until to && name.isNotBlank() }.groupingBy { it.second }.eachCount()
-        .maxByOrNull { it.value }?.key
+/** The street covering most of points [from] to [to]. */
+private fun streetAlong(streets: List<StreetSpan>, from: Int, to: Int): String? =
+    streets.filter { it.name.isNotBlank() }
+        .map { it.name to (minOf(it.to, to) - maxOf(it.from, from)) }
+        .filter { it.second > 0 }
+        .groupBy({ it.first }, { it.second })
+        .maxByOrNull { (_, overlaps) -> overlaps.sum() }?.key
 
 /**
- * Short parts are joined, so a jog across a street isn't its own step: a short part extends the one before it
- * (whose turn still comes first); a short first part joins the next and stays the start.
+ * Short parts are joined, so a jog across a street isn't its own step. A short part extends the one before it, and
+ * its turn is added to the next part's: a jog left and back right is no turn at all, so that next part joins too.
+ * A short first part joins the next and stays the start.
  */
 private fun joinShort(parts: List<WalkPart>): List<WalkPart> {
     val joined = mutableListOf<WalkPart>()
-    for (part in parts) {
+    var carriedTurn = 0.0
+    for (raw in parts) {
+        val part = if (carriedTurn !=
+            0.0
+        ) {
+            raw.copy(turn = raw.turn + carriedTurn).let { it.copy(maneuver = maneuverFor(it.turn)) }
+        } else {
+            raw
+        }
+        carriedTurn = 0.0
         val last = joined.lastOrNull()
         when {
             last != null && last.meters < MIN_PART_METERS && joined.size == 1 -> joined[0] = part.copy(
                 maneuver = Maneuver.DEPART,
                 meters = last.meters + part.meters,
                 street = part.street ?: last.street,
+                turn = 0.0,
             )
-            last != null && part.meters < MIN_PART_METERS -> joined[joined.lastIndex] =
-                last.copy(meters = last.meters + part.meters, end = part.end, street = last.street ?: part.street)
+            last != null && (part.meters < MIN_PART_METERS || abs(part.turn) < TURN_DEGREES) -> {
+                joined[joined.lastIndex] =
+                    last.copy(meters = last.meters + part.meters, end = part.end, street = last.street ?: part.street)
+                if (part.meters < MIN_PART_METERS) carriedTurn = part.turn
+            }
             else -> joined += part
         }
     }

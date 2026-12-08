@@ -48,14 +48,21 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
     }
 
     private fun walk(leg: MotisLeg): List<TripStep.Walk> {
-        val path = leg.legGeometry?.decode()?.takeIf { it.size >= 2 } ?: listOf(leg.from.position, leg.to.position)
-        // Each step's street, at the path point where the step starts.
+        val geometry = leg.legGeometry?.decode()?.takeIf { it.size >= 2 }
+        val path = geometry ?: listOf(leg.from.position, leg.to.position)
+        // Transitous's leg line is its steps' lines one after another, each with its own first point, so a step's
+        // points start where the previous step's end. (Checked on the live answers: the counts add up.)
         var at = 0
-        val streets = leg.steps.map { step ->
-            (at to step.streetName).also { at += ((step.polyline?.decode()?.size ?: 1) - 1).coerceAtLeast(0) }
+        val streets = if (geometry == null) {
+            emptyList()
+        } else {
+            leg.steps.map { step ->
+                val size = step.polyline?.decode()?.size ?: 0
+                StreetSpan(at, at + size - 1, step.streetName).also { at += size }
+            }
         }
         val parts = walkParts(path, streets)
-        val total = parts.sumOf { it.meters }.takeIf { it > 0 } ?: 1.0
+        val total = parts.sumOf { it.meters }
         return parts.map { part ->
             val meters = part.meters.roundToInt()
             TripStep.Walk(
@@ -64,7 +71,8 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
                 street = part.street,
                 // The last part ends where the walk does (the stop, or the place), not at a path point near it.
                 end = if (part == parts.last()) leg.to.position else part.end,
-                minutes = minutesFor(leg.duration * part.meters / total),
+                // A walk with no length (a transfer inside a station) still takes its time.
+                minutes = minutesFor(if (total > 0) leg.duration * part.meters / total else leg.duration.toDouble()),
                 meters = meters,
             )
         }
@@ -72,12 +80,13 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
 
     private fun ride(leg: MotisLeg, waitSeconds: Double): List<TripStep> {
         val minutes = minutesFor(leg.duration.toDouble())
-        val meters = (leg.distance ?: pathMeters(leg)).roundToInt()
+        val meters = (leg.distance ?: pathMeters(leg)).coerceAtLeast(0.0).roundToInt()
         val wait = minutesFor(waitSeconds)
         return when {
             leg.isWmata() && leg.mode in RAIL_MODES -> wmataRail(leg, wait, minutes, meters)
-            leg.isWmata() && leg.mode in BUS_MODES -> {
-                val stops = (listOf(leg.from) + leg.intermediateStops + leg.to).map { it.busStop(wmata = true) }
+            // WMATA's arrivals need its stop numbers; without them it's followed like another agency's bus.
+            leg.isWmata() && leg.mode in BUS_MODES && leg.allStops().all { !it.stopCode.isNullOrBlank() } -> {
+                val stops = leg.allStops().map { it.busStop(wmata = true) }
                 listOf(
                     TripStep.WaitBus(stops.first(), leg.line(), minutes = wait, meters = 0),
                     TripStep.RideBus(stops, stops.last(), minutes = minutes, meters = meters),
@@ -91,8 +100,9 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
     private fun wmataRail(leg: MotisLeg, wait: Int, minutes: Int, meters: Int): List<TripStep> {
         val line = railLine(leg) ?: throw PlanFailure(Reason.CantFollow)
         val stops = (listOf(leg.from) + leg.intermediateStops + leg.to).map { station(it) }
-        // The train's last stop is where it's heading ("toward"), which may be before the end of the line.
-        val toward = leg.tripTo?.let { station(it) } ?: stops.last()
+        // The train's last stop is where it's heading ("toward"), which may be before the end of the line; if it isn't
+        // one of WMATA's stations as we know them, the exit station still says which way.
+        val toward = leg.tripTo?.let { stationOrNull(it) } ?: stops.last()
         return listOf(
             TripStep.WaitRail(stops.first(), line, toward, minutes = wait, meters = 0),
             TripStep.RideRail(stops, stops.last(), minutes = minutes, meters = meters),
@@ -101,7 +111,9 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
 
     private fun other(leg: MotisLeg, wait: Int, minutes: Int, meters: Int): List<TripStep> {
         val vehicle = if (leg.mode in BUS_MODES) Vehicle.BUS else Vehicle.TRAIN
-        val board = TransitStop(leg.from.name.ifBlank { throw PlanFailure(Reason.CantFollow) }, leg.from.position)
+        // Both stops need a name: the screens say "Wait at" and "Get off at" them.
+        if (leg.from.name.isBlank() || leg.to.name.isBlank()) throw PlanFailure(Reason.CantFollow)
+        val board = TransitStop(leg.from.name, leg.from.position)
         val waitStep = TripStep.WaitOther(
             board,
             leg.line(),
@@ -113,7 +125,7 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
             meters = 0,
         )
         val ride = if (vehicle == Vehicle.BUS) {
-            val stops = (listOf(leg.from) + leg.intermediateStops + leg.to).map { it.busStop(wmata = false) }
+            val stops = leg.allStops().map { it.busStop(wmata = false) }
             TripStep.RideBus(stops, stops.last(), minutes = minutes, meters = meters)
         } else {
             val exit = TransitStop(leg.to.name, leg.to.position)
@@ -122,18 +134,19 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
         return listOf(waitStep, ride)
     }
 
-    private fun station(place: MotisPlace): Station =
-        place.stopId?.let { PLATFORM.find(it)?.groupValues?.get(1) }?.let { byCode[it] }
-            ?: throw PlanFailure(Reason.CantFollow)
+    private fun station(place: MotisPlace): Station = stationOrNull(place) ?: throw PlanFailure(Reason.CantFollow)
 
-    private fun MotisLeg.isWmata() = agencyName == WMATA || from.stopId?.startsWith(WMATA_PREFIX) == true
+    private fun stationOrNull(place: MotisPlace): Station? =
+        place.stopId?.let { PLATFORM.find(it)?.groupValues?.get(1) }?.let { byCode[it] }
 
     private fun MotisLeg.line(): String = listOfNotNull(routeShortName, routeLongName).firstOrNull { it.isNotBlank() }
         ?: throw PlanFailure(Reason.CantFollow)
 
     private fun MotisPlace.busStop(wmata: Boolean): BusStop {
         // WMATA's arrivals know a stop by its number, which Transitous gives as the stop code.
-        val id = (if (wmata) stopCode else null) ?: stopId ?: throw PlanFailure(Reason.CantFollow)
+        val id =
+            (if (wmata) stopCode else null)?.takeIf { it.isNotBlank() } ?: stopId
+                ?: throw PlanFailure(Reason.CantFollow)
         return BusStop(id, name, lat, lon)
     }
 
@@ -142,8 +155,6 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
 
     private companion object {
         const val WALK = "WALK"
-        const val WMATA = "WMATA"
-        const val WMATA_PREFIX = "us-dc-WMATA-"
 
         /** "us-dc-WMATA-rail_PF_C01_C": WMATA's platform code, C01. */
         val PLATFORM = Regex("""_PF_([A-Z]\d\d)_""")
@@ -202,3 +213,7 @@ private fun pathMeters(leg: MotisLeg): Double {
     val path = leg.legGeometry?.decode() ?: (listOf(leg.from) + leg.intermediateStops + leg.to).map { it.position }
     return path.zipWithNext().sumOf { (a, b) -> distanceMetersBetween(a, b) }
 }
+
+private fun MotisLeg.allStops() = listOf(from) + intermediateStops + to
+
+private fun MotisLeg.isWmata() = agencyName == "WMATA" || from.stopId?.startsWith("us-dc-WMATA-") == true

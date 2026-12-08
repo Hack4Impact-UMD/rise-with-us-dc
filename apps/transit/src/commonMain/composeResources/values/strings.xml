@@ -1,12 +1,11 @@
 <resources>
     <!-- Home -->
-    <string name="home_search">Search</string>
     <string name="home_search_or_address">Search or type an address</string>
     <string name="home_rise_logo">RISE</string>
     <string name="home_no_saved_places">No places yet. Ask staff to add one.</string>
     <string name="home_no_matches">No places match your search.</string>
     <string name="home_addresses">Addresses</string>
-    <string name="home_addresses_credit">Results from OpenStreetMap</string>
+    <string name="home_addresses_credit">© OpenStreetMap contributors</string>
     <string name="home_photo_guidance">Photograph the place only, with no people in it.</string>
     <string name="home_take_photo">Take photo</string>
     <string name="home_choose_photo">Choose photo</string>

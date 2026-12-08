@@ -42,6 +42,8 @@ import kotlin.test.assertTrue
 private val castle = PlaceSuggestion("castle", "Smithsonian Castle", "Jefferson Dr SW, Washington", 38.8888, -77.026)
 
 class HomeViewModelTest {
+    private var clock = 0L
+
     // Public places only (task 19): never anyone's home.
     private val unionStation = Place("union", "Union Station", 38.8977, -77.0063)
     private val library = Place("library", "MLK Library", 38.8988, -77.0249)
@@ -95,6 +97,8 @@ class HomeViewModelTest {
         routes: RoutePlanner = CountingPlanner(),
         search: PlaceSearch? = FakeSearch(),
         photos: PlacePhotoStore = FakePhotos(),
+        photoInUse: suspend (PhotoRef) -> Boolean = { false },
+        now: () -> Long = { clock },
     ): HomeViewModel {
         var n = 0
         val vm = HomeViewModel(
@@ -106,6 +110,8 @@ class HomeViewModelTest {
             search = search,
             findAddresses = true,
             photos = photos,
+            photoInUse = photoInUse,
+            now = now,
         )
         vm.state.first { !it.loading }
         return vm
@@ -338,7 +344,7 @@ class HomeViewModelTest {
         override val canKeep = true
         val deleted = MutableStateFlow(emptyList<PhotoRef>())
 
-        override suspend fun keep(picked: PlatformFile): PhotoRef? = null
+        override suspend fun keep(picked: PlatformFile, temporary: Boolean): PhotoRef? = null
 
         override suspend fun bytes(ref: PhotoRef): ByteArray? = null
 
@@ -487,5 +493,60 @@ class HomeViewModelTest {
         assertNull(vm.state.value.here)
         vm.locate()
         assertIs<LatLng>(vm.state.first { it.here != null }.here)
+    }
+
+    @Test
+    fun aRouteAnswerStillShowsAfterThePlacesPhotoChanged() = runTest {
+        val planner = CountingPlanner().apply { gate = CompletableDeferred() }
+        val withPhoto = Place("saved", "Saved place", 38.9, -77.0, PhotoRef("place-photos/a.jpg"))
+        store.save(withPhoto)
+        val vm = home(routes = planner)
+        vm.locate()
+        vm.select(withPhoto)
+        vm.state.first { it.route == RouteState.Loading }
+        vm.removePhoto()
+        vm.state.first { it.selected?.photo == null }
+        planner.gate?.complete(Unit)
+        // Matched by id, not by the copy it was asked for: the answer isn't dropped.
+        assertIs<RouteState.Ready>(vm.state.first { it.route is RouteState.Ready }.route)
+    }
+
+    @Test
+    fun openingAPlaceClearsASearchStillWaitingToRun() = runTest {
+        val vm = home()
+        vm.setQuery("Union")
+        assertEquals(AddressSearch.Searching, vm.state.first { it.addresses == AddressSearch.Searching }.addresses)
+        vm.select(unionStation)
+        assertEquals(AddressSearch.Idle, vm.state.first { it.selected == unionStation }.addresses)
+    }
+
+    @Test
+    fun backOnHomeAnOldPositionIsFoundAgain() = runTest {
+        val location = FixedLocation(metroCenter)
+        val vm = home(location = location)
+        vm.locate()
+        vm.state.first { it.location is LocationState.Found }
+        clock += 60_000
+        vm.refreshLocationIfStale()
+        assertEquals(1, location.calls)
+        clock += 3 * 60_000
+        vm.refreshLocationIfStale()
+        vm.state.first { it.location is LocationState.Found }
+        assertEquals(2, location.calls)
+    }
+
+    @Test
+    fun aPhotoATripStillShowsIsntDeleted() = runTest {
+        val photos = FakePhotos()
+        val ref = PhotoRef("place-photos/shown.jpg")
+        val place = Place("saved", "Saved place", 38.9, -77.0, ref)
+        store.save(place)
+        val asked = CompletableDeferred<PhotoRef>()
+        val vm = home(photos = photos, photoInUse = { ref -> asked.complete(ref).let { true } })
+        vm.select(place)
+        vm.removePhoto()
+        // Asked whether a trip still shows it (yes), so it's kept.
+        assertEquals(ref, asked.await())
+        assertEquals(emptyList(), photos.deleted.value)
     }
 }

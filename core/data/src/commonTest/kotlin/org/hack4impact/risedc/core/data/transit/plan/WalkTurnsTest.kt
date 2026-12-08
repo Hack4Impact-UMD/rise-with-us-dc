@@ -50,14 +50,30 @@ class WalkTurnsTest {
         // East 200 m, a 15 m jog north, east again 200 m: the jog isn't its own step.
         val jog = line(0.0 to 0.0, 200.0 to 0.0) + line(200.0 to 0.0, 200.0 to 15.0).drop(1) +
             line(200.0 to 15.0, 400.0 to 15.0).drop(1)
-        assertEquals(true, walkParts(jog).none { it.meters < 25 })
+        // No turn at all: a jog left and back right is going straight on.
+        assertEquals(listOf(Maneuver.DEPART), walkParts(jog).map { it.maneuver })
         assertEquals(listOf(Maneuver.DEPART), walkParts(line(0.0 to 0.0, 300.0 to 0.0)).map { it.maneuver })
     }
 
     @Test
     fun aPartTakesTheStreetItRunsAlong() {
         val path = line(0.0 to 0.0, 200.0 to 0.0) + line(200.0 to 0.0, 200.0 to -150.0).drop(1)
-        val parts = walkParts(path, listOf(0 to "", 5 to "H Street NW", 22 to "3rd Street NW"))
+        val parts = walkParts(path, listOf(StreetSpan(5, 20, "H Street NW"), StreetSpan(21, 35, "3rd Street NW")))
         assertEquals(listOf("H Street NW", "3rd Street NW"), parts.map { it.street })
+    }
+
+    @Test
+    fun repeatedPointsAreNoTurn() {
+        // Transitous repeats each step's first point: no direction there, so no false turn.
+        val south = line(0.0 to 0.0, 0.0 to -200.0)
+        val repeated = listOf(south[0]) + south + listOf(south.last())
+        assertEquals(listOf(Maneuver.DEPART), walkParts(repeated).map { it.maneuver })
+    }
+
+    @Test
+    fun aStreetIsTheOneCoveringMostOfAPart() {
+        val path = line(0.0 to 0.0, 200.0 to 0.0)
+        val parts = walkParts(path, listOf(StreetSpan(0, 3, "Short St"), StreetSpan(3, 20, "Long Ave")))
+        assertEquals(listOf("Long Ave"), parts.map { it.street })
     }
 }

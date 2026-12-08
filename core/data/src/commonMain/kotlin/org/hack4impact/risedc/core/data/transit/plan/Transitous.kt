@@ -12,6 +12,7 @@ import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
+import org.hack4impact.risedc.core.data.transit.sendsUserAgent
 import kotlin.time.Instant
 
 /**
@@ -32,8 +33,8 @@ internal class TransitousClient(httpClient: HttpClient, private val userAgent: S
     suspend fun plan(from: LatLng, to: LatLng, at: Instant): MotisPlan {
         val response = http.get(PLAN_URL) {
             expectSuccess = false
-            // Browsers send their own User-Agent; the web build's page names the app instead (Referer).
-            header(HttpHeaders.UserAgent, userAgent)
+            // Not from a browser (sendsUserAgent): the web build's page names the app instead (Referer).
+            if (sendsUserAgent) header(HttpHeaders.UserAgent, userAgent)
             parameter("fromPlace", "${from.lat},${from.lng}")
             parameter("toPlace", "${to.lat},${to.lng}")
             parameter("time", at.toString())

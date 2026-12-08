@@ -9,6 +9,7 @@ import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.model.Vehicle
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -22,7 +23,7 @@ class OtherRideProgressTest {
 
     private val out = (0..60).map { at(it * 20.0, 0.0) }
     private val back = (0..45).map { at(1200.0 - it * 20.0, 30.0) }
-    private val path = out + back.drop(1).let { listOf(at(1200.0, 30.0)) + it.drop(1) }
+    private val path = out + back
     private val exit = path.last()
     private val board = TransitStop("Start", path.first())
     private val trip = Trip(
@@ -50,13 +51,18 @@ class OtherRideProgressTest {
         repeat(3) { fix(path.first()) }
         assertEquals(1, state.stepIndex)
         // Out at 10 m/s, passing 30 m from the exit stop at 300 m, then stopping at a light there.
-        for (point in out.drop(1)) {
+        for ((i, point) in out.withIndex().drop(1)) {
             fix(point)
             if (point == out[15]) repeat(3) { fix(point) }
-            // The ride starts once the bus is 75 m from the stop and moving.
-            if (out.indexOf(point) < 5) continue
-            assertEquals(2, state.stepIndex, "still riding at $point")
-            assertTrue((state.metersToGo(trip) ?: 1e9) > 400, "not near the exit yet at $point")
+            when {
+                // The ride starts once the bus is over 75 m from the stop and moving; within it, it's still the wait.
+                i <= 3 -> assertEquals(1, state.stepIndex, "still waiting at ${i * 20} m")
+                i >= 6 -> {
+                    assertEquals(2, state.stepIndex, "riding at ${i * 20} m")
+                    val toGo = assertNotNull(state.metersToGo(trip))
+                    assertTrue(toGo > 400, "not near the exit yet at ${i * 20} m: $toGo")
+                }
+            }
         }
         // Back to the exit stop: "Get off now", then walking away moves on.
         for (point in path.drop(out.size)) fix(point)
@@ -70,5 +76,18 @@ class OtherRideProgressTest {
         // Degrees per meter at 38.9 N.
         const val NORTH = 1 / 111_320.0
         const val EAST = 1 / 86_650.0
+    }
+
+    @Test
+    fun afterASignalGapTheRideCatchesUpBeyondTheUsualWindow() {
+        repeat(3) { fix(path.first()) }
+        for (point in out.drop(1).take(10)) fix(point)
+        assertEquals(2, state.stepIndex)
+        // A minute in a tunnel: 800 m further on, beyond the 500 m window.
+        fix(out[50], everyMillis = 60_000)
+        fix(out[51])
+        fix(out[52])
+        // Within a few points of where it is (the first nearby stretch of line ahead), not stuck at the tunnel.
+        assertTrue((state.lastStopPassed ?: 0) >= 45, "caught up: ${state.lastStopPassed}")
     }
 }

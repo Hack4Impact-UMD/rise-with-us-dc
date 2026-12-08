@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
@@ -29,6 +31,7 @@ import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 import org.hack4impact.risedc.transit.photos.PlacePhotoStore
+import kotlin.time.Clock
 
 /**
  * Transit Home (task 19): the places to go, the one picked, where the participant is, and how long the trip takes.
@@ -47,7 +50,13 @@ class HomeViewModel(
     /** Typed text also searches addresses (for everyone: adding places isn't restricted). */
     private val findAddresses: Boolean = false,
     private val photos: PlacePhotoStore? = null,
+    /** True while a trip or a saved place still shows this photo, so it isn't deleted under it. */
+    private val photoInUse: suspend (PhotoRef) -> Boolean = { false },
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
+    // Place writes (save, photo changes, removal) one at a time, so a check and a write can't interleave.
+    private val storeLock = Mutex()
+    private var foundAt = 0L
 
     private var photoJob: Job? = null
     private val ui = MutableStateFlow(Ui())
@@ -125,7 +134,7 @@ class HomeViewModel(
     }
 
     fun select(place: Place?) {
-        // A search still loading would replace what's shown now.
+        // A search still loading would replace what's shown now; its spinner goes with it.
         searchJob?.cancel()
         val previous = ui.value.selected
         ui.update {
@@ -134,55 +143,67 @@ class HomeViewModel(
                 confirmingRemove = false,
                 route = RouteState.Idle,
                 photoFailed = false,
+                addresses = if (it.addresses == AddressSearch.Searching) AddressSearch.Idle else it.addresses,
             )
         }
         if (previous != null && previous.id != place?.id) forgetUnsavedPhoto(previous)
         planRoute()
     }
 
-    /** [picked] (camera or file) becomes the open place's photo, in place of any before it. */
-    fun addPhoto(picked: PlatformFile) {
+    /**
+     * [picked] (camera or file) becomes the open place's photo, in place of any before it. [fromCamera] is the
+     * camera's own temporary file, which isn't kept.
+     */
+    fun addPhoto(picked: PlatformFile, fromCamera: Boolean = false) {
         val place = ui.value.selected ?: return
         val photos = photos ?: return
         photoJob?.cancel()
         photoJob = viewModelScope.launch {
-            val kept = photos.keep(picked)
+            val kept = photos.keep(picked, temporary = fromCamera)
+            val stillOpen = ui.value.selected?.id == place.id
             when {
-                kept == null -> ui.update { it.copy(photoFailed = true) }
-                // Staff moved on while it was being resized: don't attach it to another place, and don't leave it.
-                ui.value.selected?.id != place.id -> withContext(NonCancellable) { photos.delete(kept) }
+                kept == null -> if (stillOpen) photoFailed()
+                // The place was closed while the photo was being resized: don't attach it to another, or leave it.
+                !stillOpen -> withContext(NonCancellable) { photos.delete(kept) }
                 else -> replacePhoto(place, kept)
             }
         }
     }
 
-    /** the open place goes back to no photo of its own. */
+    /** The photo couldn't be taken or kept (no camera, a file that isn't a picture). */
+    fun photoFailed() {
+        ui.update { it.copy(photoFailed = true) }
+    }
+
+    /** The open place goes back to no photo of its own. */
     fun removePhoto() {
         val place = ui.value.selected?.takeIf { it.photo != null } ?: return
         photoJob?.cancel()
         photoJob = viewModelScope.launch { replacePhoto(place, null) }
     }
 
-    // Saved places are saved again at once; an unsaved one keeps it until Save. The old file goes.
+    // Saved places are saved again at once; an unsaved one keeps it until Save. The old file goes, unless a trip
+    // still shows it.
     private suspend fun replacePhoto(place: Place, photo: PhotoRef?) {
-        // From the stored copy, in one write: a refresh running meanwhile can't put the old photo back.
-        val updated = store.update(place.id) { it.copy(photo = photo) } ?: place.copy(photo = photo)
-        ui.update {
-            if (it.selected?.id ==
-                place.id
-            ) {
-                it.copy(selected = updated, photoFailed = false)
-            } else {
-                it
-            }
-        }
-        place.photo?.let { withContext(NonCancellable) { photos?.delete(it) } }
+        // From the stored copy, in one write: a change made meanwhile can't put the old photo back.
+        val updated =
+            storeLock.withLock { store.update(place.id) { it.copy(photo = photo) } } ?: place.copy(photo = photo)
+        ui.update { if (it.selected?.id == place.id) it.copy(selected = updated, photoFailed = false) else it }
+        // Storage only, off the main thread.
+        place.photo?.let { old -> viewModelScope.launch(Dispatchers.Default) { deleteIfUnused(old) } }
     }
 
     /** A place picked from search but never saved leaves no photo file behind. */
     private fun forgetUnsavedPhoto(place: Place) {
         val photo = place.photo ?: return
-        viewModelScope.launch(Dispatchers.Default) { if (store.get(place.id) == null) photos?.delete(photo) }
+        viewModelScope.launch(Dispatchers.Default) {
+            // After any Save still being written (same lock), so a just-saved place keeps its photo.
+            if (storeLock.withLock { store.get(place.id) } == null) deleteIfUnused(photo)
+        }
+    }
+
+    private suspend fun deleteIfUnused(photo: PhotoRef) {
+        if (!photoInUse(photo)) photos?.delete(photo)
     }
 
     /** Finds where the participant is, once per visit (task 19: "once, on open"). Off can try again. */
@@ -195,9 +216,21 @@ class HomeViewModel(
                 is LocationResult.Success -> LocationState.Found(LatLng(result.lat, result.lng))
                 else -> LocationState.Off
             }
+            foundAt = now()
             ui.update { it.copy(location = found) }
             planRoute()
         }
+    }
+
+    /**
+     * Back on Home (after a trip, or after a while away): a position over [STALE_AFTER_MILLIS] old is found again,
+     * so the summary isn't from where the person used to be.
+     */
+    fun refreshLocationIfStale() {
+        if (ui.value.location !is LocationState.Found || now() - foundAt <= STALE_AFTER_MILLIS) return
+        // locate() only looks once per visit; this is a new visit. The summary is planned again from the new spot.
+        ui.update { it.copy(location = LocationState.NotAsked) }
+        locate()
     }
 
     /** The participant said no to location, so the summary explains how to turn it on. */
@@ -210,7 +243,7 @@ class HomeViewModel(
     fun retryRoute() = planRoute()
 
     fun save(place: Place) {
-        viewModelScope.launch { store.save(place) }
+        viewModelScope.launch { storeLock.withLock { store.save(place) } }
     }
 
     /** the first tap asks inside the sheet (design rule 3: no popups), [remove] does it. */
@@ -221,11 +254,21 @@ class HomeViewModel(
     /** Removing the open place goes back to the list: its sheet would offer Start for a place that's gone. */
     fun remove(place: Place) {
         if (places.isBundled(place.id)) return
-        if (ui.value.selected?.id == place.id) select(null) else ui.update { it.copy(confirmingRemove = false) }
+        photoJob?.cancel()
+        // Closed directly (not through select), so the photo isn't also deleted as an unsaved place's.
+        if (ui.value.selected?.id == place.id) {
+            searchJob?.cancel()
+            ui.update {
+                it.copy(selected = null, confirmingRemove = false, route = RouteState.Idle, photoFailed = false)
+            }
+            routeJob?.cancel()
+        } else {
+            ui.update { it.copy(confirmingRemove = false) }
+        }
         // Storage only, nothing on screen: off the main thread.
         viewModelScope.launch(Dispatchers.Default) {
-            store.delete(place.id)
-            place.photo?.let { photos?.delete(it) }
+            storeLock.withLock { store.delete(place.id) }
+            place.photo?.let { deleteIfUnused(it) }
         }
     }
 
@@ -237,7 +280,8 @@ class HomeViewModel(
         ui.update { it.copy(route = RouteState.Loading) }
         routeJob = viewModelScope.launch {
             val result = routes.summaryOrUnavailable(here, place)
-            ui.update { if (it.selected == place) it.copy(route = result.toRouteState()) else it }
+            // By id: the place may have changed meanwhile (a new photo), and the answer is still for it.
+            ui.update { if (it.selected?.id == place.id) it.copy(route = result.toRouteState()) else it }
         }
     }
 
@@ -255,6 +299,7 @@ class HomeViewModel(
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val MIN_ADDRESS_CHARS = 3
         const val TYPING_PAUSE_MILLIS = 400L
+        const val STALE_AFTER_MILLIS = 2 * 60 * 1000L
     }
 }
 

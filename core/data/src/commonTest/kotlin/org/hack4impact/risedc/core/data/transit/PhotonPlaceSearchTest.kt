@@ -74,4 +74,20 @@ class PhotonPlaceSearchTest {
         assertNull(search { "{not json" }.suggest("x"))
         assertNull(search { throw IOException("offline") }.suggest("x"))
     }
+
+    @Test
+    fun repeatsBlanksAndAnEmptySearchAreHandled() = runTest {
+        val messy = """{"features":[
+          {"geometry":{"coordinates":[-77.0,38.9]},"properties":{"osm_type":"W","osm_id":1,"name":"A Place","city":""}},
+          {"geometry":{"coordinates":[-77.0,38.9]},"properties":{"osm_type":"W","osm_id":1,"name":"A Place"}},
+          {"geometry":{"coordinates":[-77.01,38.91]},"properties":{"name":" ","street":"K Street","housenumber":"10"}}
+        ]}"""
+        val found = search { messy }.suggest("place")!!
+        // One row per place (the list is keyed by id), no trailing comma, a blank name falls back to the street.
+        assertEquals(listOf("A Place", "10 K Street"), found.map { it.name })
+        assertEquals(listOf(null, null), found.map { it.address })
+        assertEquals(found.map { it.id }.toSet().size, found.size)
+        assertEquals(emptyList(), search { messy }.suggest("   "))
+        assertEquals(1, requests.size)
+    }
 }
