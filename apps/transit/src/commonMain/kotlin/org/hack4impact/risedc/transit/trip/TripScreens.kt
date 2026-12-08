@@ -19,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -62,6 +62,7 @@ import org.hack4impact.risedc.core.ui.theme.RiseNavy
 import org.hack4impact.risedc.core.ui.theme.RiseSlate
 import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
+import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.ic_board
 import org.hack4impact.risedc.transit.resources.ic_bus
@@ -115,7 +116,8 @@ fun TripStepScreen(
     onHelp: () -> Unit,
 ) {
     val session = koinInject<TripSession>()
-    val active by session.active.collectAsState()
+    // Only while this screen is in front: with Help open on top, a step change waits until it's closed.
+    val active by session.active.collectAsStateWithLifecycle()
     val current = active
 
     LaunchedEffect(current == null, current?.progress?.stepIndex, current?.progress?.phase == Phase.ARRIVED) {
@@ -167,9 +169,11 @@ private fun StepContent(
     DisposableEffect(progress.stepIndex, progress.phase) { onDispose { speaker.stop() } }
     val walkEnd = (active.trip.steps[progress.stepIndex] as? TripStep.Walk)?.end
     val walkFrom = progress.here.takeIf { progress.positionKnown }
+    val own = rememberPhoto(active.trip.coverPhoto)
 
     TripStepScaffold(
         destination = active.trip.name,
+        picture = own,
         heading = view.heading,
         headingIcon = painterResource(view.icon.drawable),
         line = taggedLine(view.line, view.tag),
@@ -221,7 +225,8 @@ private val LegKind.icon
 @Composable
 private fun taggedLine(line: String, tag: LineTag?): AnnotatedString {
     // The tag ends the phrase, so take the last match.
-    val at = tag?.let { line.lastIndexOf(it.text) } ?: -1
+    // The first time it appears: a route can also be part of the words after it ("Bus 10 to 10th St").
+    val at = tag?.let { line.indexOf(it.text) } ?: -1
     if (tag == null || at < 0) return AnnotatedString(line)
     val (background, text) = when (tag) {
         is LineTag.Rail ->
@@ -308,7 +313,7 @@ private fun DrawScope.drawRing(fraction: Float, colors: RingColors) {
 /** The caption with its first number in [color]. */
 private fun numberInColor(caption: String, color: Color): AnnotatedString = buildAnnotatedString {
     append(caption)
-    Regex("\\d+").find(caption)?.range?.let { addStyle(SpanStyle(color = color), it.first, it.last + 1) }
+    Regex("""\d+(:\d\d)?""").find(caption)?.range?.let { addStyle(SpanStyle(color = color), it.first, it.last + 1) }
 }
 
 /** The circle's picture. The words carry the meaning, so it has no description of its own. */
@@ -377,4 +382,6 @@ private fun TripStep.endsAt(): LatLng? = when (this) {
     is TripStep.WaitRail -> station.position
     is TripStep.RideBus -> stops.last().position
     is TripStep.RideRail -> stops.last().position
+    is TripStep.WaitOther -> stop.position
+    is TripStep.RideOther -> exitAt.position
 }

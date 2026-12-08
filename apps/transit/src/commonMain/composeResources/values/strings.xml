@@ -1,10 +1,21 @@
 <resources>
     <!-- Home -->
-    <string name="home_search">Search</string>
     <string name="home_search_or_address">Search or type an address</string>
     <string name="home_rise_logo">RISE</string>
     <string name="home_no_saved_places">No places yet. Ask staff to add one.</string>
     <string name="home_no_matches">No places match your search.</string>
+    <string name="home_addresses">Addresses</string>
+    <string name="home_addresses_credit">© OpenStreetMap contributors</string>
+    <string name="home_photo_guidance">Photograph the place only, with no people in it.</string>
+    <string name="home_take_photo">Take photo</string>
+    <string name="home_choose_photo">Choose photo</string>
+    <string name="home_remove_photo">Remove photo</string>
+    <string name="home_photo_failed">Couldn’t add that photo. Try another.</string>
+    <string name="home_addresses_searching">Looking up addresses…</string>
+    <string name="home_addresses_none">No addresses match.</string>
+    <string name="home_addresses_failed">Can’t look up addresses right now.</string>
+    <string name="home_addresses_unavailable">Address search isn’t available in this version.</string>
+    <string name="home_route_credit">Directions: Transitous</string>
     <string name="home_back_to_places">Back to places</string>
     <string name="home_start">Start</string>
     <string name="home_keep_going">Keep going</string>

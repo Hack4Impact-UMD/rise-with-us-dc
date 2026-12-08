@@ -13,10 +13,12 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlin.math.abs
 
 private const val FULL_TURN = 360.0
 private const val MATRIX_SIZE = 9
 private const val HEADING_ERROR_INDEX = 4
+private val UPRIGHT_RADIANS = Math.toRadians(60.0)
 
 internal class AndroidHeadingProvider(context: Context) : HeadingProvider {
     private val context = context.applicationContext
@@ -38,13 +40,23 @@ internal class AndroidHeadingProvider(context: Context) : HeadingProvider {
         var calibrated = true
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (!calibrated || !closeEnough(event)) {
+                // The reading's own accuracy too: onAccuracyChanged isn't guaranteed to come first.
+                val unreliable = event.accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE ||
+                    event.accuracy == SensorManager.SENSOR_STATUS_NO_CONTACT
+                if (!calibrated || unreliable || !closeEnough(event)) {
                     trySend(null)
                     return
                 }
                 SensorManager.getRotationMatrixFromVector(rotation, event.values)
                 remapForScreen(screen, rotation, remapped)
                 SensorManager.getOrientation(remapped, orientation)
+                // Held upright to read (a steep pitch), the top of the screen points at the sky and its heading
+                // swings; the back of the phone (where the person faces) is steady. Portrait only: the usual way.
+                val upright = abs(orientation[1]) > UPRIGHT_RADIANS
+                if (upright && (screen?.rotation ?: Surface.ROTATION_0) == Surface.ROTATION_0) {
+                    SensorManager.remapCoordinateSystem(rotation, SensorManager.AXIS_X, SensorManager.AXIS_Z, remapped)
+                    SensorManager.getOrientation(remapped, orientation)
+                }
                 val magnetic = Math.toDegrees(orientation[0].toDouble())
                 trySend(((magnetic + declination) % FULL_TURN + FULL_TURN) % FULL_TURN)
             }

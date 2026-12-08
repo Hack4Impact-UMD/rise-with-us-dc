@@ -59,6 +59,9 @@ fun practiceTrack(trip: Trip): List<TimedEvent> {
                 }
             }
             is TripStep.RideRail -> track.ride(step.stops.map { it.position!! }, RAIL_MPS)
+            // No arrivals for these: the ride starts when the vehicle pulls away.
+            is TripStep.WaitOther -> track.moveTo(step.stop.position, WALK_MPS).stay(WAIT_BEFORE_ARRIVAL_MILLIS)
+            is TripStep.RideOther -> track.ride(step.path, BUS_MPS)
         }
     }
     val fixes = track.build().filterNot { signalLost?.contains(it.timeMillis) == true }

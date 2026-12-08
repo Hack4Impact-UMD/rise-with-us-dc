@@ -25,7 +25,6 @@ import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.transit.NearestStation
 import org.hack4impact.risedc.core.data.transit.StationRepository
 import org.hack4impact.risedc.core.data.transit.StationsUnavailableException
-import org.hack4impact.risedc.core.data.transit.hasRoutesKey
 import org.hack4impact.risedc.transit.speech.ReadAloudDemo
 import org.koin.compose.koinInject
 import kotlin.coroutines.cancellation.CancellationException
@@ -131,8 +130,7 @@ private fun LocationResult.describe(): String = when (this) {
 @Composable
 private fun RouteModePicker(planner: DevRoutePlanner = koinInject()) {
     val mode by planner.mode.collectAsState()
-    val sample = if (hasRoutesKey) "" else " (sample times and the practice trip: no Routes key)"
-    Text("Trip summary and planning: ${mode.label}$sample")
+    Text("Trip summary and planning: ${mode.label}")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         DevRouteMode.entries.forEach { option ->
             FilterChip(

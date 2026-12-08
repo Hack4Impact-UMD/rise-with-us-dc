@@ -12,6 +12,11 @@ class TripStore private constructor(private val store: SettingsJsonStore<Trip>) 
     constructor(settings: Settings, json: Json) :
         this(SettingsJsonStore(settings, "trips.v1", json, Trip.serializer(), Trip::id))
 
+    /** Deletes every planned trip except [keep] (the one "Keep going" points at), in one write. */
+    suspend fun deletePlanned(keep: String?) = store.edit { trips ->
+        trips.filterNot { it.source == TripSource.AD_HOC && it.id != keep }
+    }
+
     /**
      * Keeps [trip] as the planned trip on this device, removing any planned before it except [keep] (the trip a
      * "Keep going" checkpoint points at, if any), in one write. Saved (staff) trips stay. A planned trip's first

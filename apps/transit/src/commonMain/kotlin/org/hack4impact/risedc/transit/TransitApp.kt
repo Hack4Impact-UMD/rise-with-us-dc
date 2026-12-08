@@ -1,28 +1,34 @@
 package org.hack4impact.risedc.transit
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import org.hack4impact.risedc.core.common.di.initKoin
 import org.hack4impact.risedc.core.data.di.dataModule
-import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
-import org.hack4impact.risedc.core.data.transit.FakeRoutePlanner
+import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.data.model.TripStep
 import org.hack4impact.risedc.core.data.transit.PlaceSource
+import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
-import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable
-import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 import org.hack4impact.risedc.core.data.transit.RoutesPlannerFactory
 import org.hack4impact.risedc.core.data.transit.TransitArrivals
-import org.hack4impact.risedc.core.data.transit.TripPlanResult
 import org.hack4impact.risedc.core.data.transit.TripPlanner
 import org.hack4impact.risedc.core.data.transit.TripStore
 import org.hack4impact.risedc.core.ui.theme.RiseTheme
 import org.hack4impact.risedc.transit.dev.DevRoutePlanner
 import org.hack4impact.risedc.transit.dev.DevTripPlanner
-import org.hack4impact.risedc.transit.dev.PracticeTripPlanner
 import org.hack4impact.risedc.transit.home.HomeViewModel
 import org.hack4impact.risedc.transit.navigation.TransitNavHost
+import org.hack4impact.risedc.transit.photos.PlacePhotoStore
+import org.hack4impact.risedc.transit.photos.placePhotoStore
 import org.hack4impact.risedc.transit.trip.PlanTripViewModel
 import org.hack4impact.risedc.transit.trip.TripSession
 import org.hack4impact.risedc.transit.trip.forStep
+import org.koin.compose.koinInject
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
@@ -37,37 +43,41 @@ import kotlin.uuid.Uuid
  */
 @Composable
 fun TransitApp(staffMode: Boolean = false) {
+    val startup = koinInject<TransitStartup>()
+    var ready by remember { mutableStateOf(startup.done) }
+    // Once per app start, however often this screen is recreated, and before Home (a moment: it's all local), so
+    // an expired "Keep going" never shows and nothing made on Home can be cleaned up by mistake.
+    LaunchedEffect(Unit) {
+        startup.runOnce()
+        ready = true
+    }
     RiseTheme {
-        TransitNavHost(staffMode = staffMode)
+        if (ready) TransitNavHost(staffMode = staffMode)
     }
 }
 
 /**
  * Transit-only bindings (ViewModels, repositories). Register them here.
  *
- * @param debugBuild binds the Dev page's route switcher, and sample trip times and the practice trip when the
- *   build has no Google Routes key. A release build without a key says it can't check or plan instead.
+ * @param debugBuild binds the Dev page's route switcher (debug builds only open the Dev page).
  */
 @OptIn(ExperimentalUuidApi::class)
 fun transitModule(debugBuild: Boolean) = module {
     single { PlaceSource(get()) }
-    single {
-        val noKey = if (debugBuild) FakeRoutePlanner() else RoutePlanner { _, _ -> Unavailable(Reason.NoKey) }
-        // Only the Dev page changes its mode, and only debug builds can open the Dev page.
-        DevRoutePlanner(CachedRoutePlanner(get<RoutesPlannerFactory>().planner(whenNoKey = noKey)))
-    }
-    single<RoutePlanner> { get<DevRoutePlanner>() }
+    single<PlacePhotoStore> { placePhotoStore() }
+    single { TransitStartup(get(), get(), get(), get()) }
+    // One Transitous planner behind both: Home's summary plans the trip, and Start reuses it. Only the Dev page
+    // changes the mode, and only debug builds can open it.
+    single { DevRoutePlanner(get<RoutesPlannerFactory>().planner()) }
+    single<RoutePlanner> { if (debugBuild) get<DevRoutePlanner>() else get<RoutesPlannerFactory>().planner() }
     single<TripPlanner> {
-        val noKey = if (debugBuild) {
-            PracticeTripPlanner(newId = { Uuid.random().toString() })
-        } else {
-            TripPlanner { _, _ -> TripPlanResult.Unavailable(TripPlanResult.Unavailable.Reason.NoKey) }
-        }
-        DevTripPlanner(get<RoutesPlannerFactory>().tripPlanner(whenNoKey = noKey), get<DevRoutePlanner>().mode)
+        val planner = get<RoutesPlannerFactory>().tripPlanner()
+        if (debugBuild) DevTripPlanner(planner, get<DevRoutePlanner>().mode) else planner
     }
-    viewModel { (placeId: String?) ->
+    viewModel { (placeId: String?, unsaved: Place?) ->
         PlanTripViewModel(
             placeId = placeId,
+            unsaved = unsaved,
             places = get(),
             location = get(),
             planner = get(),
@@ -82,6 +92,16 @@ fun transitModule(debugBuild: Boolean) = module {
             location = get(),
             routes = get(),
             newId = { Uuid.random().toString() },
+            search = get<RoutesPlannerFactory>().placeSearch(),
+            // Adding places isn't restricted: everyone can search addresses.
+            findAddresses = true,
+            photos = get(),
+            photoInUse = { ref ->
+                get<TripStore>().observeAll().first().any { trip ->
+                    trip.coverPhoto == ref || trip.steps.any { (it as? TripStep.Walk)?.photo == ref }
+                } ||
+                    get<PlaceStore>().observeAll().first().any { it.photo == ref }
+            },
         )
     }
     single {

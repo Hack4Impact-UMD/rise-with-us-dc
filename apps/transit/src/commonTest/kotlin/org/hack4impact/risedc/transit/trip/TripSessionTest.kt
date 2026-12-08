@@ -227,4 +227,31 @@ class TripSessionTest {
         session.askToLeave(false)
         assertFalse(session.active.value?.confirmingLeave == true)
     }
+
+    @Test
+    fun anotherAgencysWaitAsksNoOneForArrivals() = runTest {
+        var asked = 0
+        val stop = org.hack4impact.risedc.core.data.model.TransitStop("Stop", first)
+        val trip = Trip(
+            "other",
+            "Other",
+            listOf(
+                TripStep.WaitOther(stop, "70", org.hack4impact.risedc.core.data.model.Vehicle.BUS),
+                TripStep.RideOther(
+                    stop,
+                    org.hack4impact.risedc.core.data.model.TransitStop("End", second),
+                    listOf(first, second),
+                    org.hack4impact.risedc.core.data.model.Vehicle.BUS,
+                ),
+            ),
+            TripSource.AD_HOC,
+        )
+        val session = TripSession(location, checkpoints, {
+            asked++
+            null
+        }, { testScheduler.currentTime }, backgroundScope)
+        session.start(trip, checkpoint = null)
+        advanceTimeBy(90_000)
+        assertEquals(0, asked)
+    }
 }

@@ -12,7 +12,7 @@ The wiki repo sits next to this one: `../rise-dc-wiki/wiki/`. Read the feature p
 apps/<app>/              KMP module: all screens + navigation, iOS framework, web entry point
 apps/<app>/androidApp/   thin Android application wrapper (AGP 9 keeps it separate)
 core/ui/                 RiseTheme, shared composables
-core/data/               models, repositories, Ktor clients for WMATA, Google Routes, Gemini
+core/data/               models, repositories, Ktor clients for WMATA, Transitous, Photon, Gemini
 core/common/             DI bootstrap (initKoin), expect/actual platform services
 iosApp/<App>/            Xcode wrappers (open in Xcode on macOS)
 build-logic/             convention plugins: risedc.kmp.library, .compose, .kmp.app, .android.app, .quality
@@ -37,6 +37,6 @@ iOS: open `iosApp/Recipes/iosApp.xcodeproj` (or Transit) in Xcode on macOS and r
 
 ## Rules
 
-- API keys come from `local.properties` (or CI secrets) through BuildKonfig; never commit or print one. External APIs (Gemini, Google Routes, WMATA) are called from `core/data` (decision 0008).
+- API keys come from `local.properties` (or CI secrets) through BuildKonfig; never commit or print one. External APIs are called from `core/data` (decision 0008): Gemini and WMATA (keys); Transitous for trip planning and Photon for address search (no keys, open data; decision 0015). Transitous's policy: a User-Agent naming the app and a contact, a visible link to its sources, open-source and non-commercial use only, and a word with them before heavy use (~720 plans a day). Credit OpenStreetMap wherever its data shows.
 - No participant names, photos, health or behavior details anywhere: code, fixtures, screenshots, commits.
 - Accessibility rules in `../rise-dc-wiki/wiki/client/design-rules.md` are decisions, not suggestions.

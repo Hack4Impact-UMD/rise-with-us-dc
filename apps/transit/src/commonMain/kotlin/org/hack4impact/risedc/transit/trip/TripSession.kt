@@ -1,5 +1,6 @@
 package org.hack4impact.risedc.transit.trip
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -16,9 +17,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
@@ -104,10 +105,13 @@ class TripSession(
         mutableActive.value = ActiveTrip(trip, progress)
         save()
         job = scope.launch {
+            // Only while the app is visible: no reason to wake every second in the background.
             val ticks = launch {
-                while (isActive) {
-                    delay(TICK_MILLIS)
-                    handle(TripEvent.Tick(now()))
+                inForeground.collectLatest { visible ->
+                    while (visible) {
+                        delay(TICK_MILLIS)
+                        handle(TripEvent.Tick(now()))
+                    }
                 }
             }
             val arrivals = launch { followArrivals() }
@@ -119,6 +123,12 @@ class TripSession(
                         .onCompletion { cause -> if (cause == null) emit(Located.Ended) }
                 } else {
                     emptyFlow()
+                }
+            }.onEach { located ->
+                // Updates ended without saying why: still stop following, and say so rather than go quiet.
+                if (located is Located.Ended && mutableActive.value?.locationProblem == null) {
+                    val unknown = LocationResult.Unavailable(LocationResult.Unavailable.Reason.TimedOut)
+                    mutableActive.update { it?.copy(locationProblem = unknown) }
                 }
             }.takeWhile { it is Located.Result }.collect { located ->
                 val result = (located as Located.Result).result
@@ -202,9 +212,9 @@ class TripSession(
         combine(mutableActive.map { it?.waitingAt() }, inForeground) { index, visible -> index?.takeIf { visible } }
             .distinctUntilChanged().collectLatest { index ->
                 mutableActive.update { it?.copy(nextArrival = null) }
-                val step = index?.let { mutableActive.value?.trip?.steps?.get(it) } ?: return@collectLatest
+                val step = index?.let { mutableActive.value?.trip?.steps?.getOrNull(it) } ?: return@collectLatest
                 while (true) {
-                    val result = arrivalsFor(step) as? ArrivalsResult.Arrivals
+                    val result = arrivalsOrNull(step) as? ArrivalsResult.Arrivals
                     val next = result?.list?.firstOrNull()
                     mutableActive.update { it?.copy(nextArrival = next) }
                     // A stale answer can still show its minutes, but it doesn't move the step on.
@@ -214,6 +224,16 @@ class TripSession(
                     delay(ARRIVALS_EVERY_MILLIS)
                 }
             }
+    }
+
+    // Arrivals only help: a failure there must not stop following the trip.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun arrivalsOrNull(step: TripStep): ArrivalsResult? = try {
+        arrivalsFor(step)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private fun handle(event: TripEvent) {
@@ -243,9 +263,9 @@ class TripSession(
     }
 }
 
+// Waits with live arrivals: not another agency's (WaitOther), which WMATA doesn't know.
 private fun ActiveTrip.waitingAt() = progress.stepIndex.takeIf {
-    progress.phase == Phase.WAIT ||
-        progress.phase == Phase.BOARD
+    (progress.phase == Phase.WAIT || progress.phase == Phase.BOARD) && trip.steps[it] !is TripStep.WaitOther
 }
 
 private fun ActiveTrip.practiceArrival() = when (progress.phase) {
