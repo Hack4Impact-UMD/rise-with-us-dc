@@ -14,7 +14,9 @@ import org.hack4impact.risedc.core.data.network.RiseJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class GeminiClientTest {
     @Test
@@ -72,14 +74,29 @@ class GeminiClientTest {
         }
     }
 
-    private suspend fun withClient(status: HttpStatusCode, body: String, test: suspend (GeminiClient) -> Unit) {
+    @Test
+    fun aDebugLogGetsTheStatusAndTheWholeReply() = runTest {
+        val log = SnapDebugLog()
+        val body = """{"error": {"code": 400, "message": "API key not valid"}}"""
+        withClient(HttpStatusCode.BadRequest, body, log) { it.generate(photo, policy) }
+        assertTrue("400" in log.text)
+        assertTrue(body in log.text)
+        assertFalse("test-key" in log.text)
+    }
+
+    private suspend fun withClient(
+        status: HttpStatusCode,
+        body: String,
+        log: SnapDebugLog? = null,
+        test: suspend (GeminiClient) -> Unit,
+    ) {
         val http =
             HttpClient(MockEngine { respond(body, status, headersOf(HttpHeaders.ContentType, "application/json")) }) {
                 expectSuccess = true // The transport must override the shared client's setting.
                 install(ContentNegotiation) { json(RiseJson) }
             }
         try {
-            test(HttpGeminiClient(http, "test-key"))
+            test(HttpGeminiClient(http, "test-key", log = log))
         } finally {
             http.close()
         }

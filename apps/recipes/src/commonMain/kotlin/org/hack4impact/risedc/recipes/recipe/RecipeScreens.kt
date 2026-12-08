@@ -38,6 +38,7 @@ import org.hack4impact.risedc.recipes.resources.ic_arrow_left
 import org.hack4impact.risedc.recipes.resources.ic_arrow_right
 import org.hack4impact.risedc.recipes.resources.ic_utensils
 import org.hack4impact.risedc.recipes.resources.ic_warning
+import org.hack4impact.risedc.recipes.resources.recipe_cook_with_staff
 import org.hack4impact.risedc.recipes.resources.recipe_cooking_instructions
 import org.hack4impact.risedc.recipes.resources.recipe_finish
 import org.hack4impact.risedc.recipes.resources.recipe_have_it
@@ -62,7 +63,8 @@ import org.hack4impact.risedc.core.ui.resources.ic_check as coreCheck
  * then the kitchenware, each ticked off with one tap. Cooking Instructions is grey until everything is
  * ticked, then orange. It is never a dead end: tapped early it says to tick everything first, and a
  * second tap goes on anyway (someone missing an item can carry on with staff). A recipe left part way
- * through offers Keep cooking above the tiles, so Cooking Instructions stays where it always is.
+ * through offers Keep cooking above the tiles, so Cooking Instructions stays where it always is. An unfinished
+ * Snap & Cook recipe shows the cook-with-staff banner first.
  */
 @Composable
 fun RecipeChecklistScreen(
@@ -96,6 +98,10 @@ fun RecipeChecklistScreen(
                     modifier = modifier,
                 )
             }
+            Spacer(Modifier.height(20.dp))
+        }
+        if (state.showCookWithStaff) {
+            CookWithStaffBanner()
             Spacer(Modifier.height(20.dp))
         }
         state.keepCookingStep?.let { step ->
@@ -245,6 +251,39 @@ private fun SafetyBadges(labels: List<String>) {
                 )
             }
         }
+    }
+}
+
+/**
+ * The Snap & Cook guardrail on a generated recipe until it's been finished once: "Cook this with staff the first
+ * time.", in the safety badges' white on orange with their warning sign. It can't be dismissed and isn't read aloud
+ * by the app; screen readers reach it right after the title. Figma has no frame for it (gap G3).
+ */
+@Composable
+private fun CookWithStaffBanner() {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.primary, RoundedCornerShape(4.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(Res.drawable.ic_warning),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = colors.onPrimary,
+        )
+        Spacer(Modifier.size(12.dp))
+        Text(
+            stringResource(Res.string.recipe_cook_with_staff),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onPrimary,
+        )
     }
 }
 

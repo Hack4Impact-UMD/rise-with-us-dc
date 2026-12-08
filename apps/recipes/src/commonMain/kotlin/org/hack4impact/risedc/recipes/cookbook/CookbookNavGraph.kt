@@ -25,6 +25,7 @@ import org.koin.compose.viewmodel.koinViewModel
  *   draft can't be saved twice. Both draft screens watch for the save, so the draft still closes if the
  *   user went back to the first screen while it was writing. Back from the first screen discards the draft.
  * - Tapping a recipe opens it in the existing recipe flow ([RecipesRoute.GetReady]); no Gemini call.
+ * - A recipe's three dots offer Delete, which asks first, then removes it everywhere; the screen stays.
  * - Every tap goes through [ifResumed], so a double tap can't navigate twice.
  */
 fun NavGraphBuilder.cookbookGraph(navController: NavController) {
@@ -39,6 +40,9 @@ fun NavGraphBuilder.cookbookGraph(navController: NavController) {
             onBack = back(entry),
             onAddNew = { entry.ifResumed { navController.navigate(RecipesRoute.CustomRecipeDraft) } },
             onOpen = { recipeId -> entry.ifResumed { navController.navigate(RecipesRoute.GetReady(recipeId)) } },
+            onRequestDelete = viewModel::requestDelete,
+            onConfirmDelete = viewModel::confirmDelete,
+            onCancelDelete = viewModel::cancelDelete,
             navBar = navBar,
         )
     }

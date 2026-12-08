@@ -4,6 +4,10 @@ plugins {
 
 kotlin {
     sourceSets {
+        commonMain.dependencies {
+            // System back on the Snap screen, which steps back through its own states first.
+            implementation(libs.navigationevent.compose)
+        }
         commonTest.dependencies {
             // In-memory Settings for ViewModel tests against the real stores.
             implementation(libs.multiplatform.settings)

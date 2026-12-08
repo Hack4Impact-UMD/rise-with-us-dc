@@ -107,6 +107,76 @@ class SnapAndCookTest {
     }
 
     @Test
+    fun toastTheFoodAndButterKnivesAreNotFlagged() {
+        val validator = RecipeValidator(policy.copy(allowedTools = setOf("spoon", "toaster", "butter knife", "knife")))
+        listOf(
+            "Put the toast on the plate.",
+            "Spread jelly on the toast.",
+            "Put the banana slices on top of the toast.",
+            "Spread jam on a toast with the butter knife.",
+        ).forEach {
+            val case = recipe.copy(steps = listOf(step(it)))
+            assertTrue(validator.accepts(case), "$it: ${validator.rejections(case)}")
+        }
+        listOf(
+            "Toast 1 slice of bread.",
+            "Put the bread in the toaster.",
+            "Then toast the bread.",
+            "Eat the toasted bread.",
+            "Spread jam with the knife.",
+        ).forEach { assertFalse(validator.accepts(recipe.copy(steps = listOf(step(it)))), it) }
+    }
+
+    @Test
+    fun debugRejectionsAreEmptyExactlyWhenTheValidatorAccepts() {
+        val validator = RecipeValidator(policy.copy(allowedTools = setOf("spoon", "knife", "microwave")))
+        val cases = listOf(
+            recipe,
+            recipe.copy(title = ""),
+            recipe.copy(title = "x".repeat(SnapPrompt.MAX_TITLE_LENGTH + 1)),
+            recipe.copy(minutes = 0),
+            recipe.copy(servings = 0),
+            recipe.copy(ingredients = emptyList()),
+            recipe.copy(ingredients = listOf(recipe.ingredients.single().copy(name = "peanut butter"))),
+            recipe.copy(ingredients = listOf(recipe.ingredients.single().copy(amount = "some"))),
+            recipe.copy(utensils = tools("oven")),
+            recipe.copy(utensils = emptyList()),
+            recipe.copy(steps = emptyList()),
+            recipe.copy(steps = listOf(step("Microwave the beans."))),
+            recipe.copy(steps = listOf(step("Microwave the beans.", "HOT"))),
+            recipe.copy(steps = listOf(step("Chop the beans."))),
+            recipe.copy(steps = listOf(step("Mix.", "LOUD"))),
+            recipe.copy(steps = listOf(GeneratedStep("Mix.", ingredients = listOf("rice")))),
+        )
+        cases.forEach { case ->
+            assertEquals(validator.accepts(case), validator.rejections(case).isEmpty(), "for $case")
+        }
+        assertTrue(validator.rejections(recipe.copy(utensils = tools("oven"))).any { "oven" in it })
+    }
+
+    @Test
+    fun aDebugLogRecordsEachAttemptAndWhyRecipesWereRejected() = runTest {
+        val log = SnapDebugLog()
+        val rejected = recipe.copy(utensils = tools("oven"))
+        val service = GeminiSnapAndCook(
+            client = GeminiClient { _, _ -> GeminiReply.Success(GeneratedReply(true, listOf(rejected))) },
+            budget = budget(),
+            policy = policy,
+            hasKey = true,
+            prepare = { PreparedPhoto(byteArrayOf(1), "image/jpeg") },
+            log = log,
+        )
+        assertEquals(SnapResult.Failed(FailureReason.INVALID_REPLY), service.recipesFrom(byteArrayOf(1)))
+        assertTrue("Attempt 2" in log.text)
+        assertTrue("tool \"oven\" isn't allowed" in log.text)
+        assertTrue("Result: Failed" in log.text)
+
+        // Each request starts a fresh log.
+        service.recipesFrom(byteArrayOf(1))
+        assertEquals(1, Regex("Attempt 1").findAll(log.text).count())
+    }
+
+    @Test
     fun rawMeatFishAndEggsAreRejectedWithoutFlaggingOtherFood() {
         val validator = RecipeValidator(policy)
         val ingredient = recipe.ingredients.single()

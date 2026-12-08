@@ -12,9 +12,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.common.speech.Speaker
 import org.hack4impact.risedc.core.data.model.Recipe
+import org.hack4impact.risedc.core.data.model.RecipeSource
+import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.recipes.CookingProgressStore
 import org.hack4impact.risedc.core.data.recipes.RecipeLookup
 import org.hack4impact.risedc.core.data.recipes.RecipePreferencesStore
+import org.hack4impact.risedc.recipes.snap.GeneratedRecipes
 import kotlin.time.Clock
 
 /**
@@ -33,6 +36,7 @@ class RecipeViewModel(
     private val preferences: RecipePreferencesStore,
     private val speaker: Speaker,
     private val clock: Clock,
+    private val generated: GeneratedRecipes,
 ) : ViewModel() {
     private val _state = MutableStateFlow<RecipePageState>(RecipePageState.Loading)
     val state: StateFlow<RecipePageState> = _state.asStateFlow()
@@ -50,7 +54,10 @@ class RecipeViewModel(
     init {
         viewModelScope.launch {
             val recipe = runCatching { lookup.recipes(listOf(recipeId)).firstOrNull() }.getOrNull()
-            _state.value = recipe?.let { RecipePageState.Ready(it) } ?: RecipePageState.Missing
+            _state.value = recipe?.let {
+                // Fixed for this visit: Finish doesn't make the banner vanish under the participant.
+                RecipePageState.Ready(it, showCookWithStaff = it.needsStaffTheFirstTime())
+            } ?: RecipePageState.Missing
             if (recipe != null) {
                 // Live, so it follows the steps; a recipe left on its first step just starts again.
                 val laterSteps = 1..recipe.steps.lastIndex
@@ -108,8 +115,15 @@ class RecipeViewModel(
         speakingStep = null
     }
 
-    /** Finish: the recipe is done, so there is nothing to keep cooking. */
-    fun finish() = persist { progress.clearProgress() }
+    /**
+     * Finish: the recipe is done, so there is nothing to keep cooking. An unsaved Snap & Cook recipe is marked
+     * finished, which takes its cook-with-staff banner away and lets Snap ask whether to save it; other recipes
+     * aren't affected.
+     */
+    fun finish() {
+        generated.markFinished(recipeId)
+        persist { progress.clearProgress() }
+    }
 
     /** Saving outlives this ViewModel: Finish closes the recipe (and clears it) straight away. */
     private fun persist(save: suspend () -> Unit) {
@@ -121,6 +135,12 @@ class RecipeViewModel(
 
     private fun Set<ChecklistItem>.toggle(item: ChecklistItem) = if (item in this) this - item else this + item
 }
+
+/**
+ * A Snap & Cook recipe not yet cooked to the end on this device: the guardrail banner says to cook it with staff
+ * ([RecipeStatus.PUBLISHED] on a generated recipe means "finished once"; proposed decision 0016).
+ */
+internal fun Recipe.needsStaffTheFirstTime() = source == RecipeSource.GENERATED && status != RecipeStatus.PUBLISHED
 
 /** An ingredient or utensil on the checklist, by its place in the recipe (two can share a name). */
 data class ChecklistItem(val kind: Kind, val index: Int) {
@@ -135,13 +155,15 @@ sealed interface RecipePageState {
 
     /**
      * [earlyTap]: Cooking Instructions was tapped before everything was ticked. [keepCookingStep]: the
-     * step this recipe was left on, if it was left past the first one.
+     * step this recipe was left on, if it was left past the first one. [showCookWithStaff]: the "cook this with
+     * staff the first time" banner, decided when the recipe loads.
      */
     data class Ready(
         val recipe: Recipe,
         val ticked: Set<ChecklistItem> = emptySet(),
         val earlyTap: Boolean = false,
         val keepCookingStep: Int? = null,
+        val showCookWithStaff: Boolean = false,
     ) : RecipePageState {
         val items: List<ChecklistItem>
             get() = recipe.ingredients.indices.map { ChecklistItem(ChecklistItem.Kind.Ingredient, it) } +

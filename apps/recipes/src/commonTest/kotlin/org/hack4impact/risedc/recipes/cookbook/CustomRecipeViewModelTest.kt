@@ -6,9 +6,9 @@ import kotlinx.coroutines.test.runTest
 import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
-import org.hack4impact.risedc.core.data.recipes.customRecipes
 import org.hack4impact.risedc.core.data.recipes.lookup
 import org.hack4impact.risedc.core.data.recipes.publishedMeals
+import org.hack4impact.risedc.core.data.recipes.savedRecipes
 import org.hack4impact.risedc.recipes.groceries.MainDispatcherTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -175,7 +175,7 @@ class CustomRecipeViewModelTest : MainDispatcherTest() {
         val saved = reopened.get("custom-1")!!
         assertEquals("Banana toast", saved.title)
         assertEquals(RecipeSource.COOKBOOK, saved.source)
-        assertEquals(listOf("custom-1"), reopened.customRecipes().observeCustom().first().map { it.id })
+        assertEquals(listOf("custom-1"), reopened.savedRecipes().observeSaved().first().map { it.id })
     }
 
     @Test
