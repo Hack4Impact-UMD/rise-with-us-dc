@@ -39,7 +39,7 @@ class BundledRecipesDraftTest : MainDispatcherTest() {
         val items = vm.state.first { !it.loading }.items
 
         assertEquals(
-            listOf("Bread", "Jelly", "Yogurt", "Granola", "Berries", "Cereal", "Milk", "Bananas", "Cheese", "Crackers"),
+            listOf("Bread", "Jelly", "Yogurt", "Granola", "Berries", "Cereal", "Milk", "Crackers", "Cheese slices"),
             items.map { it.name },
         )
     }

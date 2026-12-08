@@ -1,6 +1,8 @@
 package org.hack4impact.risedc.core.data.storage
 
 import com.russhwolf.settings.MapSettings
+import com.russhwolf.settings.Settings
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -13,12 +15,25 @@ import org.hack4impact.risedc.core.data.network.RiseJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SettingsJsonValueTest {
     @Serializable
     private data class Counter(val count: Int = 0)
 
-    private val settings = MapSettings()
+    private val backing = MapSettings()
+    private var afterWrite: () -> Unit = {}
+    private val settings = object : Settings by backing {
+        override fun putString(key: String, value: String) {
+            backing.putString(key, value)
+            afterWrite()
+        }
+
+        override fun remove(key: String) {
+            backing.remove(key)
+            afterWrite()
+        }
+    }
 
     private fun newValue() = SettingsJsonValue(settings, KEY, RiseJson, Counter.serializer(), Counter())
 
@@ -45,6 +60,40 @@ class SettingsJsonValueTest {
         assertEquals(Counter(), newValue().get())
         settings.putString(KEY, """{"count":"many"}""")
         assertEquals(Counter(), newValue().get())
+    }
+
+    @Test
+    fun unreadableJsonIsBackedUpBeforeTheNextSave() = runTest {
+        settings.putString(KEY, "{not valid json")
+        val value = newValue()
+        assertEquals(Counter(), value.get())
+        value.set(Counter(1))
+        assertEquals("{not valid json", settings.getStringOrNull("$KEY.unreadable"))
+
+        settings.putString(KEY, """{"count":"many"}""")
+        assertEquals(Counter(), newValue().get())
+        assertEquals("{not valid json", settings.getStringOrNull("$KEY.unreadable"))
+        assertEquals("""{"count":"many"}""", settings.getStringOrNull("$KEY.unreadable.2"))
+    }
+
+    @Test
+    fun cancellationAfterWriteKeepsMemoryAndStorageTogether() = runTest {
+        val value = newOptional()
+        value.set(Counter(1))
+        val writer: Job = launch { value.set(Counter(2)) }
+        afterWrite = { writer.cancel() }
+        writer.join()
+        assertTrue(writer.isCancelled)
+        assertEquals(Counter(2), value.get())
+        assertEquals(Counter(2), newOptional().get())
+
+        val clearer: Job = launch { value.clear() }
+        afterWrite = { clearer.cancel() }
+        clearer.join()
+        afterWrite = {}
+        assertTrue(clearer.isCancelled)
+        assertNull(value.get())
+        assertNull(newOptional().get())
     }
 
     @Test

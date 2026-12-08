@@ -1,5 +1,6 @@
 package org.hack4impact.risedc.recipes.recipe
 
+import androidx.lifecycle.ViewModelStore
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -36,8 +37,10 @@ class RecipeViewModelTest : MainDispatcherTest() {
         ),
         source = RecipeSource.COOKBOOK,
     )
-    private val lookup = RecipeLookup { ids -> listOf(toast).filter { it.id in ids } }
-    private val progress = CookingProgressStore(MapSettings(), RiseJson)
+    private val oneStep = toast.copy(id = "one-step", steps = toast.steps.take(1))
+    private val lookup = RecipeLookup { ids -> listOf(toast, oneStep).filter { it.id in ids } }
+    private val settings = MapSettings()
+    private val progress = CookingProgressStore(settings, RiseJson)
     private val preferences = RecipePreferencesStore(MapSettings(), RiseJson)
     private val speaker = FakeSpeaker()
 
@@ -45,10 +48,10 @@ class RecipeViewModelTest : MainDispatcherTest() {
         RecipeViewModel(recipeId, lookup, progress, preferences, speaker, clock)
 
     /** A ViewModel with the recipe loaded and both stores read, so reading aloud starts straight away. */
-    private suspend fun loaded(): RecipeViewModel {
+    private suspend fun loaded(recipeId: String = "toast"): RecipeViewModel {
         preferences.getPreferences()
         progress.getProgress()
-        return viewModel().also { ready(it) }
+        return viewModel(recipeId).also { ready(it) }
     }
 
     /** Runs [block] on a [loaded] ViewModel, then waits for the steps it saved, which finish off the main thread. */
@@ -137,8 +140,9 @@ class RecipeViewModelTest : MainDispatcherTest() {
     @Test
     fun theSameStepShownAgainIsNotReadAgainButGoingBackToOneIs() = cooking { vm ->
         vm.showStep(1, emptyList())
+        speaker.finishAll()
         vm.hideStep(1)
-        vm.showStep(1, emptyList()) // rotated, or back from another app
+        vm.showStep(1, emptyList()) // rotated, or back from another app, after it was read in full
         assertEquals(1, speaker.spoken.size)
 
         vm.showStep(2, emptyList())
@@ -150,6 +154,40 @@ class RecipeViewModelTest : MainDispatcherTest() {
         assertTrue(vm.startCooking()) // Back to the checklist, then Cooking Instructions
         vm.showStep(0, emptyList())
         assertEquals(5, speaker.spoken.size)
+    }
+
+    @Test
+    fun aStepCutOffPartWayIsReadAgainFromTheStart() = cooking { vm ->
+        vm.showStep(1, emptyList())
+        vm.hideStep(1) // paused or rotated mid-sentence
+        vm.showStep(1, emptyList())
+        assertEquals(List(2) { "Spread the jelly on the toast." }, speaker.spoken)
+        assertEquals(1, speaker.playing)
+    }
+
+    @Test
+    fun clearingTheViewModelStopsSpeech() = runTest {
+        val store = ViewModelStore()
+        store.put("recipe", loaded())
+        val vm = store["recipe"] as RecipeViewModel
+        vm.showStep(0, emptyList())
+        assertEquals(1, speaker.playing)
+
+        store.clear() // the checklist left the back stack
+        assertEquals(0, speaker.playing)
+        progress.getProgress()
+    }
+
+    @Test
+    fun finishClearsTheSavedStep() = runTest {
+        progress.saveProgress("toast", 2)
+        val vm = loaded()
+        assertEquals(2, ready(vm).keepCookingStep)
+
+        vm.finish()
+        assertNull(progress.observeProgress().first { it == null })
+        assertNull(ready(vm).keepCookingStep)
+        assertNull(CookingProgressStore(settings, RiseJson).getProgress()) // gone from storage, not just memory
     }
 
     @Test
@@ -175,5 +213,11 @@ class RecipeViewModelTest : MainDispatcherTest() {
 
         progress.saveProgress("toast", 2)
         assertEquals(2, ready(loaded()).keepCookingStep)
+
+        progress.saveProgress("toast", 3)
+        assertNull(ready(loaded()).keepCookingStep) // past its last step (the recipe changed)
+
+        progress.saveProgress("one-step", 1)
+        assertNull(ready(loaded("one-step")).keepCookingStep) // a one-step recipe has no later step
     }
 }

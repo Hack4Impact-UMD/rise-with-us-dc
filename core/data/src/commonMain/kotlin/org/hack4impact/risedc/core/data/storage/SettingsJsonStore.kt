@@ -97,7 +97,7 @@ internal class SettingsJsonStore<T>(
                 json.parseToJsonElement(raw).jsonArray
             } catch (ignored: IllegalArgumentException) {
                 // Not a JSON array at all, so nothing can be kept entry by entry: back up the whole thing.
-                backUp(raw)
+                settings.backUpUnreadable(key, raw)
                 return
             }
         val items = mutableListOf<T>()
@@ -112,12 +112,15 @@ internal class SettingsJsonStore<T>(
         state.value = items
         unreadable = skipped
     }
+}
 
-    // Each distinct unreadable copy gets its own key, so a later one never replaces an earlier one.
-    private fun backUp(raw: String) {
-        val backupKey = generateSequence(1) { it + 1 }
-            .map { n -> if (n == 1) "$key.unreadable" else "$key.unreadable.$n" }
-            .first { settings.getStringOrNull(it).let { existing -> existing == null || existing == raw } }
-        settings.putString(backupKey, raw)
-    }
+/**
+ * Keeps saved data this version can't read under `<key>.unreadable`, so the next save doesn't lose it.
+ * Each distinct unreadable copy gets its own key, so a later one never replaces an earlier one.
+ */
+internal fun Settings.backUpUnreadable(key: String, raw: String) {
+    val backupKey = generateSequence(1) { it + 1 }
+        .map { n -> if (n == 1) "$key.unreadable" else "$key.unreadable.$n" }
+        .first { getStringOrNull(it).let { existing -> existing == null || existing == raw } }
+    putString(backupKey, raw)
 }

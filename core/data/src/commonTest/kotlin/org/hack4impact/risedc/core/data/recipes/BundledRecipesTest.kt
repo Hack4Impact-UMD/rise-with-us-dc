@@ -86,6 +86,34 @@ class BundledRecipesTest {
     }
 
     @Test
+    fun cerealAndCheeseAndCrackersAreAsTheCookbookHasThem() {
+        val cereal = BundledRecipes.bowlOfCereal
+        assertEquals(5, cereal.minutes)
+        assertEquals(listOf("Cereal", "Milk", "Berries"), cereal.ingredients.map { it.name })
+        assertEquals(listOf("Bowl", "Spoon"), cereal.utensils.map { it.name })
+        assertEquals(
+            listOf("Pour cereal into bowl", "Pour milk into bowl", "Add berries or toppings (optional)"),
+            cereal.steps.map { it.instruction },
+        )
+
+        val cheese = BundledRecipes.cheeseAndCrackers
+        assertEquals(5, cheese.minutes)
+        assertEquals(listOf("Crackers", "Cheese slices"), cheese.ingredients.map { it.name })
+        assertEquals(listOf("Container"), cheese.utensils.map { it.name })
+        assertEquals(
+            listOf(
+                "Take off container lid",
+                "Put cracker inside",
+                "Put cheese slice inside",
+                "Alternate crackers and cheese until container is full",
+                "Put on container lid",
+            ),
+            cheese.steps.map { it.instruction },
+        )
+        assertTrue(cheese.steps.all { it.safety.isEmpty() })
+    }
+
+    @Test
     fun addingBothRecipesGivesEveryIngredientOnce() {
         val list =
             GroceryList(id = "list")

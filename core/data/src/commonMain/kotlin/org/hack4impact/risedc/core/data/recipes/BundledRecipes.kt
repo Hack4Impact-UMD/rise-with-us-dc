@@ -27,8 +27,8 @@ object BundledRecipes {
     private val berries = Ingredient("Berries", "1 box", imageId = "111", storeSection = StoreSection.PRODUCE)
     private val cereal = Ingredient("Cereal", "1 box", imageId = "R18", storeSection = StoreSection.PANTRY)
     private val milk = Ingredient("Milk", "1 carton", imageId = "308", storeSection = StoreSection.DAIRY_AND_EGGS)
-    private val bananas = Ingredient("Bananas", "1 bunch", imageId = "108", storeSection = StoreSection.PRODUCE)
-    private val cheese = Ingredient("Cheese", "1 block", imageId = "327", storeSection = StoreSection.DAIRY_AND_EGGS)
+    private val cheeseSlices =
+        Ingredient("Cheese slices", "1 pack", imageId = "R07", storeSection = StoreSection.DAIRY_AND_EGGS)
     private val crackers =
         Ingredient("Crackers", "1 box", imageId = "R25", storeSection = StoreSection.SNACKS_AND_DRINKS)
 
@@ -38,6 +38,7 @@ object BundledRecipes {
     private val spoon = Utensil("Spoon", "K45")
     private val cup = Utensil("Cup", "K43")
     private val bowl = Utensil("Bowl", "K42")
+    private val container = Utensil("Container", "K49")
 
     val toastJelly =
         Recipe(
@@ -119,37 +120,32 @@ object BundledRecipes {
     val bowlOfCereal =
         Recipe(
             id = "bundled-bowl-of-cereal",
-            title = "Bowl of cereal",
+            title = "Cereal",
             mealTypes = listOf(MealType.BREAKFAST),
-            minutes = 3,
+            minutes = 5,
             servings = 1,
             imageId = "D06",
-            ingredients = listOf(cereal, milk, bananas),
+            ingredients = listOf(cereal, milk, berries),
             utensils = listOf(bowl, spoon),
             steps =
             listOf(
                 RecipeStep(
-                    "Pour cereal into the bowl",
+                    "Pour cereal into bowl",
                     imageId = "STEP05",
                     ingredients = items(cereal),
                     utensils = items(bowl),
                 ),
                 RecipeStep(
-                    "Pour milk into the bowl",
+                    "Pour milk into bowl",
                     imageId = "STEP05",
                     ingredients = items(milk),
                     utensils = items(bowl),
                 ),
                 RecipeStep(
-                    "Peel a banana",
-                    imageId = "STEP08",
-                    ingredients = items(bananas),
-                ),
-                RecipeStep(
-                    "Put banana slices on top of the cereal",
+                    "Add berries or toppings (optional)",
                     imageId = "STEP18",
-                    ingredients = items(bananas),
-                    utensils = items(bowl, spoon),
+                    ingredients = items(berries),
+                    utensils = items(bowl),
                 ),
             ),
             source = RecipeSource.COOKBOOK,
@@ -164,28 +160,37 @@ object BundledRecipes {
             minutes = 5,
             servings = 1,
             imageId = "D18",
-            ingredients = listOf(cheese, crackers),
-            utensils = listOf(plate, knife),
+            ingredients = listOf(crackers, cheeseSlices),
+            utensils = listOf(container),
             steps =
             listOf(
                 RecipeStep(
-                    "Cut cheese into slices with the knife",
-                    imageId = "STEP07",
-                    ingredients = items(cheese),
-                    utensils = items(knife),
-                    safety = listOf(SHARP),
+                    "Take off container lid",
+                    imageId = "STEP14",
+                    utensils = items(container),
                 ),
                 RecipeStep(
-                    "Put crackers on the plate",
-                    imageId = "STEP01",
-                    ingredients = items(crackers),
-                    utensils = items(plate),
-                ),
-                RecipeStep(
-                    "Put cheese slices on top of the crackers",
+                    "Put cracker inside",
                     imageId = "STEP18",
-                    ingredients = items(cheese, crackers),
-                    utensils = items(plate),
+                    ingredients = items(crackers),
+                    utensils = items(container),
+                ),
+                RecipeStep(
+                    "Put cheese slice inside",
+                    imageId = "STEP18",
+                    ingredients = items(cheeseSlices),
+                    utensils = items(container),
+                ),
+                RecipeStep(
+                    "Alternate crackers and cheese until container is full",
+                    imageId = "STEP18",
+                    ingredients = items(crackers, cheeseSlices),
+                    utensils = items(container),
+                ),
+                RecipeStep(
+                    "Put on container lid",
+                    imageId = "STEP15",
+                    utensils = items(container),
                 ),
             ),
             source = RecipeSource.COOKBOOK,
@@ -194,9 +199,8 @@ object BundledRecipes {
 
     val all: List<Recipe> = listOf(toastJelly, yogurtParfait, bowlOfCereal, cheeseAndCrackers)
 
-    /** Safety tags for heat and sharp steps, as Snap & Cook tags them. */
+    /** Safety tag for heat steps, as Snap & Cook tags them. */
     private const val HOT = "HOT"
-    private const val SHARP = "SHARP"
 
     private fun items(vararg ingredients: Ingredient) = ingredients.map { StepItem(it.name, it.imageId) }
 

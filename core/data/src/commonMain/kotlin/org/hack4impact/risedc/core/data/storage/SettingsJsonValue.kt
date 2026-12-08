@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * Saves one value as a JSON string under [key]; [default] when nothing is saved or the saved JSON can't be read.
+ * Saved JSON this version can't read is backed up first, as [SettingsJsonStore] does (`<key>.unreadable`).
  * For an optional value pass a nullable serializer (`serializer.nullable`) and a null default.
  */
 internal class SettingsJsonValue<T>(
@@ -45,8 +46,11 @@ internal class SettingsJsonValue<T>(
     suspend fun update(transform: (T) -> T): T = mutex.withLock {
         loadIfNeeded()
         val updated = transform(state.value)
-        withContext(Dispatchers.Default) { settings.putString(key, json.encodeToString(serializer, updated)) }
-        state.value = updated
+        withContext(Dispatchers.Default) {
+            settings.putString(key, json.encodeToString(serializer, updated))
+            // Keep memory in sync if cancellation follows the write.
+            state.value = updated
+        }
         updated
     }
 
@@ -54,8 +58,10 @@ internal class SettingsJsonValue<T>(
     suspend fun clear() {
         mutex.withLock {
             loadIfNeeded()
-            withContext(Dispatchers.Default) { settings.remove(key) }
-            state.value = default
+            withContext(Dispatchers.Default) {
+                settings.remove(key)
+                state.value = default
+            }
         }
     }
 
@@ -72,6 +78,7 @@ internal class SettingsJsonValue<T>(
             json.decodeFromString(serializer, raw)
         } catch (ignored: IllegalArgumentException) {
             // SerializationException is an IllegalArgumentException: bad JSON or an old shape.
+            settings.backUpUnreadable(key, raw)
             default
         }
     }

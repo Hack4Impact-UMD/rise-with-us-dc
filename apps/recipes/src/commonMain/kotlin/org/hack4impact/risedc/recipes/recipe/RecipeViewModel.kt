@@ -41,7 +41,10 @@ class RecipeViewModel(
     private var speakingStep: Int? = null
     private var speech: Job? = null
 
-    /** The step last read, so coming back to the same screen (after rotation, say) doesn't read it again. */
+    /**
+     * The step last read, so coming back to the same screen (after rotation, say) doesn't read it again.
+     * Cleared when that step's speech is cut off, so it is read again in full.
+     */
     private var readStep: Int? = null
 
     init {
@@ -93,9 +96,13 @@ class RecipeViewModel(
         }
     }
 
-    /** Step [step] left the screen: stops its speech (cancelling stops only that request), not another step's. */
+    /**
+     * Step [step] left the screen: stops its speech (cancelling stops only that request), not another step's.
+     * Speech cut off part-way is forgotten, so the step is read again from the start when it comes back.
+     */
     fun hideStep(step: Int) {
         if (speakingStep != step) return
+        if (speech?.isActive == true && readStep == step) readStep = null
         speech?.cancel()
         speech = null
         speakingStep = null
