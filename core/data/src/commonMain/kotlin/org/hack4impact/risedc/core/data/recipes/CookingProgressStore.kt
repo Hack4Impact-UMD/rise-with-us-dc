@@ -23,6 +23,14 @@ class CookingProgressStore(settings: Settings, json: Json) {
         value.clear()
     }
 
+    /**
+     * Clears the saved progress only if it is still for [recipeId] (that recipe was deleted, or is gone), in one step,
+     * so progress saved for another recipe in the meantime survives.
+     */
+    suspend fun clearProgressIf(recipeId: String) {
+        value.clearIf { it?.recipeId == recipeId }
+    }
+
     private companion object {
         const val KEY = "cooking_progress.v1"
     }

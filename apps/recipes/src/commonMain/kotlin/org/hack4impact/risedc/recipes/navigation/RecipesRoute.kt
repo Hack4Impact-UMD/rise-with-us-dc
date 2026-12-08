@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /**
  * Every screen in the Recipes app (spec: Screens). Participant flow:
  *   Home → Library → GetReady → Cook(step 0..n); Finish on the last step closes the recipe
- *   Home → Snap → WhatISee → PickAMeal → GetReady
+ *   Home → Snap → GetReady → Cook → Snap (Snap & Cook: Finish returns to Snap, which asks to save the recipe)
  *   Home → GroceriesHome → GroceryDraft[GroceryEdit → GroceryQuantities] → ShoppingList
  *   Home → Cookbook → CustomRecipeDraft[CustomRecipeInfo → CustomRecipeSteps]; Cookbook → GetReady
  * Staff: StaffHome → StaffEditor / ApprovalQueue / StaffSettings
@@ -46,14 +46,12 @@ sealed interface RecipesRoute {
     @Serializable
     data class Cook(val recipeId: String, val step: Int) : RecipesRoute
 
+    /**
+     * Snap & Cook ("Create Recipe"): take a photo, pick one of Gemini's recipes, and after cooking it, save it or
+     * not. One route; its states live in its ViewModel.
+     */
     @Serializable
     data object Snap : RecipesRoute
-
-    @Serializable
-    data object WhatISee : RecipesRoute
-
-    @Serializable
-    data object PickAMeal : RecipesRoute
 
     /** Groceries screen 1: Use Last-Made List, or tick Meals to Make and Edit List. */
     @Serializable

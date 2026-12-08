@@ -1,10 +1,7 @@
 package org.hack4impact.risedc.transit.photos
 
 import io.github.vinceglb.filekit.FileKit
-import io.github.vinceglb.filekit.ImageFormat
 import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.cacheDir
-import io.github.vinceglb.filekit.compressImage
 import io.github.vinceglb.filekit.createDirectories
 import io.github.vinceglb.filekit.delete
 import io.github.vinceglb.filekit.div
@@ -20,17 +17,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.data.model.PhotoRef
+import org.hack4impact.risedc.core.ui.camera.clearCameraFolder
+import org.hack4impact.risedc.core.ui.camera.readDownscaled
 import platform.Foundation.NSURLIsExcludedFromBackupKey
+import kotlin.time.Duration.Companion.minutes
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 private const val FOLDER = "place-photos"
-private const val MAX_SIZE_PX = 1024
-private const val QUALITY = 85
 
 /**
- * Photos in the app's private files folder, as JPEGs at most 1024 px on a side; the copy has no EXIF (no
- * location). Files are read and written off the main thread. Untested: this can only be built on macOS.
+ * Photos in the app's private files folder, as JPEGs at most 1024 px on a side, resized by the shared camera's
+ * [readDownscaled] (no EXIF, so no location). Files are read and written off the main thread. Untested: this can
+ * only be built on macOS.
  */
 internal object FilePlacePhotoStore : PlacePhotoStore {
     override val canKeep = true
@@ -39,19 +38,15 @@ internal object FilePlacePhotoStore : PlacePhotoStore {
 
     @OptIn(ExperimentalUuidApi::class, ExperimentalForeignApi::class)
     override suspend fun keep(picked: PlatformFile, temporary: Boolean): PhotoRef? = withContext(Dispatchers.IO) {
-        try {
-            orNull {
-                val bytes = FileKit.compressImage(picked, ImageFormat.JPEG, QUALITY, MAX_SIZE_PX, MAX_SIZE_PX)
-                folder.createDirectories()
-                // Kept on this device (places may be backed up; their photos needn't be). Best effort.
-                folder.nsUrl.setResourceValue(true, forKey = NSURLIsExcludedFromBackupKey, error = null)
-                val name = "${Uuid.random()}.jpg"
-                (folder / name).write(bytes)
-                PhotoRef("$FOLDER/$name")
-            }
-        } finally {
-            // The camera's own full-size file isn't kept.
-            if (temporary) orNull { picked.delete(mustExist = false) }
+        // Only the camera's own full-size file is deleted; a gallery pick never is.
+        val bytes = picked.readDownscaled(deleteAfter = temporary) ?: return@withContext null
+        orNull {
+            folder.createDirectories()
+            // Kept on this device (places may be backed up; their photos needn't be). Best effort.
+            folder.nsUrl.setResourceValue(true, forKey = NSURLIsExcludedFromBackupKey, error = null)
+            val name = "${Uuid.random()}.jpg"
+            (folder / name).write(bytes)
+            PhotoRef("$FOLDER/$name")
         }
     }
 
@@ -69,15 +64,14 @@ internal object FilePlacePhotoStore : PlacePhotoStore {
             orNull {
                 if (folder.exists()) folder.list().filter { it.name !in names }.forEach { it.delete(mustExist = false) }
             }
-            orNull {
-                cameraFolder().let { if (it.exists()) it.list().forEach { file -> file.delete(mustExist = false) } }
-            }
         }
+        // Left by a camera capture the app was closed during.
+        clearCameraFolder(olderThan = CAMERA_LEFTOVER_AGE)
     }
 }
 
-/** Where the camera writes before a photo is resized and kept; emptied after each capture and at app start. */
-internal fun cameraFolder() = FileKit.cacheDir / "camera"
+/** A camera file older than this at app start is a leftover; a newer one may still be on its way in. */
+internal val CAMERA_LEFTOVER_AGE = 10.minutes
 
 private fun fileOf(ref: PhotoRef) = fileName(ref)?.let { FileKit.filesDir / FOLDER / it }
 

@@ -112,12 +112,17 @@ fun NavController.navigateToTab(route: RecipesRoute) = navigate(route) {
 }
 
 /**
- * What a tab tap does. The cart goes back to an open Groceries Home (keeping its meal ticks) if
- * there is one, and drops whatever was above it.
+ * What a tab tap does. The camera goes back to an open Snap (keeping its recipes) and the cart to an open
+ * Groceries Home (keeping its meal ticks) if there is one, dropping whatever was above it.
  */
 fun NavController.onRecipesTab(tab: RecipesTab) {
     when (tab) {
-        RecipesTab.Snap -> navigateToTab(RecipesRoute.Snap)
+        // Back to an open Snap as it is (its results, or the save question); a fresh one otherwise.
+        RecipesTab.Snap -> when {
+            currentBackStackEntry?.destination?.hasRoute<RecipesRoute.Snap>() == true -> Unit
+            popBackStack<RecipesRoute.Snap>(inclusive = false) -> Unit
+            else -> navigateToTab(RecipesRoute.Snap)
+        }
         RecipesTab.Recipes -> navigateToTab(RecipesRoute.Library)
         RecipesTab.Groceries -> when {
             currentBackStackEntry?.destination?.hasRoute<RecipesRoute.GroceriesHome>() == true -> Unit

@@ -18,10 +18,10 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import org.hack4impact.risedc.core.data.model.Place
+import org.hack4impact.risedc.core.ui.camera.rememberCamera
 import org.hack4impact.risedc.core.ui.components.PictureWell
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
-import org.hack4impact.risedc.transit.photos.rememberCamera
 import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_choose_photo

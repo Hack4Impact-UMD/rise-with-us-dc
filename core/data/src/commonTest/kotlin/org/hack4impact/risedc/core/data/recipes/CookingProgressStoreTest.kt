@@ -37,4 +37,16 @@ class CookingProgressStoreTest {
         settings.putString("cooking_progress.v1", "{not valid json")
         assertNull(newStore().getProgress())
     }
+
+    @Test
+    fun clearProgressIfClearsOnlyThatRecipesProgress() = runTest {
+        val store = newStore()
+        store.saveProgress(recipeId = "other", stepIndex = 1)
+        store.clearProgressIf("gone")
+        assertEquals("other", newStore().getProgress()?.recipeId)
+
+        store.clearProgressIf("other")
+        assertNull(store.getProgress())
+        assertNull(newStore().getProgress())
+    }
 }

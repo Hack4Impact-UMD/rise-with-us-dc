@@ -1,6 +1,5 @@
 package org.hack4impact.risedc.transit.photos
 
-import androidx.compose.runtime.Composable
 import io.github.vinceglb.filekit.PlatformFile
 import org.hack4impact.risedc.core.data.model.PhotoRef
 
@@ -18,6 +17,3 @@ private object NoPlacePhotos : PlacePhotoStore {
 }
 
 internal actual fun placePhotoStore(): PlacePhotoStore = NoPlacePhotos
-
-@Composable
-internal actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)? = null

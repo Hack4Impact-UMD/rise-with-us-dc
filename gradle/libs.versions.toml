@@ -27,6 +27,8 @@ navigationevent = "1.1.0"
 # Transit Home map on Android: MapLibre with OpenFreeMap tiles, no key (task 19).
 maplibre = "13.8.0"
 multiplatformSettings = "1.3.0"
+# Android host tests that need real Android classes (the camera's image decoding in core/ui).
+robolectric = "4.18.1"
 playServicesLocation = "21.4.0"
 
 [libraries]
@@ -67,6 +69,7 @@ ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatformSettings" }
 multiplatform-settings-no-arg = { module = "com.russhwolf:multiplatform-settings-no-arg", version.ref = "multiplatformSettings" }
 multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-test", version.ref = "multiplatformSettings" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 
 # Gradle plugins, used as dependencies of build-logic/.

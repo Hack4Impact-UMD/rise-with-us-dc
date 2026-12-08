@@ -18,7 +18,7 @@ interface PlacePhotoStore {
 
     /**
      * A resized copy of [picked] (camera or file), kept for good; null if it couldn't be read or written.
-     * [temporary] is the camera's own file, deleted afterwards either way.
+     * [temporary] is the camera's own file, deleted afterwards either way; a picked file (false) is never deleted.
      */
     suspend fun keep(picked: PlatformFile, temporary: Boolean = false): PhotoRef?
 
@@ -32,13 +32,6 @@ interface PlacePhotoStore {
 
 /** This platform's store. */
 internal expect fun placePhotoStore(): PlacePhotoStore
-
-/**
- * Opens the camera, calling [onPhoto] with the picture taken (a temporary file) or [onError] if it couldn't open;
- * null where there is no camera (the browser).
- */
-@Composable
-internal expect fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)?
 
 /** The photo [ref] points at, ready to draw, or null while loading, when missing, or when [ref] is null. */
 @Composable

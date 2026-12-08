@@ -20,6 +20,11 @@ kotlin {
             implementation(libs.multiplatform.settings)
             implementation(libs.multiplatform.settings.test)
         }
+        getByName("androidHostTest").dependencies {
+            // Real Android file handling for the place photo store's tests.
+            implementation(libs.robolectric)
+            implementation(libs.junit)
+        }
     }
 }
 

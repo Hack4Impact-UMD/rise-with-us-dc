@@ -7,6 +7,7 @@ import kotlinx.coroutines.test.runTest
 import org.hack4impact.risedc.core.data.model.Ingredient
 import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeSource
+import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.model.RecipeStep
 import org.hack4impact.risedc.core.data.model.Utensil
 import org.hack4impact.risedc.core.data.network.RiseJson
@@ -16,6 +17,8 @@ import org.hack4impact.risedc.core.data.recipes.RecipePreferencesStore
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.clock
 import org.hack4impact.risedc.recipes.groceries.MainDispatcherTest
 import org.hack4impact.risedc.recipes.recipe.ChecklistItem.Kind
+import org.hack4impact.risedc.recipes.snap.GeneratedRecipes
+import org.hack4impact.risedc.recipes.snap.withGenerated
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,8 +47,10 @@ class RecipeViewModelTest : MainDispatcherTest() {
     private val preferences = RecipePreferencesStore(MapSettings(), RiseJson)
     private val speaker = FakeSpeaker()
 
+    private val generated = GeneratedRecipes()
+
     private fun viewModel(recipeId: String = "toast") =
-        RecipeViewModel(recipeId, lookup, progress, preferences, speaker, clock)
+        RecipeViewModel(recipeId, lookup.withGenerated(generated), progress, preferences, speaker, clock, generated)
 
     /** A ViewModel with the recipe loaded and both stores read, so reading aloud starts straight away. */
     private suspend fun loaded(recipeId: String = "toast"): RecipeViewModel {
@@ -219,5 +224,40 @@ class RecipeViewModelTest : MainDispatcherTest() {
 
         progress.saveProgress("one-step", 1)
         assertNull(ready(loaded("one-step")).keepCookingStep) // a one-step recipe has no later step
+    }
+
+    @Test
+    fun anUnfinishedGeneratedRecipeShowsTheBannerUntilItsFinished() = runTest {
+        val snapped = toast.copy(id = "snapped", source = RecipeSource.GENERATED, status = RecipeStatus.PENDING)
+        generated.replace(emptySet(), listOf(snapped))
+        val vm = viewModel("snapped")
+        assertTrue(ready(vm).showCookWithStaff)
+
+        vm.finish()
+        assertTrue(ready(vm).showCookWithStaff) // fixed for this visit
+        assertFalse(ready(viewModel("snapped")).showCookWithStaff) // opened again
+        progress.getProgress()
+    }
+
+    @Test
+    fun cookbookAndSavedRecipesNeverShowTheBanner() = runTest {
+        assertFalse(ready(viewModel()).showCookWithStaff) // bundled / handwritten
+        val finishedOnce = toast.copy(id = "saved", source = RecipeSource.GENERATED, status = RecipeStatus.PUBLISHED)
+        generated.replace(emptySet(), listOf(finishedOnce))
+        assertFalse(ready(viewModel("saved")).showCookWithStaff)
+        val draft = toast.copy(id = "draft", status = RecipeStatus.DRAFT)
+        generated.replace(emptySet(), listOf(draft))
+        assertFalse(ready(viewModel("draft")).showCookWithStaff)
+    }
+
+    @Test
+    fun finishOnACookbookRecipeLeavesSnapsRecipesAlone() = runTest {
+        val snapped = toast.copy(id = "snapped", source = RecipeSource.GENERATED, status = RecipeStatus.PENDING)
+        generated.replace(emptySet(), listOf(snapped))
+        val vm = viewModel()
+        ready(vm)
+        vm.finish()
+        assertFalse(generated.entries.value.getValue("snapped").finished)
+        progress.getProgress()
     }
 }

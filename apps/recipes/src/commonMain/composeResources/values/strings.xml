@@ -66,6 +66,12 @@
     <string name="cookbook_add_new">Add New Recipe</string>
     <string name="cookbook_current_recipes">Current Recipes</string>
     <string name="cookbook_empty">No recipes yet. Tap Add New Recipe to write one.</string>
+    <!-- Each recipe's three dots (designer note 497:2178), and deleting (the Groceries Delete Pop-Up pattern) -->
+    <string name="cookbook_options">Options for %1$s</string>
+    <string name="cookbook_delete">Delete</string>
+    <string name="cookbook_delete_title">Delete Recipe</string>
+    <string name="cookbook_delete_confirm">Delete %1$s?</string>
+    <string name="cookbook_cancel">Cancel</string>
 
     <!-- Custom recipes: Add Recipe (both screens) -->
     <string name="add_recipe_title">Add Recipe</string>
@@ -145,9 +151,40 @@
     <string name="recipe_keep_cooking">Keep cooking (Step %1$d)</string>
     <string name="recipe_safety_hot">Hot — be careful</string>
     <string name="recipe_safety_sharp">Sharp — be careful</string>
+    <!-- Snap & Cook guardrail banner on a generated recipe, until it has been finished once (D4) -->
+    <string name="recipe_cook_with_staff">Cook this with staff the first time.</string>
 
     <!-- Recipes list (task 17, Figma 1:68) -->
     <string name="recipes_title">Recipes</string>
     <string name="recipes_empty">No recipes yet.</string>
     <string name="recipes_load_failed">The recipes didn’t load. Go back and try again.</string>
+    <!-- Snap & Cook: the Snap screen (task 22). Title from the Home card (D8). -->
+    <string name="snap_title">Create Recipe</string>
+    <!-- [1a] Ready -->
+    <string name="snap_heading">Take a photo of your food</string>
+    <string name="snap_body">Put your food on the table. Then take one photo.</string>
+    <string name="snap_take_photo">Take Photo</string>
+    <!-- [1b] Working -->
+    <string name="snap_working">Making recipes. This takes about half a minute.</string>
+    <!-- [1d] Results -->
+    <string name="snap_pick">Pick a recipe</string>
+    <string name="snap_take_another">Take Another Photo</string>
+    <!-- [1e] Ask to save, after Finish -->
+    <string name="snap_save_question">Save this recipe?</string>
+    <string name="snap_save_where">Find it later in Recipes.</string>
+    <string name="snap_save_yes">Save Recipe</string>
+    <string name="snap_save_no">Don’t Save</string>
+    <!-- [1c] Errors: one message, one button -->
+    <string name="snap_try_again">Try Again</string>
+    <string name="snap_go_recipes">Go to Recipes</string>
+    <string name="snap_err_no_food">No food found in this photo.</string>
+    <string name="snap_err_no_recipe">Couldn’t make a recipe from this photo.</string>
+    <string name="snap_err_slow">This took too long.</string>
+    <string name="snap_err_offline">No internet connection.</string>
+    <string name="snap_err_busy">Too busy right now.</string>
+    <string name="snap_err_broken">Something went wrong.</string>
+    <string name="snap_err_limit">No more photos today.</string>
+    <string name="snap_err_off">Recipes from photos aren’t ready yet.</string>
+    <string name="snap_err_no_camera">No camera found.</string>
+    <string name="snap_err_camera">The camera didn’t open.</string>
 </resources>

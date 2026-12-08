@@ -65,6 +65,20 @@ internal class SettingsJsonValue<T>(
         }
     }
 
+    /**
+     * Removes the saved value only if [predicate] holds for it, checked and removed in one step under the lock, so a
+     * value saved meanwhile is never removed by mistake. True if it was removed.
+     */
+    suspend fun clearIf(predicate: (T) -> Boolean): Boolean = mutex.withLock {
+        loadIfNeeded()
+        if (!predicate(state.value)) return@withLock false
+        withContext(Dispatchers.Default) {
+            settings.remove(key)
+            state.value = default
+        }
+        true
+    }
+
     // Called with the mutex held. Reading and decoding happen off the caller's (often the UI) thread.
     private suspend fun loadIfNeeded() {
         if (loaded) return

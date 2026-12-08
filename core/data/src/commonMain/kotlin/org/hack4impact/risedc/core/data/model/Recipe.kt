@@ -77,6 +77,10 @@ enum class MealType { BREAKFAST, LUNCH, DINNER, SNACK, DESSERT }
 @Serializable
 enum class RecipeSource { COOKBOOK, GENERATED }
 
-/** Review state of a recipe. */
+/**
+ * Review state of a recipe. On a [RecipeSource.GENERATED] (Snap & Cook) recipe, [PUBLISHED] means "finished once on
+ * this device": Finish sets it, which takes the cook-with-staff banner away, and only a finished generated recipe can
+ * be saved. There is no staff approval step (proposed decision 0016).
+ */
 @Serializable
 enum class RecipeStatus { DRAFT, PENDING, PUBLISHED }

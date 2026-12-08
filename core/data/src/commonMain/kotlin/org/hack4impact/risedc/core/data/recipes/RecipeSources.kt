@@ -22,8 +22,9 @@ fun interface RecipeLookup {
 
 /**
  * [MealSource] over [bundled] (in cookbook order) followed by the saved recipes. Only
- * [RecipeStatus.PUBLISHED] ones are meals (not drafts or pending Snap & Cook). A saved recipe with a
- * bundled recipe's id is left out: the bundled one wins.
+ * [RecipeStatus.PUBLISHED] ones are meals (not drafts or pending Snap & Cook). A saved Snap & Cook recipe is
+ * always published (finished once, then saved by the participant: proposed decision 0016), so it is a meal too. A
+ * saved recipe with a bundled recipe's id is left out: the bundled one wins.
  */
 fun RecipeStore.publishedMeals(bundled: List<Recipe> = BundledRecipes.all): MealSource {
     val bundledIds = bundled.map { it.id }.toSet()
@@ -34,19 +35,22 @@ fun RecipeStore.publishedMeals(bundled: List<Recipe> = BundledRecipes.all): Meal
     }
 }
 
-/** The custom (handwritten) recipes saved on this device, in the order they were added (decision 0012). */
-fun interface CustomRecipeSource {
-    fun observeCustom(): Flow<List<Recipe>>
+/**
+ * The recipes saved on this device, in the order they were added: handwritten ones (decision 0012) and Snap & Cook
+ * recipes the participant chose to save. Edit Cookbook lists them, and anyone can delete them there (D9).
+ */
+fun interface SavedRecipeSource {
+    fun observeSaved(): Flow<List<Recipe>>
 }
 
 /**
- * [CustomRecipeSource] over the saved recipes: the [RecipeSource.COOKBOOK] ones that aren't [bundled].
- * Snap & Cook's recipes are [RecipeSource.GENERATED], so they aren't listed.
+ * [SavedRecipeSource] over the saved recipes that aren't [bundled]: [RecipeSource.COOKBOOK] (handwritten) and
+ * [RecipeSource.GENERATED] (saved from Snap & Cook) alike.
  */
-fun RecipeStore.customRecipes(bundled: List<Recipe> = BundledRecipes.all): CustomRecipeSource {
+fun RecipeStore.savedRecipes(bundled: List<Recipe> = BundledRecipes.all): SavedRecipeSource {
     val bundledIds = bundled.map { it.id }.toSet()
-    return CustomRecipeSource {
-        observeAll().map { saved -> saved.filter { it.source == RecipeSource.COOKBOOK && it.id !in bundledIds } }
+    return SavedRecipeSource {
+        observeAll().map { saved -> saved.filter { it.id !in bundledIds } }
     }
 }
 
