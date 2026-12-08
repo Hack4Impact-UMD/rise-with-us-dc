@@ -24,3 +24,6 @@ node_modules/
 .env
 .env.*
 .secret.local
+
+# Python bytecode from scripts/step-templates.py
+__pycache__/
