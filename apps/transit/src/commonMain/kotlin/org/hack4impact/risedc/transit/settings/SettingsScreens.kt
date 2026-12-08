@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,7 +23,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -44,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.vinceglb.filekit.PlatformFile
-import org.hack4impact.risedc.core.data.model.MealType
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.ui.components.BackButton
@@ -65,18 +61,11 @@ import org.hack4impact.risedc.transit.resources.home_addresses_searching
 import org.hack4impact.risedc.transit.resources.home_addresses_unavailable
 import org.hack4impact.risedc.transit.resources.home_try_again
 import org.hack4impact.risedc.transit.resources.ic_edit
-import org.hack4impact.risedc.transit.resources.meal_breakfast
-import org.hack4impact.risedc.transit.resources.meal_dessert
-import org.hack4impact.risedc.transit.resources.meal_dinner
-import org.hack4impact.risedc.transit.resources.meal_lunch
-import org.hack4impact.risedc.transit.resources.meal_snack
 import org.hack4impact.risedc.transit.resources.settings_add
 import org.hack4impact.risedc.transit.resources.settings_address
 import org.hack4impact.risedc.transit.resources.settings_address_pick
 import org.hack4impact.risedc.transit.resources.settings_edit_heading
 import org.hack4impact.risedc.transit.resources.settings_edit_place
-import org.hack4impact.risedc.transit.resources.settings_meal_none
-import org.hack4impact.risedc.transit.resources.settings_meal_type
 import org.hack4impact.risedc.transit.resources.settings_missing
 import org.hack4impact.risedc.transit.resources.settings_name
 import org.hack4impact.risedc.transit.resources.settings_none
@@ -178,7 +167,6 @@ private fun PinnedRow(place: Place, onClick: () -> Unit) {
 class EditPlaceActions(
     val onBack: () -> Unit,
     val onName: (String) -> Unit,
-    val onMealType: (MealType?) -> Unit,
     val onAddress: (String) -> Unit,
     val onSearchAddress: () -> Unit,
     val onPickAddress: (PlaceSuggestion) -> Unit,
@@ -191,9 +179,8 @@ class EditPlaceActions(
 )
 
 /**
- * Add Location / Edit Location (Figma "Add Pinned Location", form): title, meal type, address and photo, then
- * Add Location (or Save Changes). Meal type is optional, as in the design. Its choices are buttons rather than the
- * design's dropdown, which would be a popup (design rule 3).
+ * Add Location / Edit Location (Figma "Add Pinned Location", form): title, address and photo, then Add Location
+ * (or Save Changes). The design's Meal Type is left out until it has a use.
  */
 @Composable
 fun EditPlaceScreen(isNew: Boolean, state: EditPlaceState, actions: EditPlaceActions) {
@@ -212,7 +199,6 @@ fun EditPlaceScreen(isNew: Boolean, state: EditPlaceState, actions: EditPlaceAct
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class) // FlowRow
 @Composable
 private fun ColumnScope.EditPlaceForm(isNew: Boolean, state: EditPlaceState, actions: EditPlaceActions) {
     val required = stringResource(Res.string.settings_required)
@@ -224,18 +210,6 @@ private fun ColumnScope.EditPlaceForm(isNew: Boolean, state: EditPlaceState, act
         singleLine = true,
         shape = RoundedShape,
     )
-
-    FieldLabel(Res.string.settings_meal_type)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        (listOf<MealType?>(null) + MealType.entries).forEach { type ->
-            FilterChip(
-                selected = state.mealType == type,
-                onClick = { actions.onMealType(type) },
-                label = { Text(stringResource(type?.label ?: Res.string.settings_meal_none)) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            )
-        }
-    }
 
     OutlinedTextField(
         value = state.address,
@@ -379,12 +353,3 @@ private fun FieldLabel(text: StringResource, required: Boolean = false) {
         color = MaterialTheme.colorScheme.onSurface,
     )
 }
-
-private val MealType.label: StringResource
-    get() = when (this) {
-        MealType.BREAKFAST -> Res.string.meal_breakfast
-        MealType.LUNCH -> Res.string.meal_lunch
-        MealType.DINNER -> Res.string.meal_dinner
-        MealType.SNACK -> Res.string.meal_snack
-        MealType.DESSERT -> Res.string.meal_dessert
-    }

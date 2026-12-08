@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.data.model.LatLng
-import org.hack4impact.risedc.core.data.model.MealType
 import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.PlaceSearch
@@ -22,8 +21,8 @@ import org.hack4impact.risedc.transit.home.AddressSearch
 import org.hack4impact.risedc.transit.photos.PlacePhotoStore
 
 /**
- * Settings' Add Location / Edit Location (Figma "Add Pinned Location"): a saved place's title, meal type, address
- * and photo. [placeId] null adds a new place.
+ * Settings' Add Location / Edit Location (Figma "Add Pinned Location"): a saved place's title, address
+ * and photo.
  *
  * The address is picked from OpenStreetMap's matches (Photon), which gives the position a trip needs; typing
  * again means picking again. Photos picked here and then replaced or never saved are deleted (any the app was
@@ -60,7 +59,6 @@ class EditPlaceViewModel(
                         it.copy(
                             loading = false,
                             name = place.name,
-                            mealType = place.mealType,
                             address = place.address ?: place.name,
                             at = LatLng(place.lat, place.lng),
                             photo = place.photo,
@@ -72,9 +70,6 @@ class EditPlaceViewModel(
     }
 
     fun setName(text: String) = ui.update { it.copy(name = text) }
-
-    /** Null is no meal type: it's optional in the design. */
-    fun setMealType(type: MealType?) = ui.update { it.copy(mealType = type) }
 
     /** Typing a new address forgets the picked one's position, so a match must be picked again. */
     fun setAddress(text: String) {
@@ -164,7 +159,6 @@ class EditPlaceViewModel(
                 lng = at.lng,
                 photo = now.photo,
                 address = now.address.trim(),
-                mealType = now.mealType,
             )
             store.save(place)
             original?.photo?.takeIf { it != place.photo }?.let(::discard)
@@ -190,7 +184,6 @@ data class EditPlaceState(
     /** The place being edited is gone (removed from Home meanwhile). */
     val missing: Boolean = false,
     val name: String = "",
-    val mealType: MealType? = null,
     /** The address box's text. */
     val address: String = "",
     /** The picked address's position; null until one is picked. */

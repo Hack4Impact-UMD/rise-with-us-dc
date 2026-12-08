@@ -9,7 +9,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.hack4impact.risedc.core.data.model.LatLng
-import org.hack4impact.risedc.core.data.model.MealType
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.PlaceSearch
@@ -70,16 +69,15 @@ class EditPlaceViewModelTest {
     }
 
     @Test
-    fun savingWritesThePlaceWithItsMealTypeAndAddress() = runTest {
+    fun savingWritesThePlaceWithItsAddress() = runTest {
         val vm = edit()
         vm.setName("  Lunch spot ")
-        vm.setMealType(MealType.LUNCH)
         vm.pickAddress(castle)
         vm.save()
         assertTrue(vm.state.first { it.saved }.saved)
         val saved = store.get("new-id")
         assertEquals(
-            Place("new-id", "Lunch spot", castle.lat, castle.lng, address = castle.address, mealType = MealType.LUNCH),
+            Place("new-id", "Lunch spot", castle.lat, castle.lng, address = castle.address),
             saved,
         )
     }

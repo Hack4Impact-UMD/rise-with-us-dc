@@ -250,7 +250,6 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                 actions = EditPlaceActions(
                     onBack = back,
                     onName = viewModel::setName,
-                    onMealType = viewModel::setMealType,
                     onAddress = viewModel::setAddress,
                     onSearchAddress = viewModel::searchAddress,
                     onPickAddress = viewModel::pickAddress,

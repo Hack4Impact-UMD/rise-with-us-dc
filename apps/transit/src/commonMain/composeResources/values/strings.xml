@@ -44,8 +44,6 @@
     <string name="settings_edit_heading">Edit Location</string>
     <string name="settings_edit_place">Edit %1$s</string>
     <string name="settings_name">Location Title</string>
-    <string name="settings_meal_type">Meal Type</string>
-    <string name="settings_meal_none">None</string>
     <string name="settings_address">Address</string>
     <string name="settings_address_pick">Pick the address from the list.</string>
     <string name="settings_photo">Photo</string>
@@ -53,9 +51,4 @@
     <string name="settings_required">required</string>
     <string name="settings_save_changes">Save Changes</string>
     <string name="settings_missing">This location is gone. Go back to see the others.</string>
-    <string name="meal_breakfast">Breakfast</string>
-    <string name="meal_lunch">Lunch</string>
-    <string name="meal_dinner">Dinner</string>
-    <string name="meal_snack">Snack</string>
-    <string name="meal_dessert">Dessert</string>
 </resources>
