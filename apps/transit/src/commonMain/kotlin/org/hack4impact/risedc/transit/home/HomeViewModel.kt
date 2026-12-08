@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.vinceglb.filekit.PlatformFile
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -181,7 +182,7 @@ class HomeViewModel(
     /** A place picked from search but never saved leaves no photo file behind. */
     private fun forgetUnsavedPhoto(place: Place) {
         val photo = place.photo ?: return
-        viewModelScope.launch { if (store.get(place.id) == null) photos?.delete(photo) }
+        viewModelScope.launch(Dispatchers.Default) { if (store.get(place.id) == null) photos?.delete(photo) }
     }
 
     /** Finds where the participant is, once per visit (task 19: "once, on open"). Off can try again. */
@@ -221,7 +222,8 @@ class HomeViewModel(
     fun remove(place: Place) {
         if (places.isBundled(place.id)) return
         if (ui.value.selected?.id == place.id) select(null) else ui.update { it.copy(confirmingRemove = false) }
-        viewModelScope.launch {
+        // Storage only, nothing on screen: off the main thread.
+        viewModelScope.launch(Dispatchers.Default) {
             store.delete(place.id)
             place.photo?.let { photos?.delete(it) }
         }

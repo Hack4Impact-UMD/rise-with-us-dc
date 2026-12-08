@@ -55,9 +55,10 @@ import org.hack4impact.risedc.core.data.model.LatLng as RiseLatLng
 import org.maplibre.android.geometry.LatLng as MapLatLng
 
 // OpenFreeMap: free OpenStreetMap tiles with no key or account. The OpenMapTiles schema (CC-BY) and OSM's
-// licence need MAP_CREDIT to stay visible on the map; it is plain text because the app never leaves itself.
+// licence need MAP_CREDIT to stay visible on the map (their shortest form, on one line); it is plain text
+// because the app never leaves itself.
 private const val STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
-private const val MAP_CREDIT = "© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors"
+private const val MAP_CREDIT = "© OpenMapTiles © OpenStreetMap"
 private const val PLACE_SOURCE = "rise-place"
 private const val HERE_SOURCE = "rise-here"
 private const val PLACE_COLOR = "#BB3B00"
@@ -131,6 +132,7 @@ internal actual fun PlatformMap(here: RiseLatLng?, place: RiseLatLng?, bottomIns
                     .padding(horizontal = 4.dp, vertical = 1.dp),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFF3D3D3D),
+                maxLines = 1,
             )
         }
     }

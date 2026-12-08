@@ -454,6 +454,8 @@ class HomeViewModelTest {
         // Back to the list: the sheet must not offer Start for a place that's gone.
         val state = vm.state.first { it.selected == null }
         assertFalse(state.confirmingRemove)
+        // The delete runs off the main thread: wait for it.
+        store.observeAll().first { all -> all.none { it.id == typed.id } }
         assertNull(store.get(typed.id))
     }
 

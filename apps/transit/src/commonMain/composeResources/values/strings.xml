@@ -16,8 +16,7 @@
     <string name="home_addresses_none">No addresses match.</string>
     <string name="home_addresses_failed">Can’t look up addresses right now.</string>
     <string name="home_addresses_unavailable">Address search isn’t available in this version.</string>
-    <string name="home_route_credit">Directions: Transitous, OpenStreetMap and transit agencies</string>
-    <string name="map_credit">© OpenMapTiles © OpenStreetMap contributors</string>
+    <string name="home_route_credit">Directions: Transitous</string>
     <string name="home_back_to_places">Back to places</string>
     <string name="home_start">Start</string>
     <string name="home_keep_going">Keep going</string>

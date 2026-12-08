@@ -402,7 +402,7 @@ private fun ColumnScope.PlaceDetail(place: Place, state: HomeState, actions: Hom
             color = MaterialTheme.colorScheme.onSurface,
         )
         TripSummary(state, actions, askForLocation, Modifier.padding(top = 4.dp))
-        // Transitous's policy: a visible link to its sources (the agencies' timetables and OpenStreetMap).
+        // Transitous's policy: a visible link to its sources page, which credits the agencies and OpenStreetMap.
         val credit = stringResource(Res.string.home_route_credit)
         Text(
             buildAnnotatedString {
@@ -411,6 +411,7 @@ private fun ColumnScope.PlaceDetail(place: Place, state: HomeState, actions: Hom
             modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
         if (state.confirmingRemove) {
             // Announced, because the button that asked has just gone from under a screen reader's focus.
