@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.hack4impact.risedc.core.data.model.MealType
+import org.hack4impact.risedc.core.data.model.StepVerb
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.sticker.StickerCatalog
 
@@ -52,7 +53,7 @@ internal object SnapPrompt {
         cut, or sliced unless an earlier step prepares it or it is already prepared in the photo.
         That step uses the knife and is tagged SHARP. If the knife isn't in allowedTools, use the ingredient whole.
         To put sauce, butter, jam or another soft topping on bread, a bagel or toast, use the verb "Spread",
-        such as "Spread the sauce on the bagel.", and pick the Spread step sticker, not Scoop.
+        such as "Spread the sauce on the bagel.", and use the SPREAD verb, not SCOOP.
 
         Call each ingredient by its short everyday name, such as "oats" instead of "steel-cut oats".
         Each ingredient's amount is how much to buy at the store for the recipe, not how much the recipe uses:
@@ -63,8 +64,16 @@ internal object SnapPrompt {
 
         For each step, list the ingredients and utensils it uses, written exactly as in the recipe's lists.
         Pick each imageId from the sticker lists: the recipe's from Dishes, each ingredient's from Ingredients,
-        each utensil's from Utensils and each step's from Steps. Choose the sticker that looks most like it,
+        and each utensil's from Utensils. Choose the sticker that looks most like it,
         even if the sticker's name is more detailed. Use $NO_IMAGE when no sticker is close.
+
+        Give each step the verb from Step verbs that matches its action, and fill that verb's inputs with
+        items from the recipe's ingredient or utensil lists, written exactly as there: "bread", even after it
+        is toasted. food is the ingredient the step moves or works on, onto is what it goes on and into is what
+        it goes in: "Spread the jam on the toast." is SPREAD with food "jam" and onto "bread", and
+        "Scoop 1 spoon of yogurt into the cup." is SCOOP with food "yogurt" and into "cup". The verb's picture
+        already shows its tool or appliance, so never give the knife, toaster, pan or microwave as an input.
+        Leave out an input the verb doesn't take. Use $NO_IMAGE for the verb when none fits.
 
         If a recipe uses a can, list the can opener in utensils and make opening the can its own step.
         Tag every heat step HOT and every knife/cutting or can-opening step SHARP. Otherwise use an
@@ -93,7 +102,11 @@ internal object SnapPrompt {
             appendSection("Dishes", StickerCatalog.dishes.values.map { it.id to it.name })
             appendSection("Ingredients", StickerCatalog.ingredients.values.map { it.id to it.name })
             appendSection("Utensils", StickerCatalog.utensils.values.map { it.id to it.name })
-            appendSection("Steps", StickerCatalog.steps.values.map { it.id to it.name.removePrefix("Step: ") })
+            appendLine("Step verbs (verb: what it shows; inputs). Use them only to pick step verbs.")
+            StepVerb.entries.forEach { verb ->
+                val shows = StickerCatalog.steps[verb.stickerId]?.name?.removePrefix("Step: ") ?: verb.name
+                appendLine("${verb.name}: $shows; ${verb.params.joinToString { it.name.lowercase() }}")
+            }
         }
     }
 
@@ -130,7 +143,10 @@ internal object SnapPrompt {
                 "steps" to array(
                     items = obj(
                         "instruction" to type("STRING"),
-                        "imageId" to type("STRING"),
+                        "verb" to enum(StepVerb.entries.map { it.name } + NO_IMAGE),
+                        optional("food") to type("STRING"),
+                        optional("onto") to type("STRING"),
+                        optional("into") to type("STRING"),
                         "ingredients" to array(items = type("STRING")),
                         "utensils" to array(items = type("STRING")),
                         "safety" to array(items = enum(SAFETY_TAGS)),
@@ -154,9 +170,14 @@ internal object SnapPrompt {
         maxItems?.let { put("maxItems", it) }
     }
 
+    /** Marks a field [obj] leaves out of "required" (Gemini may omit it; the reply's class has a default). */
+    private fun optional(name: String) = "$OPTIONAL$name"
+
+    private const val OPTIONAL = "?"
+
     private fun obj(vararg fields: Pair<String, JsonObject>) = buildJsonObject {
         put("type", "OBJECT")
-        put("properties", JsonObject(fields.toMap()))
-        put("required", JsonArray(fields.map { JsonPrimitive(it.first) }))
+        put("properties", JsonObject(fields.associate { (name, schema) -> name.removePrefix(OPTIONAL) to schema }))
+        put("required", JsonArray(fields.map { it.first }.filterNot { it.startsWith(OPTIONAL) }.map(::JsonPrimitive)))
     }
 }

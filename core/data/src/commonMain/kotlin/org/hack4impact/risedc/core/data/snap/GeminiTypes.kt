@@ -78,11 +78,17 @@ internal data class GeneratedIngredient(
 @Serializable
 internal data class GeneratedUtensil(val name: String, val imageId: String = SnapPrompt.NO_IMAGE)
 
-/** [ingredients] and [utensils] name items from the recipe's own lists. */
+/**
+ * [ingredients] and [utensils] name items from the recipe's own lists. [verb] is a StepVerb name, or NO_IMAGE;
+ * [food], [onto] and [into] are its inputs, named as in the recipe's lists, or empty when the verb doesn't take one.
+ */
 @Serializable
 internal data class GeneratedStep(
     val instruction: String,
-    val imageId: String = SnapPrompt.NO_IMAGE,
+    val verb: String = SnapPrompt.NO_IMAGE,
+    val food: String = "",
+    val onto: String = "",
+    val into: String = "",
     val ingredients: List<String> = emptyList(),
     val utensils: List<String> = emptyList(),
     val safety: List<String> = emptyList(),

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs><clipPath id="stepwrc1"><path d="M40,152 L60,118 L196,116 L214,152Z" /></clipPath><clipPath id="stepwrc5"><path d="M214,152 L196,116 C190,86 164,70 128,74 L138,108 C170,104 200,122 214,152Z" /></clipPath><linearGradient id="stepwrg6" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset="0.3" stop-color="#c9cfd4" /><stop offset="0.55" stop-color="#eef0f2" /><stop offset="0.8" stop-color="#aab1b8" /><stop offset="1" stop-color="#e2e6e9" /></linearGradient><clipPath id="stepwrc11"><path d="M54,26H202Q224,26 224,48V164Q224,186 202,186H54Q32,186 32,164V48Q32,26 54,26Z" /></clipPath></defs>
+<g clip-path="url(#stepwrc11)">
+<g clip-path="url(#stepwrc5)"><path d="M214,152 L196,116 C190,86 164,70 128,74 L138,108 C170,104 200,122 214,152Z" fill="#c4cad0" /><path d="M214,152 L196,116 C190,86 164,70 128,74 L138,108 C170,104 200,122 214,152Z" fill="url(#stepwrg6)" transform="translate(-1 -1)" data-s="0" /></g>
+<path d="M214,152 L196,116 C190,86 164,70 128,74 L138,108 C170,104 200,122 214,152Z" fill="none" stroke="#5a6066" stroke-width="2.4" stroke-linejoin="round" />
+<path d="M200,132 C190,112 170,100 146,98" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.7" data-s="0" />
+<path d="M184,96 l-6,6 M166,84 l-3,8 M150,80 l-2,7" fill="none" stroke="#9aa1a8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.7" data-s="0" />
+<path d="M212,104 C208,68 176,50 134,54" fill="none" stroke="#f2861a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-s="0" />
+<path d="M145,44 L133,54 L146,63" fill="none" stroke="#f2861a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" data-s="0" />
+<path d="M218,122 h-8 M214,138 l-7,-3" fill="none" stroke="#9aa1a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8" data-s="0" />
+</g>
+<path d="M54,26H202Q224,26 224,48V164Q224,186 202,186H54Q32,186 32,164V48Q32,26 54,26Z" fill="none" stroke="#0c4643" stroke-width="2.2" data-s="0" />
+<text x="128" y="218.9" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="800" font-size="22" text-anchor="middle" fill="#ffffff" letter-spacing="0" textLength="56.3" lengthAdjust="spacingAndGlyphs">WRAP</text>
+<path d="M40,40 Q44,30 60,30" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.7" data-s="0" />
+</svg>

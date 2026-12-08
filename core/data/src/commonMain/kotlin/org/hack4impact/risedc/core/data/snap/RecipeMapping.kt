@@ -5,9 +5,13 @@ import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.model.RecipeStep
+import org.hack4impact.risedc.core.data.model.StepAction
 import org.hack4impact.risedc.core.data.model.StepItem
+import org.hack4impact.risedc.core.data.model.StepParam
+import org.hack4impact.risedc.core.data.model.StepVerb
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.model.Utensil
+import org.hack4impact.risedc.core.data.sticker.InUseStickers
 import org.hack4impact.risedc.core.data.sticker.StickerCatalog
 
 /**
@@ -37,9 +41,11 @@ internal fun GeneratedRecipe.toRecipe(id: String): Recipe {
         ingredients = ingredients,
         utensils = utensils,
         steps = steps.map { step ->
+            val verb = step.pictureVerb()
             RecipeStep(
                 instruction = step.instruction.trim(),
-                imageId = StickerCatalog.steps[step.imageId.trim()]?.id,
+                imageId = verb?.stickerId,
+                action = verb?.let { step.action(it, ingredientsByName, utensilsByName) },
                 ingredients = step.ingredients.mapNotNull { ingredientsByName[it.key()] }.distinct(),
                 utensils = step.utensils.mapNotNull { utensilsByName[it.key()] }.distinct(),
                 safety = step.safety,
@@ -48,4 +54,66 @@ internal fun GeneratedRecipe.toRecipe(id: String): Recipe {
         source = RecipeSource.GENERATED,
         status = RecipeStatus.PENDING,
     )
+}
+
+/** Verbs whose picture shows heat or a blade: their step must carry that safety tag to get the picture. */
+private val heatVerbs = setOf(
+    StepVerb.MICROWAVE,
+    StepVerb.TOAST,
+    StepVerb.COOK_IN_PAN,
+    StepVerb.BOIL,
+    StepVerb.BAKE,
+    StepVerb.FLIP,
+)
+private val sharpVerbs = setOf(StepVerb.CUT, StepVerb.PEEL)
+
+/** Verbs that act on a container, so their food input may be a utensil (the container). */
+private val containerVerbs = setOf(StepVerb.OPEN, StepVerb.LID_OFF, StepVerb.LID_ON, StepVerb.RIP_OPEN)
+
+/** Verbs whose food is the package as bought (the jar being opened, the box poured from): no in-use picture. */
+private val packageVerbs = setOf(StepVerb.OPEN, StepVerb.RIP_OPEN, StepVerb.POUR_DRY)
+
+/**
+ * The step's verb, or null for none, an unknown one, or one whose picture shows heat or a blade on a step not
+ * tagged HOT or SHARP: a picture mustn't show a hazard the step's warnings don't.
+ */
+private fun GeneratedStep.pictureVerb(): StepVerb? {
+    val verb = StepVerb.entries.find { it.name.equals(this.verb.trim(), ignoreCase = true) } ?: return null
+    val unflagged = (verb in heatVerbs && "HOT" !in safety) || (verb in sharpVerbs && "SHARP" !in safety)
+    return verb.takeUnless { unflagged }
+}
+
+/**
+ * The step's [verb] call, with each input's in-use picture (InUseStickers), or null when an input it takes doesn't
+ * name an item in the recipe's lists, or has no picture for this verb (a SCOOP's food with no spoonful).
+ * Food is an ingredient, or for [containerVerbs] a utensil too; onto and into may be either. So a tool the verb's
+ * picture already shows, like the toaster, is never drawn inside it.
+ */
+private fun GeneratedStep.action(
+    verb: StepVerb,
+    ingredientsByName: Map<String, StepItem>,
+    utensilsByName: Map<String, StepItem>,
+): StepAction? {
+    // An ingredient and a utensil with one name is unlikely; the ingredient wins.
+    val anyItem = utensilsByName + ingredientsByName
+    val foodItems = if (verb in containerVerbs) anyItem else ingredientsByName
+    val inputs = verb.params.mapNotNull { param ->
+        val (name, items) = when (param) {
+            StepParam.FOOD -> food to foodItems
+            StepParam.ONTO -> onto to anyItem
+            StepParam.INTO -> into to anyItem
+        }
+        items[name.key()]?.asInput(verb, param)?.let { param to it }
+    }
+    return if (inputs.size == verb.params.size) StepAction(verb, inputs.toMap()) else null
+}
+
+/**
+ * This item as drawn in [verb]'s [param] slot: the package as bought for [packageVerbs]' food, a spoonful for
+ * SCOOP's food (null if there's no picture of one), else its in-use picture.
+ */
+private fun StepItem.asInput(verb: StepVerb, param: StepParam): StepItem? = when {
+    param == StepParam.FOOD && verb in packageVerbs -> this
+    param == StepParam.FOOD && verb == StepVerb.SCOOP -> InUseStickers.spoonful(imageId)?.let { copy(imageId = it) }
+    else -> copy(imageId = InUseStickers.forStep(imageId))
 }

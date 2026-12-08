@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -19,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -26,10 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import org.hack4impact.risedc.core.data.model.RecipeStep
 import org.hack4impact.risedc.core.ui.components.CheckTile
 import org.hack4impact.risedc.core.ui.components.IngredientTileGrid
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
+import org.hack4impact.risedc.core.ui.components.StepTemplateImage
 import org.hack4impact.risedc.core.ui.components.StickerImage
+import org.hack4impact.risedc.core.ui.components.canDrawStepTemplate
 import org.hack4impact.risedc.core.ui.theme.SecondaryButtonColor
 import org.hack4impact.risedc.recipes.recipe.ChecklistItem.Kind
 import org.hack4impact.risedc.recipes.resources.Res
@@ -143,7 +150,8 @@ fun RecipeChecklistScreen(
  * step's picture, then Back and Next, in the same place on every step. Back on the first step returns
  * to the checklist; on the last step Next reads Finish, which closes the recipe. Safety badges go above
  * the instruction. [onShown] runs each time the step is on screen (with its warnings, to read first) and
- * [onHidden] when it leaves or the app is paused.
+ * [onHidden] when it leaves or the app is paused. Back and Next are pinned above the nav bar, and each step
+ * opens scrolled to its instructions, so Next doesn't send the reader back to the recipe's header.
  */
 @Composable
 fun RecipeStepScreen(
@@ -167,29 +175,8 @@ fun RecipeStepScreen(
         onShown(warnings)
         onPauseOrDispose { onHidden() }
     }
-    RecipePage(recipe, onBack, navBar) {
-        RecipeSectionTitle(stringResource(Res.string.recipe_instructions))
-        Spacer(Modifier.height(8.dp))
-        StepDots(count = recipe.steps.size, current = step)
-        Spacer(Modifier.height(8.dp))
-        if (warnings.isNotEmpty()) {
-            SafetyBadges(warnings)
-            Spacer(Modifier.height(12.dp))
-        }
-        Text(
-            current.instruction,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (current.imageId != null) {
-            Spacer(Modifier.height(24.dp))
-            StickerImage(
-                imageId = current.imageId,
-                contentDescription = null, // the instruction says it
-                modifier = Modifier.align(Alignment.CenterHorizontally).size(StepPictureWidth, StepPictureHeight),
-            )
-        }
-        Spacer(Modifier.height(24.dp))
+    // Back and Next are pinned above the nav bar, so they're in the same spot on every step (design rule 1).
+    val buttons: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             FlowButton(
                 text = stringResource(Res.string.back),
@@ -206,7 +193,68 @@ fun RecipeStepScreen(
             )
         }
     }
+    // Every step opens on its own dots, warnings and instruction, not on the recipe's header.
+    RecipePage(recipe, onBack, navBar, openAtContent = true, bottomBar = buttons) {
+        RecipeSectionTitle(stringResource(Res.string.recipe_instructions))
+        Spacer(Modifier.height(8.dp))
+        StepDots(count = recipe.steps.size, current = step)
+        Spacer(Modifier.height(8.dp))
+        if (warnings.isNotEmpty()) {
+            SafetyBadges(warnings)
+            Spacer(Modifier.height(12.dp))
+        }
+        Text(
+            current.instruction,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        val template = stepTemplate(current)
+        val plainPicture = plainStepPicture(current)
+        if (template != null || plainPicture != null) {
+            Spacer(Modifier.height(24.dp))
+            // As wide as the page (up to StepPictureMaxSize) and square, as the tiles are: at Figma's 149dp the
+            // food in a tile was too small to make out. In landscape, no taller than half the window, so it fits
+            // on screen with the instruction.
+            val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+            val pictureModifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = minOf(StepPictureMaxSize, windowHeight / 2))
+                .fillMaxWidth()
+                .aspectRatio(1f)
+            if (template != null) {
+                StepTemplateImage(
+                    verb = template.first,
+                    inputs = template.second,
+                    fallbackImageId = plainPicture,
+                    contentDescription = null, // the instruction says it
+                    modifier = pictureModifier,
+                )
+            } else {
+                StickerImage(
+                    imageId = plainPicture,
+                    contentDescription = null, // the instruction says it
+                    modifier = pictureModifier,
+                )
+            }
+        }
+    }
 }
+
+/**
+ * The step's action as a step template to draw (its verb and a sticker id per input slot), or null when it has
+ * no action or the template can't draw it, such as an unknown verb or an input with no bundled sticker; then the
+ * step shows [plainStepPicture].
+ */
+internal fun stepTemplate(step: RecipeStep): Pair<String, Map<String, String>>? {
+    val action = step.action ?: return null
+    val ids = action.inputsInOrder()
+        ?.mapNotNull { (param, item) -> item.imageId?.let { param.name.lowercase() to it } }
+        ?.toMap()
+    return ids?.takeIf { canDrawStepTemplate(action.verbName, it) }?.let { action.verbName to it }
+}
+
+/** The step's single picture: its own [RecipeStep.imageId], else its verb's plain tile, or null for none. */
+internal fun plainStepPicture(step: RecipeStep): String? = step.imageId ?: step.action?.verb?.stickerId
 
 /** A step's safety tag as shown and read aloud: "HOT" and "SHARP" are known; anything else as written. */
 @Composable
@@ -287,9 +335,11 @@ private fun CookWithStaffBanner() {
     }
 }
 
-/** Figma "image 14" on the step page. */
-private val StepPictureWidth = 190.dp
-private val StepPictureHeight = 149.dp
+/**
+ * The step picture's largest side. Figma's "image 14" is 190 x 149; it's drawn larger so the food reads, and capped
+ * so a tablet doesn't push Back and Next off the screen.
+ */
+private val StepPictureMaxSize = 360.dp
 
 /** Above this many steps the dots also say "Step 3 of 9". */
 private const val MAX_DOTS_WITHOUT_TEXT = 6

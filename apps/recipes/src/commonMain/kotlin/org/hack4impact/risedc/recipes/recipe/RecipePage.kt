@@ -1,5 +1,6 @@
 package org.hack4impact.risedc.recipes.recipe
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,10 +31,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +72,7 @@ import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /** Figma: the band shows 156dp below the status bar before the sheet starts. */
 private val BandHeight = 156.dp
@@ -80,16 +92,45 @@ internal val RecipePageMargin = 28.dp
  * The recipe pages (Figma Checklist 15:434 and Recipe 138:397): an orange band under the status bar
  * with the back button and the dish picture, which overlaps a white sheet with 12dp corners. The sheet
  * holds the title (Lexend Bold 36, primary, centered), the time / servings / meal type row and
- * [content]. The band, picture and sheet scroll together; [navBar] stays at the bottom.
+ * [content]. The band, picture and sheet scroll together; [bottomBar] (if any) and [navBar] stay at the bottom.
+ *
+ * With [openAtContent], the page opens scrolled so [content] starts at the top of the screen: the band, title
+ * and facts above it are the same on every step, so each step opens on its own dots, warnings and instruction.
+ * Only the first time: coming back to the page keeps where it was scrolled to.
  */
 @Composable
 internal fun RecipePage(
     recipe: Recipe,
     onBack: () -> Unit,
     navBar: @Composable () -> Unit,
+    openAtContent: Boolean = false,
+    bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    RecipePageFrame(imageId = recipe.imageId, onBack = onBack, navBar = navBar) {
+    val scrollState = rememberScrollState()
+    var scrolled by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var contentStart by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    if (openAtContent) {
+        var opened by rememberSaveable { mutableStateOf(false) }
+        val statusBarTop = WindowInsets.statusBars.getTop(LocalDensity.current)
+        LaunchedEffect(scrolled, contentStart) {
+            val from = scrolled ?: return@LaunchedEffect
+            val to = contentStart ?: return@LaunchedEffect
+            if (!opened && from.isAttached && to.isAttached) {
+                // Below the status bar's band, which the page scrolls under.
+                scrollState.scrollTo((from.localPositionOf(to, Offset.Zero).y - statusBarTop).roundToInt())
+                opened = true
+            }
+        }
+    }
+    RecipePageFrame(
+        imageId = recipe.imageId,
+        onBack = onBack,
+        navBar = navBar,
+        scrollState = scrollState,
+        bottomBar = bottomBar,
+        onScrolledContentPlaced = { scrolled = it },
+    ) {
         Text(
             text = recipe.title,
             modifier = Modifier.fillMaxWidth().semantics { heading() },
@@ -101,6 +142,7 @@ internal fun RecipePage(
         Spacer(Modifier.height(20.dp))
         RecipeFacts(recipe)
         Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.onGloballyPositioned { contentStart = it })
         content()
         Spacer(Modifier.height(36.dp))
     }
@@ -130,12 +172,19 @@ private fun RecipePageFrame(
     imageId: String?,
     onBack: () -> Unit,
     navBar: @Composable () -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
+    bottomBar: (@Composable () -> Unit)? = null,
+    onScrolledContentPlaced: (LayoutCoordinates) -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(colors.surface)) {
-            Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Box(
+                Modifier.weight(
+                    1f,
+                ).fillMaxWidth().verticalScroll(scrollState).onGloballyPositioned(onScrolledContentPlaced),
+            ) {
                 // The band runs on under the sheet's rounded corners.
                 Box(Modifier.fillMaxWidth().background(colors.primary).statusBarsPadding().height(BandHeight + 24.dp))
                 Column(
@@ -168,6 +217,15 @@ private fun RecipePageFrame(
                         .statusBarsPadding()
                         .padding(start = RecipePageMargin - 4.dp, top = DishPictureTop - 4.dp),
                 )
+            }
+            if (bottomBar != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(colors.surface)
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .padding(horizontal = RecipePageMargin, vertical = 12.dp),
+                ) { bottomBar() }
             }
             navBar()
         }

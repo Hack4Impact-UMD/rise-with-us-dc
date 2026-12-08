@@ -78,7 +78,8 @@ fun StickerImage(
             )
         } else {
             val request = remember(context, imageId) {
-                ImageRequest.Builder(context).data(Sticker(requireNotNull(imageId))).build()
+                val path = "files/stickers/${requireNotNull(imageId)}.svg"
+                ImageRequest.Builder(context).data(BundledSvg(path)).build()
             }
             AsyncImage(
                 model = request,
@@ -92,14 +93,14 @@ fun StickerImage(
     }
 }
 
-/** Coil model for a bundled sticker. */
-private data class Sticker(val id: String)
+/** Coil model for an SVG bundled in core/ui's compose resources, by its [path] there (files/...). */
+internal data class BundledSvg(val path: String)
 
-private class StickerFetcher(private val id: String, private val options: Options) : Fetcher {
+private class BundledSvgFetcher(private val path: String, private val options: Options) : Fetcher {
     @OptIn(ExperimentalResourceApi::class)
     override suspend fun fetch(): FetchResult {
-        // Throws for an id that isn't bundled; Coil turns that into an error state (the placeholder).
-        val bytes = Res.readBytes("files/stickers/$id.svg")
+        // Throws for a file that isn't bundled; Coil turns that into an error state.
+        val bytes = Res.readBytes(path)
         return SourceFetchResult(
             source = ImageSource(Buffer().write(bytes), options.fileSystem),
             mimeType = "image/svg+xml",
@@ -107,23 +108,23 @@ private class StickerFetcher(private val id: String, private val options: Option
         )
     }
 
-    class Factory : Fetcher.Factory<Sticker> {
-        override fun create(data: Sticker, options: Options, imageLoader: ImageLoader): Fetcher =
-            StickerFetcher(data.id, options)
+    class Factory : Fetcher.Factory<BundledSvg> {
+        override fun create(data: BundledSvg, options: Options, imageLoader: ImageLoader): Fetcher =
+            BundledSvgFetcher(data.path, options)
     }
 }
 
-private val StickerKeyer = Keyer<Sticker> { data, _ -> "sticker:${data.id}" }
+private val BundledSvgKeyer = Keyer<BundledSvg> { data, _ -> "bundled:${data.path}" }
 
-// One loader for every sticker on screen, so decoded pictures are shared through its memory cache.
-// It is private to core/ui rather than the app's singleton loader, so StickerImage works in any app
+// One loader for every sticker and step template layer on screen, so decoded pictures are shared through its
+// memory cache. It is private to core/ui rather than the app's singleton loader, so StickerImage works in any app
 // without setup and doesn't change how other images load.
 private var stickerLoader: ImageLoader? = null
 
-private fun stickerImageLoader(context: PlatformContext): ImageLoader = stickerLoader ?: ImageLoader.Builder(context)
+internal fun stickerImageLoader(context: PlatformContext): ImageLoader = stickerLoader ?: ImageLoader.Builder(context)
     .components {
-        add(StickerKeyer, Sticker::class)
-        add(StickerFetcher.Factory(), Sticker::class)
+        add(BundledSvgKeyer, BundledSvg::class)
+        add(BundledSvgFetcher.Factory(), BundledSvg::class)
         add(SvgDecoder.Factory())
     }
     .build()
