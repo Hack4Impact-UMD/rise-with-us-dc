@@ -14,23 +14,23 @@ class RecipePreferencesStoreTest {
     private fun newStore() = RecipePreferencesStore(settings, RiseJson)
 
     @Test
-    fun autoplayDefaultsToTrue() = runTest {
-        assertTrue(newStore().getPreferences().autoplayAudio)
-        assertTrue(newStore().observePreferences().first().autoplayAudio)
+    fun readStepsAloudDefaultsToTrue() = runTest {
+        assertTrue(newStore().getPreferences().readStepsAloud)
+        assertTrue(newStore().observePreferences().first().readStepsAloud)
     }
 
     @Test
-    fun autoplayPreferenceSurvivesRelaunch() = runTest {
-        newStore().setAutoplayAudio(false)
-        assertFalse(newStore().getPreferences().autoplayAudio)
+    fun readStepsAloudSurvivesRelaunch() = runTest {
+        newStore().setReadStepsAloud(false)
+        assertFalse(newStore().getPreferences().readStepsAloud)
 
-        newStore().setAutoplayAudio(true)
-        assertTrue(newStore().getPreferences().autoplayAudio)
+        newStore().setReadStepsAloud(true)
+        assertTrue(newStore().getPreferences().readStepsAloud)
     }
 
     @Test
     fun corruptPreferencesFallBackToDefault() = runTest {
         settings.putString("recipe_preferences.v1", "not json")
-        assertTrue(newStore().getPreferences().autoplayAudio)
+        assertTrue(newStore().getPreferences().readStepsAloud)
     }
 }

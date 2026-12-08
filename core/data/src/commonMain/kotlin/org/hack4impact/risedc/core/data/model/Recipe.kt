@@ -64,7 +64,7 @@ data class CookingProgress(val recipeId: String, val stepIndex: Int = 0, val upd
 
 /** Saved recipe experience preferences. */
 @Serializable
-data class CookingPreferences(val autoplayAudio: Boolean = true)
+data class CookingPreferences(val readStepsAloud: Boolean = true)
 
 /** An ingredient or utensil used in a step: its on-screen name and its sticker id, or null. */
 @Serializable

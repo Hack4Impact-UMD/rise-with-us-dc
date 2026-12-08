@@ -1,69 +1,26 @@
 package org.hack4impact.risedc.core.data.recipes
 
 import com.russhwolf.settings.Settings
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.json.Json
 import org.hack4impact.risedc.core.data.model.CookingProgress
+import org.hack4impact.risedc.core.data.storage.SettingsJsonValue
 
 /** Persists the user's in-progress recipe and zero-based step so cooking can be resumed across launches. */
-class CookingProgressStore(private val settings: Settings, private val json: Json) {
-    private val mutex = Mutex()
-    private val state = MutableStateFlow<CookingProgress?>(null)
-    private var loaded = false
+class CookingProgressStore(settings: Settings, json: Json) {
+    private val value = SettingsJsonValue(settings, KEY, json, CookingProgress.serializer().nullable, null)
 
-    fun observeProgress(): Flow<CookingProgress?> = flow {
-        mutex.withLock { loadIfNeeded() }
-        emitAll(state)
-    }
+    fun observeProgress(): Flow<CookingProgress?> = value.observe()
 
-    suspend fun getProgress(): CookingProgress? = mutex.withLock {
-        loadIfNeeded()
-        state.value
-    }
+    suspend fun getProgress(): CookingProgress? = value.get()
 
     suspend fun saveProgress(recipeId: String, stepIndex: Int, updatedAtMillis: Long = 0L) {
-        val progress = CookingProgress(
-            recipeId = recipeId,
-            stepIndex = stepIndex.coerceAtLeast(0),
-            updatedAtMillis = updatedAtMillis,
-        )
-        mutex.withLock {
-            loadIfNeeded()
-            withContext(Dispatchers.Default) {
-                settings.putString(KEY, json.encodeToString(CookingProgress.serializer(), progress))
-            }
-            state.value = progress
-        }
+        value.set(CookingProgress(recipeId, stepIndex.coerceAtLeast(0), updatedAtMillis))
     }
 
     suspend fun clearProgress() {
-        mutex.withLock {
-            loadIfNeeded()
-            withContext(Dispatchers.Default) {
-                settings.remove(KEY)
-            }
-            state.value = null
-        }
-    }
-
-    private suspend fun loadIfNeeded() {
-        if (loaded) return
-        state.value = withContext(Dispatchers.Default) {
-            val raw = settings.getStringOrNull(KEY) ?: return@withContext null
-            try {
-                json.decodeFromString(CookingProgress.serializer(), raw)
-            } catch (_: IllegalArgumentException) {
-                null
-            }
-        }
-        loaded = true
+        value.clear()
     }
 
     private companion object {
