@@ -142,6 +142,9 @@
     <string name="recipe_finish">Finish</string>
     <string name="recipe_loading">Loading</string>
     <string name="recipe_missing">This recipe isn’t here any more.</string>
+    <string name="recipe_keep_cooking">Keep cooking (Step %1$d)</string>
+    <string name="recipe_safety_hot">Hot — be careful</string>
+    <string name="recipe_safety_sharp">Sharp — be careful</string>
 
     <!-- Recipes list (task 17, Figma 1:68) -->
     <string name="recipes_title">Recipes</string>

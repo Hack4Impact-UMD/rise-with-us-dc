@@ -50,7 +50,7 @@ val recipesModule = module {
     viewModel { CustomRecipeViewModel(get(), newId = { Uuid.random().toString() }) }
     // The Recipes list, and a recipe's checklist and steps (task 17).
     viewModel { LibraryViewModel(get()) }
-    viewModel { p -> RecipeViewModel(p.get(), get()) }
+    viewModel { p -> RecipeViewModel(p.get(), get(), get(), get(), get(), get()) }
 }
 
 fun initRecipesKoin(config: KoinAppDeclaration = {}) = initKoin(dataModule, recipesModule, config = config)

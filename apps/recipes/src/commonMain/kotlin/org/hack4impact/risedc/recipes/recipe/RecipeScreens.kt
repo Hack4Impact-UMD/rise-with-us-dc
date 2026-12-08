@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,9 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.hack4impact.risedc.core.ui.components.CheckTile
 import org.hack4impact.risedc.core.ui.components.IngredientTileGrid
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
@@ -33,13 +37,17 @@ import org.hack4impact.risedc.recipes.resources.back
 import org.hack4impact.risedc.recipes.resources.ic_arrow_left
 import org.hack4impact.risedc.recipes.resources.ic_arrow_right
 import org.hack4impact.risedc.recipes.resources.ic_utensils
+import org.hack4impact.risedc.recipes.resources.ic_warning
 import org.hack4impact.risedc.recipes.resources.recipe_cooking_instructions
 import org.hack4impact.risedc.recipes.resources.recipe_finish
 import org.hack4impact.risedc.recipes.resources.recipe_have_it
 import org.hack4impact.risedc.recipes.resources.recipe_ingredients
 import org.hack4impact.risedc.recipes.resources.recipe_instructions
+import org.hack4impact.risedc.recipes.resources.recipe_keep_cooking
 import org.hack4impact.risedc.recipes.resources.recipe_next
 import org.hack4impact.risedc.recipes.resources.recipe_not_yet
+import org.hack4impact.risedc.recipes.resources.recipe_safety_hot
+import org.hack4impact.risedc.recipes.resources.recipe_safety_sharp
 import org.hack4impact.risedc.recipes.resources.recipe_step_of
 import org.hack4impact.risedc.recipes.resources.recipe_tick_first
 import org.hack4impact.risedc.recipes.resources.recipe_utensils
@@ -53,13 +61,15 @@ import org.hack4impact.risedc.core.ui.resources.ic_check as coreCheck
  * The recipe's checklist (Figma Checklist 15:434, route GetReady): picture tiles for the ingredients,
  * then the kitchenware, each ticked off with one tap. Cooking Instructions is grey until everything is
  * ticked, then orange. It is never a dead end: tapped early it says to tick everything first, and a
- * second tap goes on anyway (someone missing an item can carry on with staff).
+ * second tap goes on anyway (someone missing an item can carry on with staff). A recipe left part way
+ * through offers Keep cooking above the tiles, so Cooking Instructions stays where it always is.
  */
 @Composable
 fun RecipeChecklistScreen(
     state: RecipePageState,
     onToggle: (ChecklistItem) -> Unit,
     onStartCooking: () -> Unit,
+    onKeepCooking: (step: Int) -> Unit,
     onBack: () -> Unit,
     navBar: @Composable () -> Unit,
 ) {
@@ -86,6 +96,15 @@ fun RecipeChecklistScreen(
                     modifier = modifier,
                 )
             }
+            Spacer(Modifier.height(20.dp))
+        }
+        state.keepCookingStep?.let { step ->
+            FlowButton(
+                text = stringResource(Res.string.recipe_keep_cooking, step + 1),
+                onClick = { onKeepCooking(step) },
+                trailingIcon = painterResource(Res.drawable.ic_arrow_right),
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(Modifier.height(20.dp))
         }
         Section(
@@ -116,12 +135,16 @@ fun RecipeChecklistScreen(
 /**
  * One step (Figma Recipe 138:397, route Cook): "Instructions", the step dots, the instruction, the
  * step's picture, then Back and Next, in the same place on every step. Back on the first step returns
- * to the checklist; on the last step Next reads Finish, which closes the recipe.
+ * to the checklist; on the last step Next reads Finish, which closes the recipe. Safety badges go above
+ * the instruction. [onShown] runs each time the step is on screen (with its warnings, to read first) and
+ * [onHidden] when it leaves or the app is paused.
  */
 @Composable
 fun RecipeStepScreen(
     state: RecipePageState,
     step: Int,
+    onShown: (warnings: List<String>) -> Unit,
+    onHidden: () -> Unit,
     onBack: () -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
@@ -133,11 +156,20 @@ fun RecipeStepScreen(
         return RecipePageStatus(if (recipe == null) state else RecipePageState.Missing, onBack, navBar)
     }
     val last = step == recipe.steps.lastIndex
+    val warnings = current.safety.map { safetyLabel(it) }
+    LifecycleResumeEffect(step) {
+        onShown(warnings)
+        onPauseOrDispose { onHidden() }
+    }
     RecipePage(recipe, onBack, navBar) {
         RecipeSectionTitle(stringResource(Res.string.recipe_instructions))
         Spacer(Modifier.height(8.dp))
         StepDots(count = recipe.steps.size, current = step)
         Spacer(Modifier.height(8.dp))
+        if (warnings.isNotEmpty()) {
+            SafetyBadges(warnings)
+            Spacer(Modifier.height(12.dp))
+        }
         Text(
             current.instruction,
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp),
@@ -166,6 +198,52 @@ fun RecipeStepScreen(
                 trailingIcon = painterResource(if (last) CoreRes.drawable.coreCheck else Res.drawable.ic_arrow_right),
                 modifier = Modifier.weight(1f),
             )
+        }
+    }
+}
+
+/** A step's safety tag as shown and read aloud: "HOT" and "SHARP" are known; anything else as written. */
+@Composable
+private fun safetyLabel(tag: String): String = when (tag.uppercase()) {
+    "HOT" -> stringResource(Res.string.recipe_safety_hot)
+    "SHARP" -> stringResource(Res.string.recipe_safety_sharp)
+    else -> tag
+}
+
+/**
+ * The step's warnings, one white-on-orange badge each (5.56:1) with a warning sign, read as its label.
+ * The spec's SAFE stickers aren't bundled yet, so the sign is a plain icon. Wraps at large font sizes.
+ */
+@Composable
+private fun SafetyBadges(labels: List<String>) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        labels.forEach { label ->
+            Row(
+                Modifier
+                    .background(colors.primary, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painterResource(Res.drawable.ic_warning),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = colors.onPrimary,
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onPrimary,
+                )
+            }
         }
     }
 }

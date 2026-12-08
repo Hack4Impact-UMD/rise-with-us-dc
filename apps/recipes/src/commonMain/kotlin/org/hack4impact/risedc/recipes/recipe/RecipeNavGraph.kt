@@ -24,7 +24,9 @@ import org.koin.core.parameter.parametersOf
  * - Each step is its own [RecipesRoute.Cook] entry, so the system back gesture goes to the previous
  *   step, like the Back button (which pops; it never pushes a step).
  * - Finish, on the last step, closes the whole recipe (checklist and steps), back to wherever it was
- *   opened from. There is no Done screen: the design has none.
+ *   opened from, and forgets the saved step. There is no Done screen: the design has none.
+ * - Keep cooking, on the checklist of a recipe left part way through, pushes every step up to the saved
+ *   one, so Back and system back still step backward through them to the checklist.
  * - Every tap goes through [ifResumed], so a double tap can't navigate twice.
  */
 fun NavGraphBuilder.recipeGraph(navController: NavController) {
@@ -41,6 +43,11 @@ fun NavGraphBuilder.recipeGraph(navController: NavController) {
             onStartCooking = {
                 entry.ifResumed {
                     if (viewModel.startCooking()) navController.navigate(RecipesRoute.Cook(recipeId, step = 0))
+                }
+            },
+            onKeepCooking = { step ->
+                entry.ifResumed {
+                    for (each in 0..step) navController.navigate(RecipesRoute.Cook(recipeId, each))
                 }
             },
             onBack = back(entry),
@@ -61,9 +68,16 @@ fun NavGraphBuilder.recipeGraph(navController: NavController) {
         RecipeStepScreen(
             state = state,
             step = route.step,
+            onShown = { warnings -> viewModel.showStep(route.step, warnings) },
+            onHidden = { viewModel.hideStep(route.step) },
             onBack = back(entry),
             onNext = { entry.ifResumed { navController.navigate(RecipesRoute.Cook(route.recipeId, route.step + 1)) } },
-            onFinish = { entry.ifResumed { navController.closeRecipe() } },
+            onFinish = {
+                entry.ifResumed {
+                    viewModel.finish()
+                    navController.closeRecipe()
+                }
+            },
             navBar = navBar,
         )
     }
