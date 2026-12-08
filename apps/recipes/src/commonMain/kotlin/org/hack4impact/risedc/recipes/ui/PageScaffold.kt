@@ -54,18 +54,19 @@ internal val PageMaxWidth = 720.dp
 internal val PageButtonShape = RoundedCornerShape(4.dp)
 
 /**
- * The page layout shared by Groceries and the custom recipe screens (design rule 1): back button,
- * [titleIcon] and [title]; [top] (Groceries Home's Use Last-Made List); a section heading; the content,
- * which scrolls itself; an optional full-width [primaryButton] pinned above the [navBar]. On a short
- * screen (landscape phone, big font) the part above the content scrolls with it, so the content always
- * has room. [spacing] sets the gaps in the heading.
+ * The page layout shared by Groceries, the custom recipe screens and the Recipes list (design rule 1):
+ * back button, [titleIcon] and [title]; [top] (Groceries Home's Use Last-Made List); a section heading
+ * (left out when [sectionTitle] is null; the content then sets its own top gap); the content, which
+ * scrolls itself; an optional full-width [primaryButton] pinned above the [navBar]. On a short screen
+ * (landscape phone, big font) the part above the content scrolls with it, so the content always has
+ * room. [spacing] sets the gaps in the heading.
  */
 @Composable
 internal fun PageScaffold(
     title: String,
     titleIcon: Painter,
     sectionIcon: Painter?,
-    sectionTitle: String,
+    sectionTitle: String?,
     onBack: () -> Unit,
     primaryButton: (@Composable () -> Unit)?,
     navBar: @Composable () -> Unit,
@@ -140,7 +141,7 @@ internal data class HeadingSpacing(
  */
 private val CompactContentHeight = 480.dp
 
-/** Back button, [titleIcon] and [title]; then [top]; then the section heading. */
+/** Back button, [titleIcon] and [title]; then [top]; then the section heading, if there is one. */
 @Composable
 private fun PageHeading(
     onBack: () -> Unit,
@@ -148,7 +149,7 @@ private fun PageHeading(
     titleIcon: Painter,
     titleStyle: TextStyle,
     sectionIcon: Painter?,
-    sectionTitle: String,
+    sectionTitle: String?,
     spacing: HeadingSpacing,
     top: (@Composable ColumnScope.() -> Unit)?,
 ) {
@@ -173,26 +174,34 @@ private fun PageHeading(
         if (top != null) {
             Column(Modifier.padding(horizontal = PageMargin).padding(top = spacing.aboveTop), content = top)
         }
-        Row(
-            Modifier.fillMaxWidth().padding(
-                start = PageMargin,
-                end = PageMargin,
+        if (sectionTitle != null) {
+            SectionHeading(
+                sectionIcon,
+                sectionTitle,
                 top = if (top != null) spacing.aboveSectionAfterTop else spacing.aboveSection,
                 bottom = spacing.belowSection,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (sectionIcon != null) {
-                Icon(sectionIcon, contentDescription = null, modifier = Modifier.size(24.dp), tint = colors.onSurface)
-            }
-            Text(
-                text = sectionTitle,
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface,
             )
         }
+    }
+}
+
+@Composable
+private fun SectionHeading(icon: Painter?, title: String, top: Dp, bottom: Dp) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(start = PageMargin, end = PageMargin, top = top, bottom = bottom),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = colors.onSurface)
+        }
+        Text(
+            text = title,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurface,
+        )
     }
 }

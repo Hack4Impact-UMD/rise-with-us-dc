@@ -1,6 +1,8 @@
 package org.hack4impact.risedc.recipes.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -8,18 +10,33 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import org.hack4impact.risedc.core.data.recipes.BundledRecipes
 import org.hack4impact.risedc.core.ui.placeholder.PlaceholderScreen
+import org.hack4impact.risedc.recipes.RecipesStartup
 import org.hack4impact.risedc.recipes.cookbook.cookbookGraph
 import org.hack4impact.risedc.recipes.groceries.groceriesGraph
 import org.hack4impact.risedc.recipes.home.HomeScreen
+import org.hack4impact.risedc.recipes.library.libraryScreen
 import org.hack4impact.risedc.recipes.recipe.recipeGraph
+import org.koin.compose.koinInject
 
-// The placeholder Library and Pick a Meal open the first bundled recipe until they are built.
+// The placeholder Pick a Meal opens the first bundled recipe until it is built.
 private val SAMPLE_RECIPE_ID = BundledRecipes.all.first().id
 
-/** The Recipes nav graph. Placeholders remain for screens not built yet; swap in real screens as they land. */
+/**
+ * The Recipes nav graph. Placeholders remain for screens not built yet; swap in real screens as they land.
+ *
+ * Once per app start, a recipe left part way through opens on its checklist, above Home, with Keep cooking.
+ */
 @Composable
 fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
     val back: () -> Unit = { navController.popBackStack() }
+    val startup = koinInject<RecipesStartup>()
+    LaunchedEffect(Unit) {
+        val recipeId = startup.recipeToResume() ?: return@LaunchedEffect
+        // Only from Home: a back stack restored after the system closed the app is left as it was.
+        if (navController.currentDestination?.hasRoute<RecipesRoute.Home>() == true) {
+            navController.navigate(RecipesRoute.GetReady(recipeId))
+        }
+    }
 
     NavHost(navController = navController, startDestination = RecipesRoute.Home) {
         composable<RecipesRoute.Home> {
@@ -32,18 +49,7 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
             )
         }
         cookbookGraph(navController)
-        composable<RecipesRoute.Library> {
-            PlaceholderScreen(
-                title = "Library",
-                onBack = back,
-                links = listOf(
-                    "Get Ready" to { navController.navigate(RecipesRoute.GetReady(SAMPLE_RECIPE_ID)) },
-                    "Snap & Cook" to { navController.navigate(RecipesRoute.Snap) },
-                    "Groceries" to { navController.navigate(RecipesRoute.GroceriesHome) },
-                    "Staff" to { navController.navigate(RecipesRoute.StaffHome) },
-                ),
-            )
-        }
+        libraryScreen(navController)
         recipeGraph(navController)
 
         composable<RecipesRoute.Snap> {

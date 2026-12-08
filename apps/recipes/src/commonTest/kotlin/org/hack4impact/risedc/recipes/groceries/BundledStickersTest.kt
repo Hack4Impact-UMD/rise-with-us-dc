@@ -18,9 +18,12 @@ class BundledStickersTest {
     }
 
     @Test
-    fun everyBundledRecipeDishAndIngredientPictureIsBundled() {
+    fun everyBundledRecipeDishIngredientUtensilAndStepPictureIsBundled() {
         val shown = BundledRecipes.all.flatMap { recipe ->
-            listOf(recipe.imageId) + recipe.ingredients.map { it.imageId }
+            listOf(recipe.imageId) +
+                recipe.ingredients.map { it.imageId } +
+                recipe.utensils.map { it.imageId } +
+                recipe.steps.map { it.imageId }
         }
         assertEquals(emptyList(), shown.filterNotNull().filterNot { it in BundledStickers.ids })
     }

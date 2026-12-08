@@ -6,6 +6,8 @@ import org.hack4impact.risedc.core.data.grocery.GroceryListStore
 import org.hack4impact.risedc.core.data.network.ApiConfig
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.network.riseHttpClient
+import org.hack4impact.risedc.core.data.recipes.CookingProgressStore
+import org.hack4impact.risedc.core.data.recipes.RecipePreferencesStore
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.snap.GeminiSnapAndCook
 import org.hack4impact.risedc.core.data.snap.GenerationBudget
@@ -28,6 +30,8 @@ val dataModule = module {
     single { riseHttpClient(get()) }
     single<Settings> { Settings() }
     single { RecipeStore(get(), RiseJson) }
+    single { CookingProgressStore(get(), RiseJson) }
+    single { RecipePreferencesStore(get(), RiseJson) }
     single { GroceryListStore(get(), RiseJson) }
     single { TripStore(get(), RiseJson) }
     single { PlaceStore(get(), RiseJson) }
