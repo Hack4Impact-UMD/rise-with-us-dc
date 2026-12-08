@@ -1,6 +1,7 @@
 package org.hack4impact.risedc.transit.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -147,12 +148,9 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
         composable<TransitRoute.TripOverview> { entry ->
             val route = entry.toRoute<TransitRoute.TripOverview>()
             if (route.tripId != null) {
-                // A saved trip (the spec's My Trips): no overview screen yet, so straight to its first step.
-                PlaceholderScreen(
-                    title = "Trip Overview (trip=${route.tripId})",
-                    onBack = back,
-                    links = listOf("Start trip" to { openTrip(route.tripId, checkpoint = null) }),
-                )
+                // A saved trip (the spec's My Trips) opens at its first step: no overview screen (dropped,
+                // 2026-12-07), as for planned trips.
+                LaunchedEffect(route.tripId) { openTrip(route.tripId, checkpoint = null, onMissing = back) }
             } else {
                 val viewModel = koinViewModel<PlanTripViewModel> { parametersOf(route.placeId, route.unsaved) }
                 val state by viewModel.state.collectAsStateWithLifecycle()

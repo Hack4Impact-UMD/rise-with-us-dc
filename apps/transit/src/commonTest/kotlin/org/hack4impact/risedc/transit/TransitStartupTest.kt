@@ -59,7 +59,7 @@ class TransitStartupTest {
     )
 
     private fun startup(photos: PlacePhotoStore, atMillis: Long) =
-        TransitStartup(places, null, photos, trips, checkpoints, now = { atMillis })
+        TransitStartup(places, photos, trips, checkpoints, now = { atMillis })
 
     @Test
     fun onlyTheTripKeepGoingResumesIsKeptAndOnlyUsedPhotos() = runTest {

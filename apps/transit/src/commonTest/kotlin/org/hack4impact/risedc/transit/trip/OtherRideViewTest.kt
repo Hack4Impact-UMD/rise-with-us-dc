@@ -13,7 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** A bus WMATA doesn't run: Google's stops and line only. Public places on the UMD campus. */
+/** A bus WMATA doesn't run: its stops and line from the timetable. Public places on the UMD campus. */
 class OtherRideViewTest {
     private val board = TransitStop("Stamp Student Union", LatLng(38.98806, -76.94477))
     private val exit = TransitStop("College Park Metro", LatLng(38.97848, -76.92838))
@@ -39,7 +39,7 @@ class OtherRideViewTest {
         assertEquals("Wait for Bus", view.heading)
         assertEquals("Look for Bus 104 to College Park Metro", view.line)
         assertEquals(LineTag.BusRoute("104"), view.tag)
-        // No time from Google, so no caption; never a live "Comes in".
+        // No timetable time, so no caption; never a live "Comes in".
         assertNull(view.caption)
         assertEquals("Walk to Bus Stop", stepView(trip, TripProgressState(0, Phase.WALK, positionKnown = true)).heading)
     }

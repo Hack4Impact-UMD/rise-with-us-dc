@@ -14,6 +14,9 @@ class PolylineTest {
             decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@"),
         )
         assertEquals(emptyList(), decodePolyline(""))
+        // Transitous uses six decimals: a short walk near Union Station, from its live answer.
+        assertEquals(2, decodePolyline("uaceiAp|a{qCJs@", precision = 6)?.size)
+        assertEquals(38.9, decodePolyline("uaceiAp|a{qCJs@", precision = 6)!!.first().lat, 0.01)
     }
 
     @Test

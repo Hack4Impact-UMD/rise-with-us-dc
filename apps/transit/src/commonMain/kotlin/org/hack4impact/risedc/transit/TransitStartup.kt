@@ -2,8 +2,6 @@ package org.hack4impact.risedc.transit
 
 import kotlinx.coroutines.flow.first
 import org.hack4impact.risedc.core.data.model.PhotoRef
-import org.hack4impact.risedc.core.data.transit.GooglePositions
-import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.TripStore
@@ -16,12 +14,10 @@ import kotlin.time.Duration.Companion.hours
  *
  * - A "Keep going" checkpoint older than [KEEP_GOING_FOR] is dropped: a trip from yesterday isn't resumed.
  * - Planned trips nothing points at are deleted (an app closed mid-trip, a plan left before it opened).
- * - Saved places' Google coordinates are refreshed or cleared (Google's 30-day limit).
  * - Photo files no place or trip uses are deleted.
  */
 class TransitStartup(
     private val places: PlaceStore,
-    private val search: PlaceSearch?,
     private val photos: PlacePhotoStore,
     private val trips: TripStore,
     private val checkpoints: TripCheckpointStore,
@@ -38,7 +34,6 @@ class TransitStartup(
             checkpoints.clear()
         }
         trips.deletePlanned(keep = checkpoints.get()?.tripId)
-        GooglePositions.refreshSaved(places, search, at)
         val used: Set<PhotoRef> = (
             places.observeAll().first().mapNotNull { it.photo } +
                 trips.observeAll().first().mapNotNull { it.coverPhoto }

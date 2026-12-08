@@ -6,7 +6,7 @@ import kotlin.time.Instant
 
 private const val NOON = 12
 
-/** Google's time for this bus or train, on this device's clock, like "3:05 PM"; null if Google gave none. */
+/** The timetable's time for this bus or train, on this device's clock, like "3:05 PM"; null if none. */
 fun TripStep.WaitOther.departureClock(zone: TimeZone = TimeZone.currentSystemDefault()): String? {
     val time = departsAtMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(zone) } ?: return null
     val hour = (time.hour % NOON).let { if (it == 0) NOON else it }

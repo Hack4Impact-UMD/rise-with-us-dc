@@ -20,8 +20,6 @@ import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
-import org.hack4impact.risedc.core.data.transit.GooglePositions
-import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
@@ -30,7 +28,6 @@ import org.hack4impact.risedc.core.data.transit.RoutePlanner
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult
 import org.hack4impact.risedc.core.data.transit.RouteSummaryResult.Unavailable.Reason
 import org.hack4impact.risedc.transit.photos.PlacePhotoStore
-import kotlin.time.Clock
 
 /**
  * Transit Home (task 19): the places to go, the one picked, where the participant is, and how long the trip takes.
@@ -44,12 +41,11 @@ class HomeViewModel(
     private val location: LocationProvider,
     private val routes: RoutePlanner,
     private val newId: () -> String,
-    /** Null when the build has no Google key (web): typed addresses can't be looked up. */
+    /** Address search (Photon); null in tests that don't use it. */
     private val search: PlaceSearch? = null,
-    /** Staff mode: typed text also searches addresses. */
+    /** Typed text also searches addresses (for everyone: adding places isn't restricted). */
     private val findAddresses: Boolean = false,
     private val photos: PlacePhotoStore? = null,
-    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
 
     private var photoJob: Job? = null
@@ -57,7 +53,6 @@ class HomeViewModel(
     private var routeJob: Job? = null
     private var locateJob: Job? = null
     private var searchJob: Job? = null
-    private var session = newId()
 
     val state: StateFlow<HomeState> =
         combine(places.observeAll(), ui) { all, ui ->
@@ -79,51 +74,32 @@ class HomeViewModel(
                 route = ui.route,
                 confirmingRemove = ui.confirmingRemove,
                 addresses = ui.addresses,
-                googlePhoto = ui.googlePhoto,
                 canAddPhotos = photos?.canKeep == true,
                 photoFailed = ui.photoFailed,
-                mapPlace = ui.selected?.takeIf { GooglePositions.usable(it, now()) },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), HomeState())
 
     fun setQuery(text: String) {
         ui.update { it.copy(query = text) }
-        // A cleared box ends the search: the next one is billed as a new session.
-        if (text.isBlank()) session = newId()
         if (findAddresses) findAddresses(text, waitFirst = true)
     }
 
-    /** Staff mode, the keyboard's Search: opens the best match, or searches now if there are none yet. */
+    /** The keyboard's Search: opens the best match, or searches now if there are none yet (or Try again). */
     fun searchAddress() {
         val text = ui.value.query.trim()
         if (text.isEmpty()) return
         val found = ui.value.addresses as? AddressSearch.Found
-        val retry = ui.value.lastPick.takeIf { ui.value.addresses == AddressSearch.Failed }
         when {
             search == null -> ui.update { it.copy(addresses = AddressSearch.Unavailable) }
-            // Try again after a failed pick opens the same address, not the first match.
-            retry != null -> pickAddress(retry)
             found != null && found.matches.isNotEmpty() -> pickAddress(found.matches.first())
             else -> findAddresses(text, waitFirst = false, openFirst = true)
         }
     }
 
-    /** Staff mode: opens a match as an unsaved place, with its real position. */
+    /** Opens a match as an unsaved place: OpenStreetMap's name and position, which may be kept. */
     fun pickAddress(match: PlaceSuggestion) {
-        val search = search ?: return
-        searchJob?.cancel()
-        ui.update { it.copy(addresses = AddressSearch.Searching, lastPick = match) }
-        searchJob = viewModelScope.launch {
-            val place = search.place(match, session, newId())?.copy(positionFetchedAtMillis = now())
-            if (place == null) {
-                ui.update { it.copy(addresses = AddressSearch.Failed) }
-                return@launch
-            }
-            // The pick ends this search session; the next search is billed as a new one.
-            session = newId()
-            ui.update { it.copy(addresses = AddressSearch.Idle, lastPick = null) }
-            show(place)
-        }
+        ui.update { it.copy(addresses = AddressSearch.Idle) }
+        select(Place(newId(), match.name, match.lat, match.lng))
     }
 
     // Waits for a pause in typing, so each key doesn't cost a call.
@@ -139,7 +115,7 @@ class HomeViewModel(
         ui.update { it.copy(addresses = AddressSearch.Searching) }
         searchJob = viewModelScope.launch {
             if (waitFirst) delay(TYPING_PAUSE_MILLIS)
-            val matches = search.suggest(text, session)
+            val matches = search.suggest(text)
             ui.update {
                 it.copy(addresses = if (matches == null) AddressSearch.Failed else AddressSearch.Found(matches))
             }
@@ -148,43 +124,22 @@ class HomeViewModel(
     }
 
     fun select(place: Place?) {
-        // A pick still loading would replace the place opened now.
+        // A search still loading would replace what's shown now.
         searchJob?.cancel()
-        show(place)
-    }
-
-    private fun show(place: Place?) {
         val previous = ui.value.selected
         ui.update {
             it.copy(
                 selected = place,
                 confirmingRemove = false,
                 route = RouteState.Idle,
-                googlePhoto = null,
                 photoFailed = false,
             )
         }
         if (previous != null && previous.id != place?.id) forgetUnsavedPhoto(previous)
-        if (place != null && !GooglePositions.usable(place, now())) refreshPosition(place) else planRoute()
-        showGooglePhoto()
+        planRoute()
     }
 
-    /** A saved Google place whose coordinates are too old (or cleared) gets fresh ones before they're used. */
-    private fun refreshPosition(place: Place) {
-        routeJob?.cancel()
-        ui.update { it.copy(route = RouteState.Loading) }
-        routeJob = viewModelScope.launch {
-            val fresh = GooglePositions.fresh(place, search, store, now()) as? GooglePositions.Fresh.Ready
-            if (fresh == null) {
-                ui.update { if (it.selected?.id == place.id) it.copy(route = RouteState.Unavailable) else it }
-                return@launch
-            }
-            ui.update { if (it.selected?.id == place.id) it.copy(selected = fresh.place) else it }
-            planRoute()
-        }
-    }
-
-    /** Staff mode: [picked] (camera or file) becomes the open place's photo, in place of any before it. */
+    /** [picked] (camera or file) becomes the open place's photo, in place of any before it. */
     fun addPhoto(picked: PlatformFile) {
         val place = ui.value.selected ?: return
         val photos = photos ?: return
@@ -200,14 +155,11 @@ class HomeViewModel(
         }
     }
 
-    /** Staff mode: the open place goes back to no photo of its own. */
+    /** the open place goes back to no photo of its own. */
     fun removePhoto() {
         val place = ui.value.selected?.takeIf { it.photo != null } ?: return
         photoJob?.cancel()
-        photoJob = viewModelScope.launch {
-            replacePhoto(place, null)
-            showGooglePhoto()
-        }
+        photoJob = viewModelScope.launch { replacePhoto(place, null) }
     }
 
     // Saved places are saved again at once; an unsaved one keeps it until Save. The old file goes.
@@ -218,7 +170,7 @@ class HomeViewModel(
             if (it.selected?.id ==
                 place.id
             ) {
-                it.copy(selected = updated, googlePhoto = null, photoFailed = false)
+                it.copy(selected = updated, photoFailed = false)
             } else {
                 it
             }
@@ -230,29 +182,6 @@ class HomeViewModel(
     private fun forgetUnsavedPhoto(place: Place) {
         val photo = place.photo ?: return
         viewModelScope.launch { if (store.get(place.id) == null) photos?.delete(photo) }
-    }
-
-    /**
-     * Google's photo of the open place, when it has none of its own: on the sheet only, and fetched each time
-     * (Google's terms don't allow keeping it). The list's cards show staff photos only, to keep the cost down.
-     */
-    private fun showGooglePhoto() {
-        val place = ui.value.selected
-        val id = place?.googlePlaceId?.takeIf { place.photo == null }
-        val search = search
-        if (place == null || id == null || search == null) return
-        viewModelScope.launch {
-            val photo = search.photo(id) ?: return@launch
-            ui.update {
-                if (it.selected?.id == place.id &&
-                    it.selected.photo == null
-                ) {
-                    it.copy(googlePhoto = photo)
-                } else {
-                    it
-                }
-            }
-        }
     }
 
     /** Finds where the participant is, once per visit (task 19: "once, on open"). Off can try again. */
@@ -283,7 +212,7 @@ class HomeViewModel(
         viewModelScope.launch { store.save(place) }
     }
 
-    /** Staff mode: the first tap asks inside the sheet (design rule 3: no popups), [remove] does it. */
+    /** the first tap asks inside the sheet (design rule 3: no popups), [remove] does it. */
     fun askToRemove(confirming: Boolean) {
         ui.update { it.copy(confirmingRemove = confirming) }
     }
@@ -305,11 +234,6 @@ class HomeViewModel(
         val here = (current.location as? LocationState.Found)?.at ?: return
         ui.update { it.copy(route = RouteState.Loading) }
         routeJob = viewModelScope.launch {
-            // Google coordinates over 30 days old aren't used (they're refreshed first; see refreshPosition).
-            if (!GooglePositions.usable(place, now())) {
-                ui.update { it.copy(route = RouteState.Unavailable) }
-                return@launch
-            }
             val result = routes.summaryOrUnavailable(here, place)
             ui.update { if (it.selected == place) it.copy(route = result.toRouteState()) else it }
         }
@@ -322,10 +246,7 @@ class HomeViewModel(
         val route: RouteState = RouteState.Idle,
         val confirmingRemove: Boolean = false,
         val addresses: AddressSearch = AddressSearch.Idle,
-        val googlePhoto: PlacePhoto? = null,
         val photoFailed: Boolean = false,
-        /** The match being opened, so Try again after a failure opens the same one. */
-        val lastPick: PlaceSuggestion? = null,
     )
 
     private companion object {
@@ -398,16 +319,12 @@ data class HomeState(
     val location: LocationState = LocationState.NotAsked,
     val route: RouteState = RouteState.Idle,
     val confirmingRemove: Boolean = false,
-    /** Staff mode: addresses matching [query]. */
+    /** addresses matching [query]. */
     val addresses: AddressSearch = AddressSearch.Idle,
-    /** Google's photo of [selected], when it has none of its own; shown with its credit, never stored. */
-    val googlePhoto: PlacePhoto? = null,
-    /** Staff mode: this device can keep photos (not the browser). */
+    /** this device can keep photos (not the browser). */
     val canAddPhotos: Boolean = false,
     /** The last photo couldn't be read or kept. */
     val photoFailed: Boolean = false,
-    /** [selected], when its coordinates may be shown on the map (Google's only for 30 days). */
-    val mapPlace: Place? = null,
 ) {
     /** Start opens the trip only once its summary is in. */
     val canStart: Boolean get() = selected != null && route is RouteState.Ready
@@ -422,11 +339,11 @@ sealed interface AddressSearch {
 
     data object Searching : AddressSearch
 
-    /** Up to five, best first; empty means Google found none. */
+    /** Up to five, best first; empty means none were found. */
     data class Found(val matches: List<PlaceSuggestion>) : AddressSearch
 
     data object Failed : AddressSearch
 
-    /** This build can't look addresses up (no Google key, or web). */
+    /** This build can't look addresses up (no search service). */
     data object Unavailable : AddressSearch
 }

@@ -1,52 +1,38 @@
 package org.hack4impact.risedc.core.data.transit
 
 import io.ktor.client.HttpClient
-import org.hack4impact.risedc.core.data.BuildKonfig
-import org.hack4impact.risedc.core.data.transit.plan.GoogleTripPlanner
+import org.hack4impact.risedc.core.data.transit.plan.TransitousClient
+import org.hack4impact.risedc.core.data.transit.plan.TransitousTripPlanner
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-/** Whether this build carries a Google Routes key (never true for web). */
-val hasRoutesKey: Boolean get() = BuildKonfig.GOOGLE_ROUTES_API_KEY.isNotBlank()
-
-/** Builds the route planners from this build's keys. Bound in dataModule, so apps never see the HTTP client. */
+/**
+ * Builds the trip planner and the place search: Transitous and Photon, both free, keyless and built on open data
+ * (decision 0015). Bound in dataModule, so apps never see the HTTP client.
+ */
 class RoutesPlannerFactory internal constructor(
     private val http: HttpClient,
-    private val appIdentity: Map<String, String>,
     private val stations: StationRepository,
-    private val arrivals: TransitArrivals,
 ) {
-    /**
-     * Google Places search with this build's Google Maps key (the Routes key, which is also enabled for Places),
-     * or null when the build has none (always on web).
-     */
-    fun placeSearch(): PlaceSearch? = placeSearch
-
-    // One for the app: one HTTP client, and one in-memory photo hand-over between a pick and its sheet.
-    private val placeSearch: PlaceSearch? by lazy {
-        if (hasRoutesKey) GooglePlaceSearch(http, BuildKonfig.GOOGLE_ROUTES_API_KEY, appIdentity) else null
+    @OptIn(ExperimentalUuidApi::class)
+    private val transitous by lazy {
+        TransitousTripPlanner(http, USER_AGENT, stations::all, newId = { Uuid.random().toString() })
     }
 
-    /** Google Routes with this build's key, or [whenNoKey] when the build has none. */
-    fun planner(whenNoKey: RoutePlanner): RoutePlanner =
-        if (hasRoutesKey) GoogleRoutesPlanner(http, BuildKonfig.GOOGLE_ROUTES_API_KEY, appIdentity) else whenNoKey
+    /** Home's summary. The same planner as [tripPlanner], so Start reuses the plan Home made. */
+    fun planner(): RoutePlanner = transitous
 
-    /**
-     * Google Routes and WMATA with this build's keys, or [whenNoKey] when the build has no Routes key. Without
-     * a WMATA key only a walk can be planned; a trip with a ride is [TripPlanResult.Unavailable.Reason.NoKey].
-     */
-    @OptIn(ExperimentalUuidApi::class)
-    fun tripPlanner(whenNoKey: TripPlanner): TripPlanner = if (hasRoutesKey) {
-        GoogleTripPlanner(
-            httpClient = http,
-            routesKey = BuildKonfig.GOOGLE_ROUTES_API_KEY,
-            wmataKey = BuildKonfig.WMATA_API_KEY,
-            appIdentity = appIdentity,
-            stations = stations::all,
-            lineStations = arrivals::lineStations,
-            newId = { Uuid.random().toString() },
-        )
-    } else {
-        whenNoKey
+    fun tripPlanner(): TripPlanner = transitous
+
+    fun placeSearch(): PlaceSearch = photon
+
+    private val photon by lazy { PhotonPlaceSearch(http, USER_AGENT) }
+
+    companion object {
+        /** Both services ask for the app's name and a contact; the project's public page is the contact. */
+        const val USER_AGENT = "RiseDC-Transit/1.0 (+https://github.com/Hack4Impact-UMD/rise-with-us-dc)"
+
+        /** Credit Transitous asks for, wherever its trips show. */
+        const val TRANSITOUS_SOURCES_URL = TransitousClient.SOURCES_URL
     }
 }

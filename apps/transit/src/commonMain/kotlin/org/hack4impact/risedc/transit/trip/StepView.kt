@@ -45,7 +45,7 @@ sealed interface LineTag {
 
     data class Stop(override val text: String) : LineTag
 
-    /** A bus route, or a line WMATA doesn't run, exactly as WMATA or Google writes it. */
+    /** A bus route, or a line WMATA doesn't run, exactly as the agency writes it. */
     data class BusRoute(override val text: String) : LineTag
 
     data class Rail(val line: RailLine) : LineTag {

@@ -35,7 +35,7 @@ private val EdgeMargin = 48.dp
 /** MapKit: no key needed. Points are the same size as dp, so insets pass straight through. */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun MapBackdrop(here: LatLng?, place: LatLng?, bottomInset: Dp, modifier: Modifier) {
+internal actual fun PlatformMap(here: LatLng?, place: LatLng?, bottomInset: Dp, modifier: Modifier) {
     val density = LocalDensity.current
     val top = WindowInsets.statusBars.getTop(density) / density.density + EdgeMargin.value
     val bottom = (bottomInset + EdgeMargin).value

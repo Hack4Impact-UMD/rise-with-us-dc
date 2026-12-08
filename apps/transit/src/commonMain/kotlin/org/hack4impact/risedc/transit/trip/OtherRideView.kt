@@ -14,7 +14,7 @@ private const val GET_READY_METERS = 400.0
 private const val GET_OFF_METERS = 60.0
 
 /**
- * A wait for a bus or train WMATA doesn't run: Google's scheduled time in place of live arrivals, and it moves on
+ * A wait for a bus or train WMATA doesn't run: the timetable's time in place of live arrivals, and it moves on
  * only when the ride starts (the vehicle pulls away), never to "Get on" by itself.
  */
 internal fun otherWaitView(phase: Phase, step: TripStep.WaitOther): StepView {

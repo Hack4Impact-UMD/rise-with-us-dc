@@ -85,14 +85,14 @@ sealed interface TripStep {
     }
 
     /**
-     * A wait for a bus or train WMATA doesn't run (Shuttle-UM, Ride On, DASH, ...), from Google's route only:
-     * no live arrivals, so [departsAtMillis] is Google's time for it (epoch milliseconds), when given.
+     * A wait for a bus or train WMATA doesn't run (Ride On, DASH, ...): no live arrivals, so [departsAtMillis] is
+     * the timetable's time for it (epoch milliseconds), when given.
      */
     @Serializable
     @SerialName("waitOther")
     data class WaitOther(
         val stop: TransitStop,
-        /** The line's short name as Google gives it ("104"), or its long name. */
+        /** The line's short name ("104"), or its long name. */
         val line: String,
         val vehicle: Vehicle,
         val headsign: String? = null,
@@ -107,9 +107,8 @@ sealed interface TripStep {
     }
 
     /**
-     * A ride WMATA doesn't run, followed along [path] (Google's line for it, from the boarding stop to
-     * [exitAt]) rather than stop by stop: Google doesn't list the stops in between. [stopCount] is Google's,
-     * leaving out the boarding stop.
+     * A train or streetcar WMATA doesn't run, followed along [path] (its line, from the boarding stop to
+     * [exitAt]) rather than stop by stop. [stopCount] leaves out the boarding stop.
      */
     @Serializable
     @SerialName("rideOther")
@@ -129,7 +128,7 @@ sealed interface TripStep {
     }
 }
 
-/** A stop as Google names it, for rides WMATA doesn't run. */
+/** A stop by name and position, for rides WMATA doesn't run. */
 @Serializable
 data class TransitStop(val name: String, val position: LatLng)
 

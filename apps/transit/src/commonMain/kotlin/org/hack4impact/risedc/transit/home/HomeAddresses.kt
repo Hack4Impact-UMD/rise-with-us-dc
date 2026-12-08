@@ -28,8 +28,8 @@ import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_addresses
+import org.hack4impact.risedc.transit.resources.home_addresses_credit
 import org.hack4impact.risedc.transit.resources.home_addresses_failed
-import org.hack4impact.risedc.transit.resources.home_addresses_google
 import org.hack4impact.risedc.transit.resources.home_addresses_none
 import org.hack4impact.risedc.transit.resources.home_addresses_searching
 import org.hack4impact.risedc.transit.resources.home_addresses_unavailable
@@ -37,7 +37,7 @@ import org.hack4impact.risedc.transit.resources.home_try_again
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Staff mode: Google's matches for the typed text, after the saved places, or why there are none. */
+/** OpenStreetMap's matches for the typed text, after the saved places, or why there are none. */
 internal fun LazyListScope.addressItems(addresses: AddressSearch, actions: HomeActions) {
     val status = when (addresses) {
         AddressSearch.Idle -> return
@@ -55,9 +55,9 @@ internal fun LazyListScope.addressItems(addresses: AddressSearch, actions: HomeA
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            // Google's attribution for Places results shown without a Google map.
+            // OpenStreetMap's data, via Photon: credited where it's shown.
             Text(
-                stringResource(Res.string.home_addresses_google),
+                stringResource(Res.string.home_addresses_credit),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -12,16 +12,12 @@ import org.hack4impact.risedc.core.common.location.LocationProvider
 import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
-import org.hack4impact.risedc.core.data.transit.GooglePositions
-import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
-import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.TripPlanResult
 import org.hack4impact.risedc.core.data.transit.TripPlanResult.Unavailable.Reason
 import org.hack4impact.risedc.core.data.transit.TripPlanner
 import org.hack4impact.risedc.core.data.transit.TripStore
-import kotlin.time.Clock
 
 /** Why a trip couldn't be planned, in the words the screen needs. */
 enum class PlanProblem { NoPlace, NoLocation, NoFix, NoRoute, NoNetwork, CantPlan, CantFollow }
@@ -53,10 +49,6 @@ class PlanTripViewModel(
     private val checkpoints: TripCheckpointStore,
     /** A place picked from address search and not saved: it isn't in [places]. */
     private val unsaved: Place? = null,
-    /** For places found by address search: their coordinates are fetched fresh (Google's 30-day limit). */
-    private val search: PlaceSearch? = null,
-    private val store: PlaceStore? = null,
-    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
     private val _state = MutableStateFlow<PlanState>(PlanState.Asking)
     val state: StateFlow<PlanState> = _state.asStateFlow()
@@ -90,20 +82,9 @@ class PlanTripViewModel(
 
     private suspend fun planNow(): PlanState {
         // The saved copy wins (it may have been renamed); an unsaved pick is planned as it was found.
-        val saved = placeId?.let { places.get(it) } ?: unsaved ?: return PlanState.Failed(PlanProblem.NoPlace)
-        // Google's coordinates are fetched fresh; old ones can't be used after 30 days.
-        val fresh = if (store !=
-            null
-        ) {
-            GooglePositions.fresh(saved, search, store, now())
-        } else {
-            GooglePositions.Fresh.Ready(saved)
-        }
-        val place = (fresh as? GooglePositions.Fresh.Ready)?.place
-        val found = place?.let { location.currentLocation() }
+        val place = placeId?.let { places.get(it) } ?: unsaved ?: return PlanState.Failed(PlanProblem.NoPlace)
+        val found = location.currentLocation()
         return when {
-            fresh == GooglePositions.Fresh.Gone -> PlanState.Failed(PlanProblem.NoPlace)
-            place == null -> PlanState.Failed(PlanProblem.NoNetwork)
             found is LocationResult.Success -> planFrom(LatLng(found.lat, found.lng), place)
             else -> PlanState.Failed(
                 if (found is LocationResult.Unavailable) PlanProblem.NoFix else PlanProblem.NoLocation,
@@ -115,8 +96,8 @@ class PlanTripViewModel(
         when (val result = planner.planOrUnavailable(origin, place)) {
             is TripPlanResult.Planned -> {
                 // A trip "Keep going" can still resume stays until that trip ends.
-                // The place's staff photo is the trip's picture; a Google photo can't be kept, only its place id.
-                val trip = result.trip.copy(coverPhoto = place.photo, googlePlaceId = place.googlePlaceId)
+                // The place's photo is the trip's picture.
+                val trip = result.trip.copy(coverPhoto = place.photo)
                 trips.savePlanned(trip, keep = checkpoints.get()?.tripId)
                 PlanState.Ready(result.trip.id)
             }

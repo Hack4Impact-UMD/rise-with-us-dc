@@ -12,7 +12,6 @@ import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.BusStop
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Maneuver
-import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.model.TripStep
@@ -20,8 +19,6 @@ import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.Arrival
 import org.hack4impact.risedc.core.data.transit.ArrivalStatus
 import org.hack4impact.risedc.core.data.transit.ArrivalsResult
-import org.hack4impact.risedc.core.data.transit.PhotoCredit
-import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.progress.Phase
@@ -229,35 +226,5 @@ class TripSessionTest {
         assertTrue(session.active.value?.confirmingLeave == true)
         session.askToLeave(false)
         assertFalse(session.active.value?.confirmingLeave == true)
-    }
-
-    @Test
-    fun aGooglePlacesPhotoIsFetchedOncePerTripUnlessItHasItsOwn() = runTest {
-        val asked = mutableListOf<String>()
-        val session = TripSession(
-            location,
-            checkpoints,
-            { null },
-            { testScheduler.currentTime },
-            backgroundScope,
-            googlePhoto = { id ->
-                asked += id
-                PlacePhoto(byteArrayOf(1), listOf(PhotoCredit("A Photographer", null)))
-            },
-        )
-        session.start(trip.copy(googlePlaceId = "gid"), checkpoint = null)
-        runCurrent()
-        assertEquals("A Photographer", session.active.value?.destinationPhoto?.credits?.single()?.name)
-        // Starting the same trip again (Try again) keeps it: one fetch per trip.
-        session.start(trip.copy(googlePlaceId = "gid"), checkpoint = null)
-        runCurrent()
-        assertEquals(listOf("gid"), asked)
-        session.start(
-            trip.copy(googlePlaceId = "gid", coverPhoto = PhotoRef("place-photos/own.jpg")),
-            checkpoint = null,
-        )
-        runCurrent()
-        assertNull(session.active.value?.destinationPhoto)
-        assertEquals(listOf("gid"), asked)
     }
 }

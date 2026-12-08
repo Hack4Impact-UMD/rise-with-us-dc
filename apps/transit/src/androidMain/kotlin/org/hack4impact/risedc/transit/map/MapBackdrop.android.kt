@@ -80,7 +80,7 @@ private val CreditMargin = 6.dp
 private val CreditBackground = Color(0xB3FFFFFF)
 
 @Composable
-actual fun MapBackdrop(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, modifier: Modifier) {
+internal actual fun PlatformMap(here: RiseLatLng?, place: RiseLatLng?, bottomInset: Dp, modifier: Modifier) {
     val context = LocalContext.current
     val density = LocalDensity.current
     var heightPx by remember { mutableIntStateOf(0) }

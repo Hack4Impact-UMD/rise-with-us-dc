@@ -6,8 +6,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -19,9 +21,6 @@ import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.CachedRoutePlanner
-import org.hack4impact.risedc.core.data.transit.PhotoCredit
-import org.hack4impact.risedc.core.data.transit.PlacePhoto
-import org.hack4impact.risedc.core.data.transit.PlacePosition
 import org.hack4impact.risedc.core.data.transit.PlaceSearch
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
@@ -40,9 +39,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private val castle = PlaceSuggestion("castle", "Smithsonian Castle", "Jefferson Dr SW, Washington, DC, USA")
-
-private const val NOW = 1_000_000L
+private val castle = PlaceSuggestion("castle", "Smithsonian Castle", "Jefferson Dr SW, Washington", 38.8888, -77.026)
 
 class HomeViewModelTest {
     // Public places only (task 19): never anyone's home.
@@ -109,7 +106,6 @@ class HomeViewModelTest {
             search = search,
             findAddresses = true,
             photos = photos,
-            now = { NOW },
         )
         vm.state.first { !it.loading }
         return vm
@@ -329,66 +325,28 @@ class HomeViewModelTest {
 
     /** Answers any text with the Smithsonian Castle; records what it was asked. */
     private class FakeSearch(var fail: Boolean = false) : PlaceSearch {
-        val asked = mutableListOf<Pair<String, String>>()
+        val asked = mutableListOf<String>()
 
-        /** When set, picks wait for it, so a test can act while one is loading. */
-        var gate: CompletableDeferred<Unit>? = null
-        val picked = mutableListOf<String>()
-        val sessions = mutableListOf<String>()
-
-        override suspend fun suggest(text: String, session: String): List<PlaceSuggestion>? {
-            asked += text to session
+        override suspend fun suggest(text: String): List<PlaceSuggestion>? {
+            asked += text
             return if (fail) null else listOf(castle)
-        }
-
-        override suspend fun place(suggestion: PlaceSuggestion, session: String, newId: String): Place? {
-            sessions += session
-            picked += suggestion.id
-            gate?.await()
-            return if (fail) null else Place(newId, suggestion.name, 38.8888, -77.026, googlePlaceId = suggestion.id)
-        }
-
-        val photosAsked = mutableListOf<String>()
-
-        override suspend fun position(googlePlaceId: String): PlacePosition = PlacePosition.Unreachable
-
-        override suspend fun photo(googlePlaceId: String): PlacePhoto? {
-            photosAsked += googlePlaceId
-            return PlacePhoto(byteArrayOf(1), listOf(PhotoCredit("A Photographer", null)))
         }
     }
 
-    /** Keeps nothing; records what was deleted. */
+    /** Keeps nothing; records what was deleted (deletes run off the test's thread, so wait with [deleted]). */
     private class FakePhotos : PlacePhotoStore {
         override val canKeep = true
-        val deleted = mutableListOf<PhotoRef>()
+        val deleted = MutableStateFlow(emptyList<PhotoRef>())
 
         override suspend fun keep(picked: PlatformFile): PhotoRef? = null
 
         override suspend fun bytes(ref: PhotoRef): ByteArray? = null
 
         override suspend fun delete(ref: PhotoRef) {
-            deleted += ref
+            deleted.update { it + ref }
         }
 
         override suspend fun keepOnly(used: Set<PhotoRef>) = Unit
-    }
-
-    @Test
-    fun aSearchedPlaceShowsGooglesPhotoUnlessItHasItsOwn() = runTest {
-        val search = FakeSearch()
-        val vm = home(search = search)
-        vm.setQuery("Smithsonian Castle")
-        vm.state.first { it.addresses is AddressSearch.Found }
-        vm.pickAddress(castle)
-        assertEquals("A Photographer", vm.state.first { it.googlePhoto != null }.googlePhoto?.credits?.single()?.name)
-        assertEquals(listOf("castle"), search.photosAsked)
-
-        // A saved place with a staff photo never asks Google.
-        val own = Place("own", "Own photo", 38.9, -77.0, PhotoRef("place-photos/own.jpg"), googlePlaceId = "g")
-        vm.select(own)
-        assertNull(vm.state.first { it.selected == own }.googlePhoto)
-        assertEquals(listOf("castle"), search.photosAsked)
     }
 
     @Test
@@ -402,13 +360,13 @@ class HomeViewModelTest {
         vm.removePhoto()
         assertNull(vm.state.first { it.selected?.photo == null }.selected?.photo)
         assertNull(store.get("saved")?.photo)
-        assertEquals(listOf(ref), photos.deleted)
+        assertEquals(listOf(ref), photos.deleted.first { it.isNotEmpty() })
 
         val other = PhotoRef("place-photos/b.jpg")
         store.save(place.copy(photo = other))
         vm.remove(place.copy(photo = other))
         vm.state.first { it.selected == null }
-        assertEquals(listOf(ref, other), photos.deleted)
+        assertEquals(listOf(ref, other), photos.deleted.first { it.size == 2 })
     }
 
     @Test
@@ -419,11 +377,11 @@ class HomeViewModelTest {
         vm.select(Place("unsaved", "Not saved", 38.9, -77.0, ref))
         vm.select(null)
         vm.state.first { it.selected == null }
-        assertEquals(listOf(ref), photos.deleted)
+        assertEquals(listOf(ref), photos.deleted.first { it.isNotEmpty() })
     }
 
     @Test
-    fun typingAnAddressShowsGooglesMatchesAfterAPause() = runTest {
+    fun typingAnAddressShowsMatchesAfterAPause() = runTest {
         val search = FakeSearch()
         val vm = home(search = search)
         vm.setQuery("Sm")
@@ -432,37 +390,34 @@ class HomeViewModelTest {
         val found = vm.state.first { it.addresses is AddressSearch.Found }.addresses
         assertEquals(AddressSearch.Found(listOf(castle)), found)
         // One call, for the text once typing paused.
-        assertEquals(listOf("Smithsonian Castle"), search.asked.map { it.first })
+        assertEquals(listOf("Smithsonian Castle"), search.asked)
     }
 
     @Test
-    fun pickingAMatchOpensItWithItsRealPositionAndStartsANewSession() = runTest {
-        val search = FakeSearch()
-        val vm = home(search = search)
+    fun pickingAMatchOpensItWithItsPosition() = runTest {
+        val vm = home(search = FakeSearch())
         vm.setQuery("Smithsonian Castle")
         vm.state.first { it.addresses is AddressSearch.Found }
         vm.pickAddress(castle)
         val picked = vm.state.first { it.selected != null }.selected!!
-        val expected =
-            Place(
-                picked.id,
-                "Smithsonian Castle",
-                38.8888,
-                -77.026,
-                googlePlaceId = "castle",
-                positionFetchedAtMillis = NOW,
-            )
-        assertEquals(expected, picked)
-        assertEquals(search.asked.single().second, search.sessions.single())
-
-        vm.select(null)
-        vm.setQuery("Union")
-        vm.state.first { it.query == "Union" && it.addresses is AddressSearch.Found }
-        assertTrue(search.asked.last().second != search.sessions.single())
+        assertEquals(Place(picked.id, "Smithsonian Castle", 38.8888, -77.026), picked)
+        assertEquals(PlaceKind.Unsaved, vm.state.value.selectedKind)
     }
 
     @Test
-    fun aFailedSearchOrNoKeySaysSoInsteadOfGuessing() = runTest {
+    fun tryAgainAfterAFailedSearchSearchesAgain() = runTest {
+        val search = FakeSearch(fail = true)
+        val vm = home(search = search)
+        vm.setQuery("Smithsonian Castle")
+        vm.state.first { it.addresses == AddressSearch.Failed }
+        search.fail = false
+        vm.searchAddress()
+        assertEquals("Smithsonian Castle", vm.state.first { it.selected != null }.selected?.name)
+        assertEquals(2, search.asked.size)
+    }
+
+    @Test
+    fun aFailedSearchOrNoSearchSaysSoInsteadOfGuessing() = runTest {
         val failing = home(search = FakeSearch(fail = true))
         failing.setQuery("Smithsonian Castle")
         assertEquals(AddressSearch.Failed, failing.state.first { it.addresses == AddressSearch.Failed }.addresses)
@@ -530,30 +485,5 @@ class HomeViewModelTest {
         assertNull(vm.state.value.here)
         vm.locate()
         assertIs<LatLng>(vm.state.first { it.here != null }.here)
-    }
-
-    @Test
-    fun openingAPlaceWhileAPickLoadsKeepsThatPlace() = runTest {
-        val search = FakeSearch().apply { gate = CompletableDeferred() }
-        val vm = home(search = search)
-        vm.pickAddress(castle)
-        vm.select(unionStation)
-        search.gate?.complete(Unit)
-        assertEquals(unionStation, vm.state.first { it.selected == unionStation }.selected)
-        assertEquals(unionStation, vm.state.value.selected)
-    }
-
-    @Test
-    fun tryAgainAfterAFailedPickOpensTheSameAddress() = runTest {
-        val other = PlaceSuggestion("other", "Other place", null)
-        val search = FakeSearch(fail = true)
-        val vm = home(search = search)
-        vm.setQuery("Smithsonian")
-        vm.pickAddress(other)
-        vm.state.first { it.addresses == AddressSearch.Failed }
-        search.fail = false
-        vm.searchAddress()
-        assertEquals("Other place", vm.state.first { it.selected != null }.selected?.name)
-        assertEquals(listOf("other", "other"), search.picked)
     }
 }

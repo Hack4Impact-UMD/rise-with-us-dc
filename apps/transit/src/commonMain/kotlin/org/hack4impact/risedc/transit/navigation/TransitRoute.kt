@@ -21,7 +21,7 @@ sealed interface TransitRoute {
 
     /**
      * Either a saved trip ([tripId]) or a new route to a place ([placeId]). A place picked from address search
-     * and not saved isn't in the place list, so it comes whole, as [unsaved] (with its Google id and photo).
+     * and not saved isn't in the place list, so it comes whole, as [unsaved] (with its photo).
      */
     @Serializable
     data class TripOverview(val tripId: String? = null, val placeId: String? = null, val unsaved: Place? = null) :

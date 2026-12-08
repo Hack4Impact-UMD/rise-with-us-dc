@@ -63,8 +63,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -74,6 +77,7 @@ import kotlinx.coroutines.launch
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.transit.PlaceSuggestion
+import org.hack4impact.risedc.core.data.transit.RoutesPlannerFactory
 import org.hack4impact.risedc.core.ui.components.BackButton
 import org.hack4impact.risedc.core.ui.components.PictureCard
 import org.hack4impact.risedc.core.ui.components.RiseButton
@@ -98,10 +102,10 @@ import org.hack4impact.risedc.transit.resources.home_remove_keep
 import org.hack4impact.risedc.transit.resources.home_remove_yes
 import org.hack4impact.risedc.transit.resources.home_rise_logo
 import org.hack4impact.risedc.transit.resources.home_route_cant_plan
+import org.hack4impact.risedc.transit.resources.home_route_credit
 import org.hack4impact.risedc.transit.resources.home_route_loading
 import org.hack4impact.risedc.transit.resources.home_route_unavailable
 import org.hack4impact.risedc.transit.resources.home_save
-import org.hack4impact.risedc.transit.resources.home_search
 import org.hack4impact.risedc.transit.resources.home_search_or_address
 import org.hack4impact.risedc.transit.resources.home_staff_tools
 import org.hack4impact.risedc.transit.resources.home_start
@@ -120,7 +124,7 @@ private val HeaderBottomGap = 8.dp
 private val DragHandleTargetWidth = 96.dp
 internal val RoundedShape = RoundedCornerShape(8.dp)
 
-/** Home's callbacks. The ones marked staff mode are only offered when [HomeScreen]'s staffMode is on. */
+/** Home's callbacks. Staff mode only adds the RISE logo's way into the staff screens. */
 class HomeActions(
     val onQueryChange: (String) -> Unit,
     val onSelect: (Place?) -> Unit,
@@ -129,21 +133,19 @@ class HomeActions(
     val onLocate: () -> Unit,
     val onLocationDenied: () -> Unit,
     val onRetryRoute: () -> Unit,
-    /** Staff mode: the keyboard's Search (opens the best address match), or Try again. */
+    /** the keyboard's Search (opens the best address match), or Try again. */
     val onSearchAddress: () -> Unit,
-    /** Staff mode: open an address match as a place. */
+    /** open an address match as a place. */
     val onPickAddress: (PlaceSuggestion) -> Unit,
-    /** Staff mode: a photo from the camera or a file, for the open place. */
+    /** a photo from the camera or a file, for the open place. */
     val onAddPhoto: (PlatformFile) -> Unit,
-    /** Staff mode: the open place goes back to no photo. */
+    /** the open place goes back to no photo. */
     val onRemovePhoto: () -> Unit,
-    /** Staff mode. */
     val onSave: (Place) -> Unit,
-    /** Staff mode: true shows the in-sheet confirmation, false cancels it. */
+    /** true shows the in-sheet confirmation, false cancels it. */
     val onAskToRemove: (Boolean) -> Unit,
-    /** Staff mode. */
     val onRemove: (Place) -> Unit,
-    /** Staff mode: the staff screens (and Dev), opened from the RISE logo. */
+    /** the staff screens (and Dev), opened from the RISE logo. */
     val onOpenStaff: () -> Unit,
     /** Resumes a trip the app was closed during; null when there is none. */
     val onKeepGoing: (() -> Unit)?,
@@ -156,7 +158,8 @@ class HomeActions(
  * screen. Picking a place expands it. Tapping the handle, or TalkBack's expand and collapse actions on it, do the
  * same as dragging.
  *
- * @param staffMode shows address entry and Save / Remove, and makes the RISE logo open the staff screens.
+ * @param staffMode makes the RISE logo open the staff screens. Address search, Save / Remove and photos are for
+ *   everyone: adding places isn't restricted.
  *   On in debug builds only, until there is a staff gate (task 19, "Needs a decision first").
  */
 @OptIn(ExperimentalMaterial3Api::class) // BottomSheetScaffold and its state
@@ -221,7 +224,6 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
                         if (place == null) {
                             SearchField(
                                 state.query,
-                                staffMode,
                                 searching = state.addresses == AddressSearch.Searching,
                                 actions,
                                 // Typing needs the list in view.
@@ -237,7 +239,7 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
                     if (place == null) {
                         PlaceList(state, actions, askForLocation)
                     } else {
-                        PlaceDetail(place, state, staffMode, actions, askForLocation)
+                        PlaceDetail(place, state, actions, askForLocation)
                     }
                 }
             },
@@ -245,7 +247,7 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
             Box(Modifier.fillMaxSize()) {
                 MapBackdrop(
                     here = state.here,
-                    place = state.mapPlace?.let { LatLng(it.lat, it.lng) },
+                    place = state.selected?.let { LatLng(it.lat, it.lng) },
                     // Frame the markers above where the sheet is settling, not where a drag happens to be.
                     bottomInset = if (sheetState.targetValue == SheetValue.Expanded) {
                         sheetHeight + with(density) { handlePx.toDp() }
@@ -322,7 +324,7 @@ private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askFor
         items(state.places, key = { it.id }) { place ->
             PictureCard(
                 label = place.name,
-                // Staff photos only: Google's are shown on the open place, not on every card.
+                // The place's photo, when it has one.
                 painter = rememberPhoto(place.photo),
                 onClick = { actions.onSelect(place) },
                 modifier = Modifier.fillMaxWidth(),
@@ -334,19 +336,13 @@ private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askFor
 }
 
 @Composable
-private fun SearchField(
-    query: String,
-    staffMode: Boolean,
-    searching: Boolean,
-    actions: HomeActions,
-    onFocused: () -> Unit,
-) {
+private fun SearchField(query: String, searching: Boolean, actions: HomeActions, onFocused: () -> Unit) {
     TextField(
         value = query,
         onValueChange = actions.onQueryChange,
         modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) onFocused() },
         placeholder = {
-            Text(stringResource(if (staffMode) Res.string.home_search_or_address else Res.string.home_search))
+            Text(stringResource(Res.string.home_search_or_address))
         },
         leadingIcon = { Icon(painterResource(CoreRes.drawable.ic_search), contentDescription = null) },
         // Address lookups take a moment: show it in the box, which is always in view while typing.
@@ -357,8 +353,7 @@ private fun SearchField(
         },
         singleLine = true,
         shape = RoundedShape,
-        // Participants only filter the list; typing an address is staff-only.
-        keyboardOptions = KeyboardOptions(imeAction = if (staffMode) ImeAction.Search else ImeAction.Done),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { actions.onSearchAddress() }),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -389,21 +384,14 @@ private fun LocationPrompt(askForLocation: () -> Unit, modifier: Modifier = Modi
 }
 
 @Composable
-private fun ColumnScope.PlaceDetail(
-    place: Place,
-    state: HomeState,
-    staffMode: Boolean,
-    actions: HomeActions,
-    askForLocation: () -> Unit,
-) {
+private fun ColumnScope.PlaceDetail(place: Place, state: HomeState, actions: HomeActions, askForLocation: () -> Unit) {
     // Scrolls at large font sizes and in landscape so the buttons below always stay on screen.
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
         PlacePicture(
             place,
-            state.googlePhoto,
             Modifier.fillMaxWidth().aspectRatio(PICTURE_ASPECT_RATIO).clip(RoundedShape),
         )
-        if (staffMode && state.canAddPhotos && state.selectedKind != PlaceKind.Bundled) {
+        if (state.canAddPhotos && state.selectedKind != PlaceKind.Bundled) {
             PhotoButtons(place, state, actions)
         }
         Text(
@@ -413,7 +401,17 @@ private fun ColumnScope.PlaceDetail(
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        TripSummary(state, actions, askForLocation, Modifier.padding(top = 4.dp, bottom = 16.dp))
+        TripSummary(state, actions, askForLocation, Modifier.padding(top = 4.dp))
+        // Transitous's policy: a visible link to its sources (the agencies' timetables and OpenStreetMap).
+        val credit = stringResource(Res.string.home_route_credit)
+        Text(
+            buildAnnotatedString {
+                withLink(LinkAnnotation.Url(RoutesPlannerFactory.TRANSITOUS_SOURCES_URL)) { append(credit) }
+            },
+            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (state.confirmingRemove) {
             // Announced, because the button that asked has just gone from under a screen reader's focus.
             Text(
@@ -427,7 +425,7 @@ private fun ColumnScope.PlaceDetail(
     if (state.confirmingRemove) {
         RemoveConfirmation(place, actions)
     } else {
-        if (staffMode && state.selectedKind != PlaceKind.Bundled) {
+        if (state.selectedKind != PlaceKind.Bundled) {
             val saved = state.selectedKind == PlaceKind.Saved
             RiseButton(
                 text = stringResource(if (saved) Res.string.home_remove else Res.string.home_save),

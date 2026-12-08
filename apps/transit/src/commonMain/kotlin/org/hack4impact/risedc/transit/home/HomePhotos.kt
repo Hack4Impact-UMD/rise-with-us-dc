@@ -16,12 +16,9 @@ import androidx.compose.ui.unit.dp
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import org.hack4impact.risedc.core.data.model.Place
-import org.hack4impact.risedc.core.data.transit.PlacePhoto
 import org.hack4impact.risedc.core.ui.components.PictureWell
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
-import org.hack4impact.risedc.transit.photos.googleCreditLinks
-import org.hack4impact.risedc.transit.photos.rememberBytes
 import org.hack4impact.risedc.transit.photos.rememberCamera
 import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
@@ -32,28 +29,13 @@ import org.hack4impact.risedc.transit.resources.home_remove_photo
 import org.hack4impact.risedc.transit.resources.home_take_photo
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * The open place's picture: its staff photo, else Google's (with the credit Google requires), else the empty
- * picture. The name beside it carries the meaning, so the picture has no description.
- */
+/** The open place's picture: its photo, or the empty picture. The name beside it carries the meaning. */
 @Composable
-internal fun PlacePicture(place: Place, googlePhoto: PlacePhoto?, modifier: Modifier) {
-    val own = rememberPhoto(place.photo)
-    val google = rememberBytes(googlePhoto?.bytes?.takeIf { place.photo == null })
-    Column {
-        PictureWell(own ?: google, modifier)
-        if (own == null && google != null && googlePhoto != null) {
-            Text(
-                googleCreditLinks(googlePhoto.credits),
-                modifier = Modifier.padding(top = 4.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+internal fun PlacePicture(place: Place, modifier: Modifier) {
+    PictureWell(rememberPhoto(place.photo), modifier)
 }
 
-/** Staff mode: take or choose the place's photo, or remove it. Only where photos can be kept (not the browser). */
+/** Take or choose the place's photo, or remove it. Only where photos can be kept (not the browser). */
 @Composable
 internal fun PhotoButtons(place: Place, state: HomeState, actions: HomeActions) {
     val camera = rememberCamera(actions.onAddPhoto)
