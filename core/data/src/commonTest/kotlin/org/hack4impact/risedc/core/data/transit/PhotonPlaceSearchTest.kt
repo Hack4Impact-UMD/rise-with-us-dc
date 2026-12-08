@@ -64,7 +64,8 @@ class PhotonPlaceSearchTest {
         assertEquals("Stamp Student Union", sent.url.parameters["q"])
         assertEquals("5", sent.url.parameters["limit"])
         assertEquals("-77.55,38.70,-76.75,39.20", sent.url.parameters["bbox"])
-        assertEquals("RiseDC-Test/1", sent.headers[HttpHeaders.UserAgent])
+        // Not from a browser: there the page names the app (see sendsUserAgent).
+        assertEquals(if (sendsUserAgent) "RiseDC-Test/1" else null, sent.headers[HttpHeaders.UserAgent])
     }
 
     @Test

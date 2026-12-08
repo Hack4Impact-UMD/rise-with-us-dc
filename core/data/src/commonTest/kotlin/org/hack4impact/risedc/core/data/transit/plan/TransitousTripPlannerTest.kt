@@ -27,6 +27,7 @@ import org.hack4impact.risedc.core.data.transit.progress.Phase
 import org.hack4impact.risedc.core.data.transit.progress.TrackBuilder
 import org.hack4impact.risedc.core.data.transit.progress.TripEvent
 import org.hack4impact.risedc.core.data.transit.progress.TripProgress
+import org.hack4impact.risedc.core.data.transit.sendsUserAgent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -73,7 +74,8 @@ class TransitousTripPlannerTest {
         assertEquals("38.89618,-77.03081", sent.url.parameters["fromPlace"])
         assertEquals("38.8865549,-76.9965077", sent.url.parameters["toPlace"])
         assertEquals(PLANNED_AT, sent.url.parameters["time"])
-        assertEquals("RiseDC-Test/1", sent.headers[HttpHeaders.UserAgent])
+        // Not from a browser: there the page names the app (see sendsUserAgent).
+        assertEquals(if (sendsUserAgent) "RiseDC-Test/1" else null, sent.headers[HttpHeaders.UserAgent])
     }
 
     @Test
