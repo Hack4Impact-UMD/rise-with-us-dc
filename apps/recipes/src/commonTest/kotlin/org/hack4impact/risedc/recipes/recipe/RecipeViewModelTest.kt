@@ -51,6 +51,7 @@ class RecipeViewModelTest : MainDispatcherTest() {
 
     private fun viewModel(recipeId: String = "toast") =
         RecipeViewModel(recipeId, lookup.withGenerated(generated), progress, preferences, speaker, clock, generated)
+            .clearedAfterTest()
 
     /** A ViewModel with the recipe loaded and both stores read, so reading aloud starts straight away. */
     private suspend fun loaded(recipeId: String = "toast"): RecipeViewModel {

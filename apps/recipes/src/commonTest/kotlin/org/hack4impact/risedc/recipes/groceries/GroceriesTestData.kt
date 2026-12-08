@@ -1,12 +1,13 @@
 package org.hack4impact.risedc.recipes.groceries
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.hack4impact.risedc.core.data.grocery.GroceryListStore
 import org.hack4impact.risedc.core.data.model.Ingredient
@@ -59,9 +60,24 @@ internal object GroceriesTestData {
 /** ViewModels launch on Dispatchers.Main; tests run it on a test dispatcher. */
 @OptIn(ExperimentalCoroutinesApi::class)
 abstract class MainDispatcherTest {
+    /** ViewModels made by a test; cleared after it, before Main is reset, so none of their work outlives the test. */
+    private val testViewModels = ViewModelStore()
+    private var testViewModelCount = 0
+
+    /** Clears this ViewModel after the test (see [testViewModels]). */
+    protected fun <V : ViewModel> V.clearedAfterTest(): V = also { testViewModels.put("vm${testViewModelCount++}", it) }
+
     @BeforeTest
     fun setMainDispatcher() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
+    /**
+     * Clears the test's ViewModels, then leaves a fresh test dispatcher as Main instead of resetting it: work a
+     * cleared ViewModel already started (a store write that hops to `Dispatchers.Default` and back) can still
+     * resume on Main a moment later, and with no Main at all it would crash whichever test runs next.
+     */
     @AfterTest
-    fun resetMainDispatcher() = Dispatchers.resetMain()
+    fun resetMainDispatcher() {
+        testViewModels.clear()
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
 }

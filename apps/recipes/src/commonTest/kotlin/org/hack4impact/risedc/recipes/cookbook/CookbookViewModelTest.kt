@@ -30,7 +30,8 @@ class CookbookViewModelTest : MainDispatcherTest() {
     private val store = RecipeStore(settings, RiseJson)
     private val progress = CookingProgressStore(settings, RiseJson)
 
-    private fun viewModel(source: SavedRecipeSource = store.savedRecipes()) = CookbookViewModel(source, store, progress)
+    private fun viewModel(source: SavedRecipeSource = store.savedRecipes()) =
+        CookbookViewModel(source, store, progress).clearedAfterTest()
 
     @Test
     fun listsTheSavedRecipesAndFollowsNewOnes() = runTest {
@@ -106,7 +107,7 @@ class CookbookViewModelTest : MainDispatcherTest() {
             lists,
             clock,
             newId = { "new" },
-        )
+        ).clearedAfterTest()
         assertEquals(listOf("Bread", "Jam"), draft.state.first { !it.loading }.items.map { it.name })
     }
 }
