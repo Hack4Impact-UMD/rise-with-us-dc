@@ -23,7 +23,7 @@ internal fun blocksFor(meters: Int): Int = (meters.coerceAtLeast(0) / METERS_PER
  * - a walk into one [TripStep.Walk] per stretch between turns ([walkParts]);
  * - a WMATA train into WaitRail and RideRail, by WMATA's platform codes (in Transitous's stop ids) and the line;
  * - a WMATA bus into WaitBus and RideBus, with WMATA's stop numbers (Transitous's stop codes) for arrivals;
- * - another agency's bus into WaitOther (Google-free scheduled time, no live arrivals) and RideBus, stop by stop;
+ * - another agency's bus into WaitOther (the timetable's time, no live arrivals) and RideBus, stop by stop;
  * - another agency's train or streetcar into WaitOther and RideOther, followed along its line.
  * Anything else (on-demand rides, rentals) is [Reason.CantFollow].
  */
