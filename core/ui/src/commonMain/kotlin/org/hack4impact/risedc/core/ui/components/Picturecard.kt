@@ -47,8 +47,10 @@ enum class PictureCardSize { Large, Compact }
 private val HorizontalCardMinHeight = 104.dp
 
 /**
- * A tappable card with a picture and a centred label. The whole card is one button.
+ * A tappable card with a picture and a centred label. The whole card is one button; with no [onClick] it's just a
+ * picture and a label: not a button, not focusable, no ripple.
  *
+ * @param onClick what tapping does; null for a card that only shows something.
  * @param painter the picture, centre-cropped to fill its area; null shows a placeholder icon.
  * @param stickerId a sticker to show instead of [painter], fitted inside the picture area with
  *   [StickerImage] (which shows the placeholder for an unknown id).
@@ -61,31 +63,21 @@ private val HorizontalCardMinHeight = 104.dp
 fun PictureCard(
     label: String,
     painter: Painter?,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     size: PictureCardSize = PictureCardSize.Large,
     imageAspectRatio: Float? = null,
     horizontal: Boolean = false,
     stickerId: String? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
     val large = size == PictureCardSize.Large
     val ratio = imageAspectRatio ?: if (large) 8f / 5f else 2f
-
-    // The whole card is one button. Pressed = built-in ripple; focused = outline.
-    Card(
-        onClick = onClick,
-        // Card sets no role, so screen readers wouldn't say "button" (task 19: read each card as a button).
-        modifier = modifier.semantics { role = Role.Button },
-        shape = RoundedCornerShape(12.dp),
-        interactionSource = interactionSource,
-        border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-    ) {
+    val shape = RoundedCornerShape(12.dp)
+    val colors = CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    )
+    val content: @Composable () -> Unit = {
         if (horizontal) {
             // Intrinsic height lets the picture fill the row while a wrapped label sets how tall it is.
             Row(
@@ -102,6 +94,23 @@ fun PictureCard(
             }
         }
     }
+
+    if (onClick == null) {
+        Card(modifier = modifier, shape = shape, colors = colors) { content() }
+        return
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    // The whole card is one button. Pressed = built-in ripple; focused = outline.
+    Card(
+        onClick = onClick,
+        // Card sets no role, so screen readers wouldn't say "button" (task 19: read each card as a button).
+        modifier = modifier.semantics { role = Role.Button },
+        shape = shape,
+        interactionSource = interactionSource,
+        border = if (focused) BorderStroke(3.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = colors,
+    ) { content() }
 }
 
 /**

@@ -228,7 +228,8 @@ private fun AskSaveContent(recipe: Recipe) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
         PictureCardList(
             items = card,
-            onItemClick = {},
+            // Only shows which recipe: not a button, not focusable, read as its title.
+            onItemClick = null,
             modifier = Modifier.clearAndSetSemantics { contentDescription = recipe.title },
             contentPadding = PaddingValues(start = PageMargin, end = PageMargin, top = 0.dp, bottom = 16.dp),
         )

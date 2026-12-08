@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -114,14 +115,21 @@ fun CookbookScreen(
                 )
             }
             IngredientTileGrid(state.recipes) { recipe, tileModifier ->
-                IngredientTile(
-                    label = recipe.title,
-                    imageId = recipe.imageId,
-                    modifier = tileModifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { onOpen(recipe.id) },
-                    topEnd = { RecipeOptions(recipe.title, onDelete = { onRequestDelete(recipe) }) },
-                )
+                // The tile and its three dots are siblings, not one button inside another, so a screen reader
+                // reaches both.
+                Box(tileModifier) {
+                    IngredientTile(
+                        label = recipe.title,
+                        imageId = recipe.imageId,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button) { onOpen(recipe.id) },
+                    )
+                    Box(Modifier.align(Alignment.TopEnd)) {
+                        RecipeOptions(recipe.title, onDelete = { onRequestDelete(recipe) })
+                    }
+                }
             }
         }
     }

@@ -18,6 +18,7 @@ import org.hack4impact.risedc.core.data.recipes.publishedMeals
 import org.hack4impact.risedc.core.data.snap.FailureReason
 import org.hack4impact.risedc.core.data.snap.SnapAndCook
 import org.hack4impact.risedc.core.data.snap.SnapResult
+import org.hack4impact.risedc.core.ui.camera.CapturedPhoto
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.recipe
 import org.hack4impact.risedc.recipes.groceries.MainDispatcherTest
 import kotlin.test.Test
@@ -51,6 +52,32 @@ class SnapViewModelTest : MainDispatcherTest() {
             return next
         }
     }
+
+    /** The camera's photo: [read] gives [bytes] (null: unreadable), waiting while [gate] is set so Back can cancel. */
+    private class FakePhoto(private val bytes: ByteArray?) : CapturedPhoto {
+        var gate: CompletableDeferred<Unit>? = null
+        var reads = 0
+        var discards = 0
+        var cancelled = 0
+
+        override suspend fun read(): ByteArray? {
+            reads++
+            try {
+                gate?.await()
+            } catch (e: CancellationException) {
+                cancelled++
+                throw e
+            }
+            return bytes
+        }
+
+        override suspend fun discard() {
+            discards++
+        }
+    }
+
+    /** Most tests only care about the bytes: the camera returns them, already readable. */
+    private fun SnapViewModel.onPhoto(bytes: ByteArray) = onPhoto(FakePhoto(bytes))
 
     private val snap = FakeSnap()
     private val generated = GeneratedRecipes()
@@ -286,5 +313,64 @@ class SnapViewModelTest : MainDispatcherTest() {
         assertTrue(vm.back())
         assertNull(generated.get("a"))
         assertNotNull(store.get("a"))
+    }
+
+    @Test
+    fun workingShowsWhileThePhotoIsReadAndBackCancelsTheRead() {
+        val vm = showing("a")
+        val first = vm.state.value
+        snap.sent.clear()
+        val captured = FakePhoto(otherPhoto).apply { gate = CompletableDeferred() }
+
+        vm.onPhoto(captured)
+        assertEquals(SnapState.Working, vm.state.value)
+        assertEquals(1, captured.reads)
+        assertTrue(snap.sent.isEmpty())
+
+        assertTrue(vm.back())
+        assertEquals(1, captured.cancelled)
+        assertEquals(first, vm.state.value)
+        // Nothing reaches Gemini later, and the session's recipes are still there.
+        captured.gate?.complete(Unit)
+        assertTrue(snap.sent.isEmpty())
+        assertEquals(setOf("a"), generated.entries.value.keys)
+    }
+
+    @Test
+    fun aSecondPhotoWhileTheFirstIsReadIsDiscardedUnread() {
+        val vm = viewModel()
+        val first = FakePhoto(photo).apply { gate = CompletableDeferred() }
+        vm.onPhoto(first)
+        val second = FakePhoto(otherPhoto)
+        vm.onPhoto(second)
+        assertEquals(0, second.reads)
+        assertEquals(1, second.discards)
+
+        snap.next = recipes("a")
+        first.gate?.complete(Unit)
+        assertContentEquals(photo, snap.sent.single())
+        assertIs<SnapState.Results>(vm.state.value)
+    }
+
+    @Test
+    fun aPhotoThatCantBeReadIsACameraFailureAndNothingIsSent() {
+        val vm = viewModel()
+        vm.onPhoto(FakePhoto(null))
+        assertEquals(SnapState.Error(SnapError.CameraFailed), vm.state.value)
+        assertTrue(snap.sent.isEmpty())
+        // Nothing was kept to try again with.
+        vm.tryAgain()
+        assertTrue(snap.sent.isEmpty())
+    }
+
+    @Test
+    fun aPhotoOnAFinalErrorIsDiscardedUnread() {
+        snap.available = false
+        val off = viewModel()
+        val captured = FakePhoto(photo)
+        off.onPhoto(captured)
+        assertEquals(0, captured.reads)
+        assertEquals(1, captured.discards)
+        assertEquals(SnapState.Error(SnapError.Off), off.state.value)
     }
 }

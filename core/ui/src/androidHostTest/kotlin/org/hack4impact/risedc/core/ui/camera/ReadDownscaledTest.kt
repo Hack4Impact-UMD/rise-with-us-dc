@@ -87,6 +87,24 @@ class ReadDownscaledTest {
         assertFalse(junk.exists())
     }
 
+    @Test
+    fun noSizeToShrinkToIsNullNotAHang() = runTest {
+        val picture = noiseJpeg(200, 100)
+        assertNull(downscaled(picture.readBytes(), maxSide = 0))
+        assertNull(downscaled(picture.readBytes(), maxSide = -1))
+        assertNull(PlatformFile(picture).readDownscaled(maxSide = 0, deleteAfter = true))
+        assertFalse(picture.exists())
+    }
+
+    @Test
+    fun aSmallMaxSideShrinksThePictureKeepingItsShape() = runTest {
+        val bytes = noiseJpeg(400, 200).readBytes()
+        val out = assertNotNull(downscaled(bytes, maxSide = 100))
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(out, 0, out.size, bounds)
+        assertEquals(100 to 50, bounds.outWidth to bounds.outHeight)
+    }
+
     private companion object {
         const val OPAQUE = 0xFF shl 24
     }

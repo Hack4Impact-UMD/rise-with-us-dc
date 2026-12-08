@@ -1,5 +1,6 @@
 package org.hack4impact.risedc.recipes
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.hack4impact.risedc.core.data.recipes.CookingProgressStore
@@ -43,7 +44,7 @@ class RecipesStartup(
         val step = saved?.stepIndex ?: 0
         val recipe = saved?.takeIf { step >= 1 }?.let { left ->
             // A lookup that fails says nothing about the recipe, so its progress is kept for next time.
-            runCatching { lookup.recipes(listOf(left.recipeId)) }.getOrNull()?.let { found ->
+            lookupOrNull(left.recipeId)?.let { found ->
                 // Gone (deleted, or an unsaved Snap & Cook recipe): forget its progress, unless another recipe's
                 // progress was saved meanwhile.
                 found.firstOrNull() ?: null.also { progress.clearProgressIf(left.recipeId) }
@@ -53,6 +54,16 @@ class RecipesStartup(
         done = true
         // The same rule as the checklist's Keep cooking button, so the reopened checklist always offers it.
         recipe?.takeIf { step in 1..it.steps.lastIndex }?.id
+    }
+
+    /** The lookup's answer, or null if it failed. Cancelling isn't failing: it goes on up, so `done` isn't set. */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun lookupOrNull(id: String) = try {
+        lookup.recipes(listOf(id))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private companion object {

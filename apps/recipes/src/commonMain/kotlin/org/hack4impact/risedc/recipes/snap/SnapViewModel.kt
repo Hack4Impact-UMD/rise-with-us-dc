@@ -16,6 +16,7 @@ import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.snap.FailureReason
 import org.hack4impact.risedc.core.data.snap.SnapAndCook
 import org.hack4impact.risedc.core.data.snap.SnapResult
+import org.hack4impact.risedc.core.ui.camera.CapturedPhoto
 
 /** The Snap screen's five states (plan §3). */
 sealed interface SnapState {
@@ -81,13 +82,31 @@ class SnapViewModel(
         viewModelScope.launch { generated.entries.collect { askToSaveIfFinished() } }
     }
 
-    /** A photo was taken. Only from Ready, Results, or an error that isn't final. */
-    fun onPhoto(bytes: ByteArray) {
+    /**
+     * The camera returned a photo. Only from Ready, Results, or an error that isn't final; otherwise it's discarded.
+     * Working shows straight away: the photo is read (shrunk, which takes a moment) here, where Back cancels it and a
+     * screen rotation doesn't, and then sent. One that can't be read is [SnapError.CameraFailed].
+     */
+    fun onPhoto(captured: CapturedPhoto) {
         val current = _state.value
-        if (!canTakePhoto(current)) return
+        if (!canTakePhoto(current)) {
+            viewModelScope.launch { captured.discard() }
+            return
+        }
         if (current is SnapState.Results) previous = current.recipes
-        photo = bytes
-        send(bytes)
+        photo = null
+        _state.value = SnapState.Working
+        request = viewModelScope.launch {
+            // Reading deletes the camera's file either way, even if Back cancels it.
+            val bytes = captured.read()
+            if (bytes == null) {
+                request = null
+                _state.value = SnapState.Error(SnapError.CameraFailed)
+                return@launch
+            }
+            photo = bytes
+            ask(bytes)
+        }
     }
 
     /** The camera didn't open, or its photo couldn't be read. */
@@ -174,21 +193,23 @@ class SnapViewModel(
         SnapState.Working, is SnapState.AskSave -> false
     }
 
-    @Suppress("TooGenericExceptionCaught")
     private fun send(bytes: ByteArray) {
         _state.value = SnapState.Working
-        request = viewModelScope.launch {
-            val result = try {
-                snap.recipesFrom(bytes)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The data layer turns every expected failure into a result; anything else is a bug.
-                SnapResult.Failed(FailureReason.REQUEST)
-            }
-            request = null
-            onResult(result)
+        request = viewModelScope.launch { ask(bytes) }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun ask(bytes: ByteArray) {
+        val result = try {
+            snap.recipesFrom(bytes)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The data layer turns every expected failure into a result; anything else is a bug.
+            SnapResult.Failed(FailureReason.REQUEST)
         }
+        request = null
+        onResult(result)
     }
 
     private fun onResult(result: SnapResult) {

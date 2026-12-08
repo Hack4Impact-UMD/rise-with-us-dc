@@ -1,6 +1,11 @@
 package org.hack4impact.risedc.recipes
 
 import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeSource
@@ -92,6 +97,26 @@ class RecipesStartupTest {
             listOf(toast).filter { it.id in ids }
         }
         assertNull(RecipesStartup(progress, racing, clearCamera = {}).recipeToResume())
+        assertEquals("toast", progress.getProgress()?.recipeId)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aLookupCancelledPartWayIsAskedAgainNextTime() = runTest {
+        progress.saveProgress("toast", 1)
+        val gate = CompletableDeferred<Unit>()
+        val slow = RecipeLookup { ids ->
+            gate.await()
+            listOf(toast).filter { it.id in ids }
+        }
+        val startup = RecipesStartup(progress, slow, clearCamera = {})
+        // The screen asking goes away (a rotation, say) while the lookup is still running.
+        val first = launch { startup.recipeToResume() }
+        runCurrent()
+        first.cancelAndJoin()
+
+        gate.complete(Unit)
+        assertEquals("toast", startup.recipeToResume())
         assertEquals("toast", progress.getProgress()?.recipeId)
     }
 }

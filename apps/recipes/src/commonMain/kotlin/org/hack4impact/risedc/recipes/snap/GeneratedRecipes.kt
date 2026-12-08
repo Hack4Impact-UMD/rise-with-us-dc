@@ -53,6 +53,9 @@ class GeneratedRecipes {
  * lookup. The order asked for is kept; unknown ids are skipped.
  */
 fun RecipeLookup.withGenerated(generated: GeneratedRecipes) = RecipeLookup { ids ->
-    val rest = recipes(ids.filter { generated.get(it) == null }).associateBy { it.id }
-    ids.mapNotNull { generated.get(it) ?: rest[it] }
+    // One look at the holder, before the lookup suspends: a recipe saved and dropped from it meanwhile isn't lost.
+    val inMemory = ids.mapNotNull { id -> generated.get(id)?.let { id to it } }.toMap()
+    val others = ids.filter { it !in inMemory }
+    val rest = if (others.isEmpty()) emptyMap() else recipes(others).associateBy { it.id }
+    ids.mapNotNull { inMemory[it] ?: rest[it] }
 }

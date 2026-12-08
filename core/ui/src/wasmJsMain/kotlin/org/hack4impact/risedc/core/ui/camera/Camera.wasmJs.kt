@@ -14,3 +14,5 @@ actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit):
 actual suspend fun PlatformFile.readDownscaled(maxSide: Int, deleteAfter: Boolean): ByteArray? = null
 
 actual suspend fun clearCameraFolder(olderThan: Duration) = Unit
+
+internal actual suspend fun PlatformFile.deleteQuietly() = Unit

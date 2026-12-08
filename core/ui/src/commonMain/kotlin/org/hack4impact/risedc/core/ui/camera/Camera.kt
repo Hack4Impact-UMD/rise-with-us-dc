@@ -2,10 +2,8 @@ package org.hack4impact.risedc.core.ui.camera
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import io.github.vinceglb.filekit.PlatformFile
-import kotlinx.coroutines.launch
 
 /** The longest side, in pixels, of a photo the camera hands on: plenty for a recipe or a place, and ~100-300 KB. */
 const val MAX_PHOTO_SIDE = 1024
@@ -32,22 +30,31 @@ expect fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit):
 expect suspend fun PlatformFile.readDownscaled(maxSide: Int = MAX_PHOTO_SIDE, deleteAfter: Boolean): ByteArray?
 
 /**
- * Opens the camera and hands the photo on as downscaled JPEG bytes ([readDownscaled]); the camera's file is deleted
- * straight away. A photo that can't be read calls [onError], as a camera that can't open does; cancelling calls
- * neither. Null where there is no camera. The bytes are only passed on: nothing here logs or keeps them.
+ * A photo the camera just took, not yet read. Whoever receives one must call [read] or [discard] exactly once: both
+ * delete the camera's file, even if cancelled. Reading is slow (a full-size photo is decoded), so call it from a
+ * scope that outlives the screen, such as a ViewModel's.
+ */
+interface CapturedPhoto {
+    /** The photo as downscaled JPEG bytes ([readDownscaled]), or null if it can't be read. */
+    suspend fun read(): ByteArray?
+
+    /** Deletes the photo unread. */
+    suspend fun discard()
+}
+
+/**
+ * Opens the camera and hands the photo on unread, as a [CapturedPhoto]; the receiver reads or discards it. A camera
+ * that can't open calls [onError]; cancelling calls neither. Null where there is no camera. Nothing here logs or
+ * keeps the photo.
  */
 @Composable
-fun rememberPhotoCapture(onPhoto: (ByteArray) -> Unit, onError: () -> Unit): (() -> Unit)? {
-    val scope = rememberCoroutineScope()
+fun rememberPhotoCapture(onPhoto: (CapturedPhoto) -> Unit, onError: () -> Unit): (() -> Unit)? {
     val currentOnPhoto by rememberUpdatedState(onPhoto)
-    val currentOnError by rememberUpdatedState(onError)
-    return rememberCamera(
-        onPhoto = { file ->
-            scope.launch {
-                val bytes = file.readDownscaled(deleteAfter = true)
-                if (bytes != null) currentOnPhoto(bytes) else currentOnError()
-            }
-        },
-        onError = { currentOnError() },
-    )
+    return rememberCamera(onPhoto = { file -> currentOnPhoto(CameraPhoto(file)) }, onError = onError)
+}
+
+private class CameraPhoto(private val file: PlatformFile) : CapturedPhoto {
+    override suspend fun read() = file.readDownscaled(deleteAfter = true)
+
+    override suspend fun discard() = file.deleteQuietly()
 }

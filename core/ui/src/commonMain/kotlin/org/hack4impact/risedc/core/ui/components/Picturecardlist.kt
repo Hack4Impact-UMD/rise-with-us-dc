@@ -37,12 +37,13 @@ private val CompactWidthLimit = 600.dp
  * item, so keep it to dozens of items, not hundreds. When used standalone, wrap it
  * in a verticalScroll yourself.
  *
- * The layout switch uses this list's own measured width, not the window's.
+ * The layout switch uses this list's own measured width, not the window's. A null [onItemClick] shows the cards
+ * without making them buttons.
  */
 @Composable
 fun PictureCardList(
     items: List<PictureCardItem>,
-    onItemClick: (PictureCardItem) -> Unit,
+    onItemClick: ((PictureCardItem) -> Unit)?,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
     spacing: Dp = 20.dp,
@@ -72,7 +73,7 @@ fun PictureCardList(
                             label = item.label,
                             painter = item.painter,
                             stickerId = item.stickerId,
-                            onClick = { onItemClick(item) },
+                            onClick = onItemClick?.let { click -> { click(item) } },
                             modifier = Modifier.weight(1f),
                         )
                     }

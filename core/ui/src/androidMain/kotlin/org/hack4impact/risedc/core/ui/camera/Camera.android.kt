@@ -5,14 +5,22 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.createDirectories
 import io.github.vinceglb.filekit.delete
 import io.github.vinceglb.filekit.dialogs.compose.rememberCameraPickerLauncher
 import io.github.vinceglb.filekit.div
 import io.github.vinceglb.filekit.readBytes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -26,13 +34,45 @@ actual val hasCamera: Boolean = true
 
 @OptIn(ExperimentalUuidApi::class)
 @Composable
+// Launching can throw anything (no camera app, a storage or provider error): all of it is "couldn't open".
+@Suppress("TooGenericExceptionCaught")
 actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)? {
+    val currentOnPhoto by rememberUpdatedState(onPhoto)
+    val currentOnError by rememberUpdatedState(onError)
+    val scope = rememberCoroutineScope()
+    // The file the open camera writes to; set while a capture is in flight, so a second tap doesn't open another.
+    var pending by remember { mutableStateOf<PlatformFile?>(null) }
+    fun dropPending() {
+        pending?.let { file -> scope.launch { file.deleteQuietly() } }
+        pending = null
+    }
     // Cancelling gives null: nothing changes. A failure (no camera, denied) says so instead of doing nothing.
-    val camera = rememberCameraPickerLauncher(onError = { onError() }) { photo -> photo?.let(onPhoto) }
-    return {
-        // Into the app's own camera folder, which is emptied after each capture and at app start.
-        val folder = cameraFolder().also { it.createDirectories() }
-        camera.launch(destinationFile = folder / "${Uuid.random()}.jpg")
+    val camera = rememberCameraPickerLauncher(
+        onError = {
+            dropPending()
+            currentOnError()
+        },
+    ) { photo ->
+        if (photo != null) {
+            pending = null
+            currentOnPhoto(photo)
+        } else {
+            dropPending()
+        }
+    }
+    return open@{
+        if (pending != null) return@open
+        try {
+            // Into the app's own camera folder, which is emptied after each capture and at app start.
+            val file = cameraFolder().also { it.createDirectories() } / "${Uuid.random()}.jpg"
+            pending = file
+            camera.launch(destinationFile = file)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            dropPending()
+            currentOnError()
+        }
     }
 }
 
@@ -46,27 +86,37 @@ actual suspend fun PlatformFile.readDownscaled(maxSide: Int, deleteAfter: Boolea
         }
     }
 
-/** [bytes] as an upright JPEG at most [maxSide] on a side, or null if they aren't a picture. */
+/** [bytes] as an upright JPEG at most [maxSide] on a side, or null if they aren't a picture or can't be encoded. */
 internal fun downscaled(bytes: ByteArray, maxSide: Int): ByteArray? {
     val decoded = sampleSize(bytes, maxSide)?.let { sample ->
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     } ?: return null
-    val scale = maxSide.toFloat() / max(decoded.width, decoded.height)
-    val matrix = Matrix().apply {
-        if (scale < 1f) postScale(scale, scale)
-        postRotate(rotationOf(bytes).toFloat())
-    }
-    val upright = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-    if (upright !== decoded) decoded.recycle()
-    return ByteArrayOutputStream().use { out ->
-        upright.compress(Bitmap.CompressFormat.JPEG, QUALITY, out)
-        upright.recycle()
-        out.toByteArray()
+    // Every bitmap is recycled however this ends (an out-of-memory error included), so none leaks native memory.
+    var upright: Bitmap? = null
+    try {
+        val scale = maxSide.toFloat() / max(decoded.width, decoded.height)
+        val matrix = Matrix().apply {
+            if (scale < 1f) postScale(scale, scale)
+            postRotate(rotationOf(bytes).toFloat())
+        }
+        val turned = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+        upright = turned
+        return ByteArrayOutputStream().use { out ->
+            if (turned.compress(Bitmap.CompressFormat.JPEG, QUALITY, out)) out.toByteArray() else null
+        }
+    } finally {
+        upright?.takeIf { it !== decoded }?.recycle()
+        decoded.recycle()
     }
 }
 
-/** The power of two to shrink by while decoding, so the decoded picture is no bigger than needed; null if not one. */
+/**
+ * The power of two to shrink by while decoding, so the decoded picture is no bigger than needed; null if [bytes]
+ * aren't a picture or [maxSide] isn't positive.
+ */
 private fun sampleSize(bytes: ByteArray, maxSide: Int): Int? {
+    // No size to shrink to: not a picture to make (and the loop below would never end).
+    if (maxSide <= 0) return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     val longest = max(bounds.outWidth, bounds.outHeight)

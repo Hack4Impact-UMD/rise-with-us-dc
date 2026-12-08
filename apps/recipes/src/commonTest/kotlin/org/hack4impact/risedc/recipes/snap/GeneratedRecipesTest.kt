@@ -6,6 +6,7 @@ import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.recipes.BundledRecipes
+import org.hack4impact.risedc.core.data.recipes.RecipeLookup
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.recipes.lookup
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.recipe
@@ -58,5 +59,35 @@ class GeneratedRecipesTest {
         generated.remove(setOf("c"))
         assertEquals(setOf("other-session"), generated.entries.value.keys)
         assertNull(generated.get("c"))
+    }
+
+    @Test
+    fun withGeneratedLooksAtTheHolderOnceSoARecipeSavedMeanwhileIsntLost() = runTest {
+        generated.replace(emptySet(), listOf(snap("gen")))
+        val asked = mutableListOf<List<String>>()
+        // While the lookup runs, the recipe is saved and its Snap screen goes away.
+        val racing = RecipeLookup { ids ->
+            asked += ids
+            generated.remove(setOf("gen"))
+            listOf(recipe("saved")).filter { it.id in ids }
+        }
+
+        val found = racing.withGenerated(generated).recipes(listOf("gen", "saved"))
+
+        assertEquals(listOf("gen", "saved"), found.map { it.id })
+        assertEquals(listOf(listOf("saved")), asked)
+    }
+
+    @Test
+    fun withGeneratedSkipsTheLookupWhenTheHolderHasEveryId() = runTest {
+        generated.replace(emptySet(), listOf(snap("a"), snap("b")))
+        var lookups = 0
+        val counting = RecipeLookup {
+            lookups++
+            emptyList()
+        }
+
+        assertEquals(listOf("b", "a"), counting.withGenerated(generated).recipes(listOf("b", "a")).map { it.id })
+        assertEquals(0, lookups)
     }
 }
