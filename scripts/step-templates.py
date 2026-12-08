@@ -42,7 +42,7 @@ ET.register_namespace("", NS)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STICKERS = os.environ.get("STICKERS_DIR", os.path.join(ROOT, "..", "rise-dc-wiki", "raw", "design", "stickers"))
 # Folders holding step tiles: the original set and the tiles added later (each with its own manifest).
-TILE_DIRS = [os.path.join(STICKERS, d) for d in ("15-step-actions", "19-step-actions-more")]
+TILE_DIRS = [os.path.join(STICKERS, d) for d in ("15-step-actions", "19-step-actions-more", "23-step-actions-hand")]
 OUT = os.path.join(ROOT, "core/ui/src/commonMain/composeResources/files/step-templates")
 KT = os.path.join(ROOT, "core/ui/src/commonMain/kotlin/org/hack4impact/risedc/core/ui/components/StepTemplates.kt")
 
@@ -119,6 +119,9 @@ TEMPLATES = {
     "PUT_IN": dict(tile="STEP30", delete=["7"], split="8", slots=[slot("food", 88, 26, 80)]),
     "POUR_DRY": dict(tile="STEP31", delete=["3", "4"], split="5",
                      slots=[slot("into", 86, 76, 110), slot("food", 34, 26, 92)]),
+    # 23-step-actions-hand: peeling by hand. 2 is the fruit's floor shadow (the food sticker brings its own), 3 the
+    # half-peeled banana, 4 the pull-down arrow.
+    "PEEL_BY_HAND": dict(tile="STEP32", delete=["2", "3"], split="4", slots=[slot("food", 44, 28, 150)]),
 }
 
 # Sample inputs for --preview, by verb then slot: sticker ids from the manifests. A toast slice (P02) otherwise.
@@ -145,6 +148,7 @@ PREVIEW = {
     "MEASURE": {"food": "R20"},
     "PUT_IN": {"food": "P04"},
     "POUR_DRY": {"food": "R18", "into": "K42"},
+    "PEEL_BY_HAND": {"food": "P16"},
     "LID_OFF": {"food": "P15"},
 }
 

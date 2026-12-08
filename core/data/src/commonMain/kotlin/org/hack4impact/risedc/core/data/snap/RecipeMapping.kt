@@ -70,6 +70,9 @@ private val sharpVerbs = setOf(StepVerb.CUT, StepVerb.PEEL)
 /** Verbs that act on a container, so their food input may be a utensil (the container). */
 private val containerVerbs = setOf(StepVerb.OPEN, StepVerb.LID_OFF, StepVerb.LID_ON, StepVerb.RIP_OPEN)
 
+/** Verbs that work on one whole piece of their food, before it's cut up: InUseStickers.whole. */
+private val wholeFoodVerbs = setOf(StepVerb.CUT, StepVerb.PEEL)
+
 /** Verbs whose food is the package as bought (the jar being opened, the box poured from): no in-use picture. */
 private val packageVerbs = setOf(StepVerb.OPEN, StepVerb.RIP_OPEN, StepVerb.POUR_DRY)
 
@@ -110,10 +113,16 @@ private fun GeneratedStep.action(
 
 /**
  * This item as drawn in [verb]'s [param] slot: the package as bought for [packageVerbs]' food, a spoonful for
- * SCOOP's food (null if there's no picture of one), else its in-use picture.
+ * SCOOP's food (null if there's no picture of one), one whole piece for a cut or peel (half peeled when peeled by
+ * hand, where there's a picture), else its in-use picture.
  */
 private fun StepItem.asInput(verb: StepVerb, param: StepParam): StepItem? = when {
     param == StepParam.FOOD && verb in packageVerbs -> this
     param == StepParam.FOOD && verb == StepVerb.SCOOP -> InUseStickers.spoonful(imageId)?.let { copy(imageId = it) }
+    // Peeled or cut: one whole piece (one banana, not the bunch); peeled by hand, half peeled where there's a picture.
+    param == StepParam.FOOD && verb == StepVerb.PEEL_BY_HAND ->
+        copy(imageId = InUseStickers.peeledByHand(imageId) ?: InUseStickers.whole(imageId) ?: imageId)
+    param == StepParam.FOOD && verb in wholeFoodVerbs ->
+        copy(imageId = InUseStickers.whole(imageId) ?: InUseStickers.forStep(imageId))
     else -> copy(imageId = InUseStickers.forStep(imageId))
 }

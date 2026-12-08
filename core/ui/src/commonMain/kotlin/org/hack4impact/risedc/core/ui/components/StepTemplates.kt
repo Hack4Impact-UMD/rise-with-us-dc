@@ -112,6 +112,9 @@ object StepTemplates {
             TemplateSlot("into", SlotRect(86f, 76f, 110f, 110f)),
             TemplateSlot("food", SlotRect(34f, 26f, 92f, 92f)),
         ),
+        "PEEL_BY_HAND" to listOf(
+            TemplateSlot("food", SlotRect(44f, 28f, 150f, 150f)),
+        ),
     )
 }
 

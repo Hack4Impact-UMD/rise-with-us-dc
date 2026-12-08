@@ -17,7 +17,7 @@ object GroceryCatalog {
     val entries: List<GroceryCatalogEntry> =
         listOf(
             // Produce
-            GroceryCatalogEntry("108", "Bananas"),
+            GroceryCatalogEntry("141", "Bananas"),
             GroceryCatalogEntry("105", "Apples"),
             GroceryCatalogEntry("99", "Oranges"),
             GroceryCatalogEntry("115", "Grapes"),

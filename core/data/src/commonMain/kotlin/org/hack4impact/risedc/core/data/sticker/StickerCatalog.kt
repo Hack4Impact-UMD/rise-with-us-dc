@@ -122,7 +122,6 @@ object StickerCatalog {
         IngredientSticker("105", "Gala apple", StoreSection.PRODUCE),
         IngredientSticker("106", "Bosc pear", StoreSection.PRODUCE),
         IngredientSticker("107", "Bartlett pear", StoreSection.PRODUCE),
-        IngredientSticker("108", "Banana", StoreSection.PRODUCE),
         IngredientSticker("109", "Plantain", StoreSection.PRODUCE),
         IngredientSticker("110", "Strawberry", StoreSection.PRODUCE),
         IngredientSticker("111", "Blueberry", StoreSection.PRODUCE),
@@ -155,6 +154,7 @@ object StickerCatalog {
         IngredientSticker("138", "Lychee", StoreSection.PRODUCE),
         IngredientSticker("139", "Dragon fruit", StoreSection.PRODUCE),
         IngredientSticker("140", "Starfruit", StoreSection.PRODUCE),
+        IngredientSticker("141", "Banana", StoreSection.PRODUCE),
         IngredientSticker("216", "Chicken breast (grilled)", StoreSection.MEAT_AND_SEAFOOD),
         IngredientSticker("217", "Chicken thighs, boneless (pan-seared)", StoreSection.MEAT_AND_SEAFOOD),
         IngredientSticker("218", "Chicken thighs, bone-in skin-on (roasted)", StoreSection.MEAT_AND_SEAFOOD),
@@ -685,6 +685,7 @@ object StickerCatalog {
         Sticker("D24", "Sloppy joe sliders"),
         Sticker("D25", "Pancakes"),
         Sticker("D26", "Baked potato"),
+        Sticker("D27", "Banana chocolate spread bread"),
     ).associateBy { it.id }
 
     val steps: Map<String, Sticker> = listOf(
@@ -719,5 +720,6 @@ object StickerCatalog {
         Sticker("STEP29", "Step: Measure"),
         Sticker("STEP30", "Step: Put in"),
         Sticker("STEP31", "Step: Pour (dry)"),
+        Sticker("STEP32", "Step: Peel by hand (banana, orange)"),
     ).associateBy { it.id }
 }

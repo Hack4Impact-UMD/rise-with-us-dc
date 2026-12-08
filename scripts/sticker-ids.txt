@@ -154,3 +154,8 @@ P15
 # Retired by P15, kept so Snap & Cook recipes saved with it still draw their step pictures.
 P13
 P14
+P16
+P17
+P18
+# Retired by 141 (redrawn), kept so recipes and lists saved with it still show it.
+108
