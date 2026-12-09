@@ -91,6 +91,31 @@ class StepPictureMappingTest {
     }
 
     @Test
+    fun aBananaIsPeeledByHandWithNoWarningThenCutWholeAndToppedAsSlices() {
+        val generated = recipe.copy(
+            ingredients = listOf(
+                GeneratedIngredient("Banana", "1 bunch", imageId = "141"),
+                GeneratedIngredient("Bread", "1 loaf", imageId = "R01"),
+            ),
+            steps = listOf(
+                step("Peel the banana.").copy(verb = "PEEL_BY_HAND", food = "banana"),
+                step("Cut the banana into slices.", "SHARP").copy(verb = "CUT", food = "banana"),
+                step("Put the banana slices on the bread.").copy(verb = "PUT_ON_TOP", food = "banana", onto = "bread"),
+                // A peeler picture still needs its SHARP tag.
+                step("Peel the banana with a peeler.").copy(verb = "PEEL", food = "banana"),
+            ),
+        )
+        val steps = generated.toRecipe("id").steps
+        val banana = { id: String -> mapOf(StepParam.FOOD to StepItem("Banana", id)) }
+        assertEquals("STEP32", steps[0].imageId)
+        assertEquals(StepAction(StepVerb.PEEL_BY_HAND, banana("P18")), steps[0].action)
+        assertEquals(StepAction(StepVerb.CUT, banana("P16")), steps[1].action)
+        assertEquals(StepItem("Banana", "P17"), steps[2].action?.inputsByName?.get("FOOD"))
+        assertNull(steps[3].imageId)
+        assertNull(steps[3].action)
+    }
+
+    @Test
     fun aHazardVerbOnAStepWithoutItsWarningGetsNoPicture() {
         val generated = recipe.copy(
             ingredients = listOf(GeneratedIngredient("Bread", "1 loaf", imageId = "R01")),

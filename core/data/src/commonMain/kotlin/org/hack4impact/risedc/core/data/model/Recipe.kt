@@ -145,6 +145,9 @@ enum class StepVerb(val stickerId: String, val params: List<StepParam>) {
 
     /** Pouring dry food, like cereal from its box; [POUR]'s picture shows a liquid. */
     POUR_DRY("STEP31", listOf(StepParam.FOOD, StepParam.INTO)),
+
+    /** Peeling fruit with the fingers, like a banana or an orange; [PEEL]'s picture shows a peeler. */
+    PEEL_BY_HAND("STEP32", listOf(StepParam.FOOD)),
 }
 
 @Serializable

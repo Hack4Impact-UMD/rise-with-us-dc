@@ -54,6 +54,8 @@ internal object SnapPrompt {
         That step uses the knife and is tagged SHARP. If the knife isn't in allowedTools, use the ingredient whole.
         To put sauce, butter, jam or another soft topping on bread, a bagel or toast, use the verb "Spread",
         such as "Spread the sauce on the bagel.", and use the SPREAD verb, not SCOOP.
+        Fruit peeled with the fingers, such as a banana or an orange, uses the PEEL_BY_HAND verb and needs no tag.
+        Use PEEL only for peeling with a peeler, such as a potato or a carrot; that step is tagged SHARP.
 
         Call each ingredient by its short everyday name, such as "oats" instead of "steel-cut oats".
         Each ingredient's amount is how much to buy at the store for the recipe, not how much the recipe uses:

@@ -12,6 +12,7 @@ object InUseStickers {
     private const val BREAD_SLICE = "P01"
     private const val BUTTER_PAT = "P09"
     private const val COOKED_RICE = "P10"
+    private const val BANANA_SLICES = "P17"
 
     /** Toast, for a step after the bread was toasted (there's no store sticker to map from). */
     const val TOAST_SLICE = "P02"
@@ -26,6 +27,8 @@ object InUseStickers {
         "370" to "P06", // Spaghetti -> cooked
         "R20" to "P07", // Granola -> a pile
         "R18" to "P08", // Breakfast cereal -> a pile
+        "141" to BANANA_SLICES, // Banana (bunch) -> slices
+        "108" to BANANA_SLICES, // Banana (retired drawing) -> slices
         "316" to BUTTER_PAT, // Unsalted butter
         "317" to BUTTER_PAT, // Salted butter
         "351" to COOKED_RICE, // Long-grain white rice
@@ -47,11 +50,32 @@ object InUseStickers {
         "322" to "P05", // Plain regular yogurt
     )
 
+    /**
+     * One whole piece, for a step that cuts or peels it: one banana, not the bunch (and not the slices it becomes).
+     */
+    private val wholes: Map<String, String> = mapOf(
+        "141" to "P16",
+        "108" to "P16",
+    )
+
+    /** Fruit part way through being peeled by hand, for PEEL_BY_HAND: the half-peeled banana. */
+    private val peeledByHand: Map<String, String> = mapOf(
+        "141" to "P18",
+        "108" to "P18",
+    )
+
     /** Every in-use sticker id, so they can be bundled. */
-    val ids: Set<String> = byStoreSticker.values.toSet() + spoonfuls.values + TOAST_SLICE + BERRIES
+    val ids: Set<String> =
+        byStoreSticker.values.toSet() + spoonfuls.values + wholes.values + peeledByHand.values + TOAST_SLICE + BERRIES
 
     /** The in-use picture for an ingredient's [storeStickerId], or the same id when it has none. */
     fun forStep(storeStickerId: String?): String? = storeStickerId?.let { byStoreSticker[it] ?: it }
+
+    /** One whole piece of the ingredient with [storeStickerId], or null when its store picture is already one. */
+    fun whole(storeStickerId: String?): String? = storeStickerId?.let { wholes[it] }
+
+    /** The ingredient with [storeStickerId] half peeled by hand, or null when there's no picture of it. */
+    fun peeledByHand(storeStickerId: String?): String? = storeStickerId?.let { peeledByHand[it] }
 
     /** A spoonful of the ingredient with [storeStickerId], or null when there's no picture of one. */
     fun spoonful(storeStickerId: String?): String? = storeStickerId?.let { spoonfuls[it] }

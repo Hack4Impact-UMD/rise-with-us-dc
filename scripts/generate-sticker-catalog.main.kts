@@ -12,19 +12,22 @@ import java.io.File
 import kotlin.system.exitProcess
 
 /** Manifest folder prefixes that are ingredients. */
-val ingredientFolders = setOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "12", "17")
+val ingredientFolders = setOf("01", "02", "03", "04", "05", "06", "07", "08", "09", "12", "17", "21")
 
 /** Manifest folder prefixes that are utensils. */
 val utensilFolders = setOf("10", "16")
 
 /** Finished dishes, used as a recipe's picture. */
-val dishFolders = setOf("14")
+val dishFolders = setOf("14", "24")
 
 /** Step action tiles (put, spread, mix...), used as a step's picture. */
-val stepFolders = setOf("15", "19")
+val stepFolders = setOf("15", "19", "23")
 
-/** 11 household, 13 app icons, 18 in-use food and 20 step inputs (InUseStickers, hand-kept). Any folder in none of these sets fails the run, so a new one isn't dropped silently. */
-val skippedFolders = setOf("11", "13", "18", "20")
+/** 11 household, 13 app icons, 18 in-use food and 20 and 22 step inputs (InUseStickers, hand-kept). Any folder in none of these sets fails the run, so a new one isn't dropped silently. */
+val skippedFolders = setOf("11", "13", "18", "20", "22")
+
+/** Stickers redrawn under a new id (raw files aren't edited), left out of the catalog: 108 banana is 141. */
+val retiredIds = setOf("108")
 
 /** Manifest store_section text -> StoreSection enum constant. Unknown text fails the run. */
 val sections = mapOf(
@@ -114,7 +117,7 @@ for ((index, line) in lines.withIndex()) {
     if (fields.size != expected.size) fail("line $lineNo has ${fields.size} fields, expected ${expected.size}")
     val (file, id, name, _, section) = fields.map { it.trim() }
     val folder = file.substringBefore('/').substringBefore('-')
-    if (folder in skippedFolders) continue
+    if (folder in skippedFolders || id in retiredIds) continue
     val isIngredient = folder in ingredientFolders
     val target = when (folder) {
         in ingredientFolders -> ingredients
