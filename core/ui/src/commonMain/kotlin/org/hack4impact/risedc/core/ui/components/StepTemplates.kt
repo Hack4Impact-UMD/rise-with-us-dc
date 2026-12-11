@@ -170,13 +170,10 @@ object StepTemplates {
         "475" to 0xFFF5EED6,
         "Q03" to 0xFFF5EED6,
         "R18" to 0xFFE6B04C,
-        "P08" to 0xFFE6B04C,
         "R20" to 0xFFC88F52,
-        "P07" to 0xFFC88F52,
         "S19" to 0xFF9A5A2A,
         "R37" to 0xFFC08A5A,
         "111" to 0xFF4A5FB8,
-        "P11" to 0xFF8A2F5A,
     )
 
     /** Where a sticker's opening (spout, cap) is, as fractions of its size, where it isn't the default. */

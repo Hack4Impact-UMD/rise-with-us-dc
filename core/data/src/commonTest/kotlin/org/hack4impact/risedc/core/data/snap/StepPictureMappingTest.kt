@@ -116,6 +116,22 @@ class StepPictureMappingTest {
     }
 
     @Test
+    fun sprinklingTipsThePackageNotAPile() {
+        val generated = recipe.copy(
+            ingredients = listOf(
+                GeneratedIngredient("Granola", "1 bag", imageId = "R20"),
+                GeneratedIngredient("Yogurt", "1 tub", imageId = "322"),
+            ),
+            steps = listOf(
+                // SPRINKLE draws its food tipped over the onto: the bag, which has an opening, not the pile (P07).
+                step("Sprinkle granola on the yogurt.").copy(verb = "SPRINKLE", food = "granola", onto = "yogurt"),
+            ),
+        )
+        val food = generated.toRecipe("id").steps.single().action?.inputsByName?.get("FOOD")
+        assertEquals(StepItem("Granola", "R20"), food)
+    }
+
+    @Test
     fun aHazardVerbOnAStepWithoutItsWarningGetsNoPicture() {
         val generated = recipe.copy(
             ingredients = listOf(GeneratedIngredient("Bread", "1 loaf", imageId = "R01")),

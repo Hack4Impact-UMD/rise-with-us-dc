@@ -200,13 +200,10 @@ FOOD_LOOKS = {
     "Q03": dict(color="#f5eed6"),
     # Dry foods that pour or sprinkle.
     "R18": dict(color="#e6b04c"),  # breakfast cereal (golden O's)
-    "P08": dict(color="#e6b04c"),
     "R20": dict(color="#c88f52"),  # granola
-    "P07": dict(color="#c88f52"),
     "S19": dict(color="#9a5a2a"),  # ground cinnamon
     "R37": dict(color="#c08a5a"),  # cinnamon sugar
     "111": dict(color="#4a5fb8"),  # blueberries
-    "P11": dict(color="#8a2f5a"),  # mixed berries
 }
 
 # Sample inputs for --preview, by verb then slot: sticker ids from the manifests. A toast slice (P02) otherwise.

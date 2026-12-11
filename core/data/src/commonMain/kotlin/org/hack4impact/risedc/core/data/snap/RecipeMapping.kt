@@ -73,8 +73,11 @@ private val containerVerbs = setOf(StepVerb.OPEN, StepVerb.LID_OFF, StepVerb.LID
 /** Verbs that work on one whole piece of their food, before it's cut up: InUseStickers.whole. */
 private val wholeFoodVerbs = setOf(StepVerb.CUT, StepVerb.PEEL)
 
-/** Verbs whose food is the package as bought (the jar being opened, the box poured from): no in-use picture. */
-private val packageVerbs = setOf(StepVerb.OPEN, StepVerb.RIP_OPEN, StepVerb.POUR_DRY)
+/**
+ * Verbs whose food is the package as bought (the jar being opened, the box poured or sprinkled from): no in-use
+ * picture. POUR_DRY and SPRINKLE draw their food tipped, which only reads for something with an opening, not a pile.
+ */
+private val packageVerbs = setOf(StepVerb.OPEN, StepVerb.RIP_OPEN, StepVerb.POUR_DRY, StepVerb.SPRINKLE)
 
 /**
  * The step's verb, or null for none, an unknown one, or one whose picture shows heat or a blade on a step not
