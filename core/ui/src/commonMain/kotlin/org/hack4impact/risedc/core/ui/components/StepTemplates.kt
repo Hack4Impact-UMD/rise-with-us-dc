@@ -2,8 +2,9 @@
 package org.hack4impact.risedc.core.ui.components
 
 /**
- * The step templates bundled in files/step-templates (<verb>-back.svg and <verb>-front.svg), by verb, with
- * their input slots in the tile's 256 x 256 space. See [StepTemplateImage].
+ * The step templates bundled in files/step-templates (<verb>-back.svg, <verb>-front.svg and, for a slot
+ * whose food tints part of the picture, <verb>-tint-<slot>.svg), by verb, with their input slots in the
+ * tile's 256 x 256 space. See [StepTemplateImage].
  */
 object StepTemplates {
     /** The tile's white well, where the slots are clipped to. */
@@ -20,7 +21,13 @@ object StepTemplates {
         ),
         "SQUEEZE" to listOf(
             TemplateSlot("onto", SlotRect(84f, 98f, 88f, 88f)),
-            TemplateSlot("food", SlotRect(90f, 26f, 76f, 76f)),
+            TemplateSlot(
+                "food",
+                SlotRect(90f, 41.6f, 76f, 76f),
+                rotation = 180f,
+                openingAt = SlotPoint(128f, 110f),
+                tint = 0xFFECD09A,
+            ),
         ),
         "SCOOP" to listOf(
             TemplateSlot("into", SlotRect(112f, 70f, 112f, 112f)),
@@ -28,11 +35,23 @@ object StepTemplates {
         ),
         "POUR" to listOf(
             TemplateSlot("into", SlotRect(86f, 76f, 110f, 110f)),
-            TemplateSlot("food", SlotRect(34f, 26f, 92f, 92f)),
+            TemplateSlot(
+                "food",
+                SlotRect(26.45f, 26.48f, 92f, 92f),
+                rotation = 105f,
+                openingAt = SlotPoint(108f, 82f),
+                tint = 0xFF9AD6F6,
+            ),
         ),
         "SPRINKLE" to listOf(
             TemplateSlot("onto", SlotRect(62f, 90f, 92f, 92f)),
-            TemplateSlot("food", SlotRect(140f, 26f, 84f, 84f)),
+            TemplateSlot(
+                "food",
+                SlotRect(76.4f, 20.26f, 84f, 84f),
+                rotation = 140f,
+                openingAt = SlotPoint(140f, 88f),
+                tint = 0xFFC8A060,
+            ),
         ),
         "CUT" to listOf(
             TemplateSlot("food", SlotRect(58f, 64f, 92f, 92f)),
@@ -110,16 +129,78 @@ object StepTemplates {
         ),
         "POUR_DRY" to listOf(
             TemplateSlot("into", SlotRect(86f, 76f, 110f, 110f)),
-            TemplateSlot("food", SlotRect(34f, 26f, 92f, 92f)),
+            TemplateSlot(
+                "food",
+                SlotRect(32.1f, 27.12f, 88f, 88f),
+                rotation = 115f,
+                openingAt = SlotPoint(108f, 86f),
+                tint = 0xFFE8C47E,
+            ),
         ),
         "PEEL_BY_HAND" to listOf(
             TemplateSlot("food", SlotRect(44f, 28f, 150f, 150f)),
         ),
     )
+
+    /** Where a sticker's opening is when [stickerOpenings] doesn't say: the top middle. */
+    val defaultOpening: SlotPoint = SlotPoint(0.5f, 0.1f)
+
+    /** The colour (ARGB) of what a food sticker gives off in a tint layer: milk, ketchup, cereal. */
+    val stickerColors: Map<String, Long> = mapOf(
+        "308" to 0xFFF7F5EE,
+        "309" to 0xFFF7F5EE,
+        "310" to 0xFFF3F5F4,
+        "313" to 0xFFF4F1E2,
+        "346" to 0xFFEFE6D6,
+        "347" to 0xFFEFE4CC,
+        "348" to 0xFFF1EAD8,
+        "R38" to 0xFFE8B33C,
+        "R39" to 0xFFF59A1C,
+        "420" to 0xFFE0A020,
+        "421" to 0xFFB5651D,
+        "424" to 0xFFF3EEDD,
+        "451" to 0xFFC9B53A,
+        "452" to 0xFFE3CF5A,
+        "453" to 0xFFECD66A,
+        "454" to 0xFFECD66A,
+        "476" to 0xFFCF2A1F,
+        "Q01" to 0xFFCF2A1F,
+        "472" to 0xFFC9A227,
+        "473" to 0xFFF2C21B,
+        "475" to 0xFFF5EED6,
+        "Q03" to 0xFFF5EED6,
+        "R18" to 0xFFE6B04C,
+        "P08" to 0xFFE6B04C,
+        "R20" to 0xFFC88F52,
+        "P07" to 0xFFC88F52,
+        "S19" to 0xFF9A5A2A,
+        "R37" to 0xFFC08A5A,
+        "111" to 0xFF4A5FB8,
+        "P11" to 0xFF8A2F5A,
+    )
+
+    /** Where a sticker's opening (spout, cap) is, as fractions of its size, where it isn't the default. */
+    val stickerOpenings: Map<String, SlotPoint> = mapOf(
+        "308" to SlotPoint(0.395f, 0.2f),
+    )
 }
 
-/** An input slot of a step template: its parameter [name] and where it's drawn. */
-data class TemplateSlot(val name: String, val rect: SlotRect)
+/**
+ * An input slot of a step template: its parameter [name] and where it's drawn ([rect], for a sticker with the
+ * default opening). A tipped slot is turned [rotation] degrees clockwise about its centre and moved so the
+ * sticker's opening lands on [openingAt]. A slot with a [tint] has a tint layer, multiplied by its food's
+ * colour, or by [tint] (ARGB) for a food with none.
+ */
+data class TemplateSlot(
+    val name: String,
+    val rect: SlotRect,
+    val rotation: Float = 0f,
+    val openingAt: SlotPoint? = null,
+    val tint: Long? = null,
+)
 
 /** A rectangle in a tile's 256 x 256 space. */
 data class SlotRect(val x: Float, val y: Float, val width: Float, val height: Float)
+
+/** A point: in a tile's 256 x 256 space, or as fractions of a sticker's size. */
+data class SlotPoint(val x: Float, val y: Float)

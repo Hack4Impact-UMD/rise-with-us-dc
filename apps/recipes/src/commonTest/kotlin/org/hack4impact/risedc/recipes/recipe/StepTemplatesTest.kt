@@ -9,10 +9,16 @@ import org.hack4impact.risedc.core.data.recipes.BundledRecipes
 import org.hack4impact.risedc.core.data.sticker.InUseStickers
 import org.hack4impact.risedc.core.ui.components.BundledStickers
 import org.hack4impact.risedc.core.ui.components.StepTemplates
+import org.hack4impact.risedc.core.ui.components.slotRect
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * The step templates (generated into core/ui by scripts/step-templates.py) match the step functions in core/data:
@@ -44,6 +50,38 @@ class StepTemplatesTest {
                 assertNotNull(stepTemplate(step), "${recipe.id} step $i falls back to its plain picture")
             }
         }
+    }
+
+    @Test
+    fun everyBundledStepsTintIsItsFoodsColour() {
+        // A tinted slot (POUR's stream, SQUEEZE's sauce) with no colour for its food falls back to the tile's
+        // own, such as blue milk; so every bundled one needs a colour in the script's FOOD_LOOKS.
+        for (recipe in BundledRecipes.all) {
+            recipe.steps.forEachIndexed { i, step ->
+                val (verb, inputs) = stepTemplate(step) ?: return@forEachIndexed
+                for (slot in StepTemplates.slots.getValue(verb).filter { it.tint != null }) {
+                    val id = inputs.getValue(slot.name)
+                    assertNotNull(StepTemplates.stickerColors[id], "${recipe.id} step $i: no colour for $id")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aTippedSlotPutsTheStickersOwnOpeningOnTheStream() {
+        val slot = StepTemplates.slots.getValue("POUR").single { it.name == "food" }
+        val at = assertNotNull(slot.openingAt)
+        // The milk jug's cap isn't the default opening, so the sticker moves to bring it to the stream.
+        val milk = assertNotNull(StepTemplates.stickerOpenings["308"])
+        val rect = slotRect(slot, "308")
+        val a = slot.rotation * PI.toFloat() / 180f
+        val vx = (milk.x - 0.5f) * rect.width
+        val vy = (milk.y - 0.5f) * rect.height
+        val x = rect.x + rect.width / 2 + vx * cos(a) - vy * sin(a)
+        val y = rect.y + rect.height / 2 + vx * sin(a) + vy * cos(a)
+        assertTrue(abs(x - at.x) < 0.01f && abs(y - at.y) < 0.01f, "opening at $x, $y, not $at")
+        // A sticker with the default opening uses the generated rect.
+        assertEquals(slot.rect, slotRect(slot, "R39"))
     }
 
     @Test

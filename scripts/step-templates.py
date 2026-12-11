@@ -9,8 +9,19 @@ over the slot pictures, so a knife stays in front of the bread and toast pokes o
 
     files/step-templates/<VERB>-back.svg     frame, well and everything behind the inputs
     files/step-templates/<VERB>-front.svg    everything in front of the inputs, then the well's edge and the label
+    files/step-templates/<VERB>-tint-<SLOT>.svg   (some verbs) what comes out of a slot's food, in grey
 
 and StepTemplates.kt, the slot rectangles in the tile's 256 x 256 space.
+
+A tint layer holds what the food in a slot gives off: POUR's stream of milk, SQUEEZE's line of ketchup, the
+pieces of a dry pour. `tint` names those objects by slot; they're taken out of the back and front layers and
+redrawn in greys (the lightest one white), and the screen multiplies them by the food's colour (FOOD_LOOKS), or
+by their own lightest colour when the food has none. It's drawn over the inputs and under the front layer, so a
+white highlight left in the front layer still shines on it.
+
+A slot made with `tipped` is turned (`rotate`, degrees clockwise about its centre) and placed so that the food's
+opening lands on a point in the tile, where the stream or pieces start. Where a sticker's opening is (its spout,
+cap or nozzle) is in FOOD_LOOKS; otherwise OPENING, the top middle, as in a bottle drawn upright.
 
 The scene inside a tile is the children of its last clipped group (the well). TEMPLATES names them by
 position: "3" is the well's fourth child, "3.6" that child's seventh child. Objects listed in `delete` are
@@ -52,7 +63,32 @@ WELL = (32, 26, 192, 160)
 
 def slot(name, x, y, size):
     """A square input slot: [x, y] is its top-left corner in the 256 x 256 tile."""
-    return {"name": name, "rect": (x, y, size, size)}
+    return {"name": name, "rect": (x, y, size, size), "rotate": 0, "opening": None}
+
+
+# Where a sticker's opening is when FOOD_LOOKS doesn't say, as fractions of its width and height: the top middle.
+OPENING = (0.5, 0.1)
+
+
+def turned(vx, vy, degrees):
+    """[vx, vy] turned [degrees] clockwise on screen (y down)."""
+    a = math.radians(degrees)
+    return vx * math.cos(a) - vy * math.sin(a), vx * math.sin(a) + vy * math.cos(a)
+
+
+def tipped_rect(size, rotate, opening_at, opening):
+    """The square of side [size] that, turned [rotate] degrees about its centre, puts [opening] (fractions of the
+    sticker) on [opening_at]."""
+    dx, dy = turned((opening[0] - 0.5) * size, (opening[1] - 0.5) * size, rotate)
+    cx, cy = opening_at[0] - dx, opening_at[1] - dy
+    return (round(cx - size / 2, 2), round(cy - size / 2, 2), size, size)
+
+
+def tipped(name, size, rotate, opening_at):
+    """A slot whose food is tipped [rotate] degrees clockwise, with its opening on [opening_at]: a jug pouring,
+    a squeeze bottle upside down. The screen moves it to match each sticker's own opening (FOOD_LOOKS)."""
+    return {"name": name, "rect": tipped_rect(size, rotate, opening_at, OPENING), "rotate": rotate,
+            "opening": opening_at}
 
 
 def arrow(shaft, tip, heading):
@@ -63,25 +99,33 @@ def arrow(shaft, tip, heading):
     return f"{shaft} M{ax:.1f},{ay:.1f} L{tip[0]},{tip[1]} L{bx:.1f},{by:.1f}"
 
 
-# verb -> source tile, the food objects to delete, where the front layer starts, the input slots, and any
-# arrows of the template's own (see arrow). Slots are drawn in list order, so a later slot overlaps an earlier one.
+# verb -> source tile, the food objects to delete, where the front layer starts, the input slots, any arrows of
+# the template's own (see arrow), and the objects each slot's food tints (see the top). Slots are drawn in list
+# order, so a later slot overlaps an earlier one.
 TEMPLATES = {
     "PUT_ON_PLATE": dict(tile="STEP01", delete=["8"], split="9", slots=[slot("food", 82, 26, 92)]),
     "SPREAD": dict(tile="STEP02", delete=["3", "4", "5", "6"], split="7",
                    slots=[slot("onto", 52, 36, 120), slot("food", 142, 100, 80)]),
+    # The bottle is upside down, nozzle on the top of the line of sauce (8, 9), which is the food's colour.
     "SQUEEZE": dict(tile="STEP03", delete=["7", "10"], split="8",
-                    slots=[slot("onto", 84, 98, 88), slot("food", 90, 26, 76)]),
+                    slots=[slot("onto", 84, 98, 88), tipped("food", 76, rotate=180, opening_at=(128, 110))],
+                    tint={"food": ["8", "9"]}),
     # scoop(food, into): the food is a spoonful (InUseStickers.spoonful), which brings its own spoon, going into
     # its container. The tile's tub (3-5), spoon (6) and lift arrow (7, 8) go, and the tub's shadow (2): the
     # into sticker brings its own. An arrow of its own arcs from the spoonful down into the container.
     "SCOOP": dict(tile="STEP04", delete=[str(i) for i in range(2, 9)], split="9",
                   slots=[slot("into", 112, 70, 112), slot("food", 34, 28, 120)],
                   arrows=[arrow("M112,46 Q166,24 168,82", (168, 82), 88)]),
-    # 6 is the bowl's ground shadow: the into sticker brings its own.
+    # 6 is the bowl's ground shadow: the into sticker brings its own. The food lies tipped on its side, its opening
+    # at the top of the stream (3, 4) and drops (15, 16), which are the food's colour; the stream's white
+    # highlight (5) stays in front.
     "POUR": dict(tile="STEP05", delete=["2", "6", *[str(i) for i in range(7, 15)]], split="3",
-                 slots=[slot("into", 86, 76, 110), slot("food", 34, 26, 92)]),
+                 slots=[slot("into", 86, 76, 110), tipped("food", 92, rotate=105, opening_at=(108, 82))],
+                 tint={"food": ["3", "4", "15", "16"]}),
+    # The food is tipped over the onto, its opening above the falling bits (8-15), which are the food's colour.
     "SPRINKLE": dict(tile="STEP06", delete=["7", "16"], split="8",
-                     slots=[slot("onto", 62, 90, 92), slot("food", 140, 26, 84)]),
+                     slots=[slot("onto", 62, 90, 92), tipped("food", 84, rotate=140, opening_at=(140, 88))],
+                     tint={"food": [str(i) for i in range(8, 16)]}),
     "CUT": dict(tile="STEP07", delete=["5", "6", "7", "8"], split="9", slots=[slot("food", 58, 64, 92)]),
     "PEEL": dict(tile="STEP08", delete=["3.0", "3.1", "3.2", "3.3", "3.4"], split="3.5",
                  slots=[slot("food", 56, 56, 100)]),
@@ -117,20 +161,61 @@ TEMPLATES = {
     "ROLL_UP": dict(tile="STEP28", delete=["6"], split="7", slots=[slot("food", 84, 66, 88)]),
     "MEASURE": dict(tile="STEP29", delete=["7", "8"], split="9", slots=[slot("food", 76, 74, 86)]),
     "PUT_IN": dict(tile="STEP30", delete=["7"], split="8", slots=[slot("food", 88, 26, 80)]),
+    # As POUR: the food tipped, its opening at the top of the falling pieces (5), which are the food's colour.
     "POUR_DRY": dict(tile="STEP31", delete=["3", "4"], split="5",
-                     slots=[slot("into", 86, 76, 110), slot("food", 34, 26, 92)]),
+                     slots=[slot("into", 86, 76, 110), tipped("food", 88, rotate=115, opening_at=(108, 86))],
+                     tint={"food": ["5"]}),
     # 23-step-actions-hand: peeling by hand. 2 is the fruit's floor shadow (the food sticker brings its own), 3 the
     # half-peeled banana, 4 the pull-down arrow.
     "PEEL_BY_HAND": dict(tile="STEP32", delete=["2", "3"], split="4", slots=[slot("food", 44, 28, 150)]),
+}
+
+# What a food sticker gives off in a tint layer, and where it comes out: [color] multiplies the tint layer (the
+# liquid, sauce or pieces, not the package), [opening] is the spout or cap as fractions of the sticker's width and
+# height (OPENING when left out). Store and in-use ids both, since a step may show either.
+FOOD_LOOKS = {
+    # Milk: the jug's cap is left of middle (the sticker has a glass beside the jug).
+    "308": dict(color="#f7f5ee", opening=(0.395, 0.2)),
+    "309": dict(color="#f7f5ee"),
+    "310": dict(color="#f3f5f4"),
+    "313": dict(color="#f4f1e2"),
+    "346": dict(color="#efe6d6"),
+    "347": dict(color="#efe4cc"),
+    "348": dict(color="#f1ead8"),
+    "R38": dict(color="#e8b33c"),  # apple juice
+    "R39": dict(color="#f59a1c"),  # orange juice
+    "420": dict(color="#e0a020"),  # honey
+    "421": dict(color="#b5651d"),  # maple syrup
+    "424": dict(color="#f3eedd"),  # corn syrup
+    "451": dict(color="#c9b53a"),  # olive oils
+    "452": dict(color="#e3cf5a"),
+    "453": dict(color="#ecd66a"),  # canola, vegetable oil
+    "454": dict(color="#ecd66a"),
+    # Squeezed sauces, as the store bottle and as the upright squeeze bottle (18-prepared).
+    "476": dict(color="#cf2a1f"),  # ketchup
+    "Q01": dict(color="#cf2a1f"),
+    "472": dict(color="#c9a227"),  # dijon mustard
+    "473": dict(color="#f2c21b"),  # yellow mustard
+    "475": dict(color="#f5eed6"),  # mayonnaise
+    "Q03": dict(color="#f5eed6"),
+    # Dry foods that pour or sprinkle.
+    "R18": dict(color="#e6b04c"),  # breakfast cereal (golden O's)
+    "P08": dict(color="#e6b04c"),
+    "R20": dict(color="#c88f52"),  # granola
+    "P07": dict(color="#c88f52"),
+    "S19": dict(color="#9a5a2a"),  # ground cinnamon
+    "R37": dict(color="#c08a5a"),  # cinnamon sugar
+    "111": dict(color="#4a5fb8"),  # blueberries
+    "P11": dict(color="#8a2f5a"),  # mixed berries
 }
 
 # Sample inputs for --preview, by verb then slot: sticker ids from the manifests. A toast slice (P02) otherwise.
 PREVIEW = {
     "SPREAD": {"food": "J01", "onto": "P01"},
     "SQUEEZE": {"food": "Q01", "onto": "P01"},
+    "SPRINKLE": {"food": "R37", "onto": "P02"},
     "SCOOP": {"food": "P05", "into": "P14"},
     "POUR": {"food": "308", "into": "K42"},
-    "SPRINKLE": {"food": "111", "onto": "322"},
     "CUT": {"food": "10"},
     "PEEL": {"food": "10"},
     "MIX": {"food": "R20"},
@@ -193,6 +278,16 @@ def check_paths(verb, root, spec):
             sys.exit(f"{verb}: {path} isn't in {spec['tile']}'s well ({len(well)} children)")
         if len(p) == 2 and p[1] > len(well[p[0]]) - (0 if is_split else 1):
             sys.exit(f"{verb}: {path} isn't in {spec['tile']}'s well child {p[0]} ({len(well[p[0]])} children)")
+    slot_names = {s["name"] for s in spec["slots"]}
+    for name, paths in spec.get("tint", {}).items():
+        if name not in slot_names:
+            sys.exit(f"{verb}: tint names {name}, which isn't one of its slots")
+        for path in paths:
+            p = key(path)
+            if len(p) > 2 or p[0] >= len(well) or (len(p) == 2 and p[1] >= len(well[p[0]])):
+                sys.exit(f"{verb}: tint {path} isn't a well child or its child in {spec['tile']}")
+            if any(p[: len(key(d))] == key(d) for d in spec["delete"]):
+                sys.exit(f"{verb}: tint {path} names a deleted object")
     for path in spec.get("transform", {}):
         p = key(path)
         if len(p) > 2 or p[0] >= len(well) or (len(p) == 2 and p[1] >= len(well[p[0]])):
@@ -215,6 +310,10 @@ def prune_defs(root):
             defs.remove(d)
 
 
+def tinted_paths(spec):
+    return [key(p) for paths in spec.get("tint", {}).values() for p in paths]
+
+
 def layer(root, spec, front):
     """A copy of [root] holding only the back or front layer of the scene."""
     t = copy.deepcopy(root)
@@ -224,7 +323,8 @@ def layer(root, spec, front):
     for path, transform in spec.get("transform", {}).items():
         p = key(path)
         (well[p[0]] if len(p) == 1 else well[p[0]][p[1]]).set("transform", transform)
-    deleted = [key(p) for p in spec["delete"]]
+    # Tinted objects are drawn in their own layer (tint_layer), so they're left out of this one.
+    deleted = [key(p) for p in spec["delete"]] + tinted_paths(spec)
     split = key(spec["split"])
 
     def keep(path):
@@ -258,18 +358,83 @@ def layer(root, spec, front):
     return t
 
 
+def hex_rgb(color):
+    c = color.lstrip("#")
+    if len(c) == 3:
+        c = "".join(ch * 2 for ch in c)
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def lightness(color):
+    r, g, b = hex_rgb(color)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+COLOR_ATTRS = ("fill", "stroke", "stop-color")
+
+
+def colors_in(root):
+    return [el.get(a) for el in root.iter() for a in COLOR_ATTRS if (el.get(a) or "").startswith("#")]
+
+
+def tint_layer(root, spec, name):
+    """A copy of [root] holding only the well's objects [name]'s food tints, in greys: each colour as its lightness
+    over the lightest one's, so the lightest is white and comes out as the food's colour when multiplied. Returns
+    the layer and the lightest colour, which stands in for a food with no colour of its own."""
+    t = copy.deepcopy(root)
+    wi = well_index(t)
+    well = t[wi]
+    kept = [key(p) for p in spec["tint"][name]]
+
+    def keep(path):
+        return any(path[: len(k)] == k for k in kept)
+
+    for i, child in reversed(list(enumerate(well))):
+        if any(len(k) > 1 and k[0] == i for k in kept) and not keep((i,)):
+            for j, grand in reversed(list(enumerate(child))):
+                if not keep((i, j)):
+                    child.remove(grand)
+        elif not keep((i,)):
+            well.remove(child)
+    for i, child in reversed(list(enumerate(t))):
+        if child.tag != f"{{{NS}}}defs" and i != wi:
+            t.remove(child)
+    prune_defs(t)
+    colors = colors_in(t)
+    if not colors:
+        sys.exit(f"{spec['tile']}: the {name} tint has nothing coloured in it")
+    lightest = max(colors, key=lightness)
+    top = lightness(lightest)
+    for el in t.iter():
+        for a in COLOR_ATTRS:
+            c = el.get(a) or ""
+            if c.startswith("#"):
+                g = round(255 * min(1.0, lightness(c) / top))
+                el.set(a, f"#{g:02x}{g:02x}{g:02x}")
+    return t, "#" + "".join(f"{v:02x}" for v in hex_rgb(lightest))
+
+
 def svg_bytes(root):
     return ET.tostring(root, encoding="unicode").encode()
 
 
-def kotlin():
+def kt_float(v):
+    return f"{float(v):g}f"
+
+
+def kt_color(c):
+    return f"0xFF{c.lstrip('#').upper()}"
+
+
+def kotlin(tint_defaults):
     lines = [
         "// GENERATED by scripts/step-templates.py. Do not edit.",
         "package org.hack4impact.risedc.core.ui.components",
         "",
         "/**",
-        " * The step templates bundled in files/step-templates (<verb>-back.svg and <verb>-front.svg), by verb, with",
-        " * their input slots in the tile's 256 x 256 space. See [StepTemplateImage].",
+        " * The step templates bundled in files/step-templates (<verb>-back.svg, <verb>-front.svg and, for a slot",
+        " * whose food tints part of the picture, <verb>-tint-<slot>.svg), by verb, with their input slots in the",
+        " * tile's 256 x 256 space. See [StepTemplateImage].",
         " */",
         "object StepTemplates {",
         "    /** The tile's white well, where the slots are clipped to. */",
@@ -282,35 +447,85 @@ def kotlin():
         lines.append(f'        "{verb}" to listOf(')
         for s in spec["slots"]:
             x, y, w, h = s["rect"]
-            lines.append(f'            TemplateSlot("{s["name"]}", SlotRect({x}f, {y}f, {w}f, {h}f)),')
+            args = [f'"{s["name"]}"', f"SlotRect({kt_float(x)}, {kt_float(y)}, {kt_float(w)}, {kt_float(h)})"]
+            if s["rotate"]:
+                args.append(f"rotation = {kt_float(s['rotate'])}")
+            if s["opening"]:
+                args.append(f"openingAt = SlotPoint({kt_float(s['opening'][0])}, {kt_float(s['opening'][1])})")
+            if (verb, s["name"]) in tint_defaults:
+                args.append(f"tint = {kt_color(tint_defaults[(verb, s['name'])])}")
+            one_line = f"            TemplateSlot({', '.join(args)}),"
+            if len(one_line) <= 120:
+                lines.append(one_line)
+            else:
+                lines += ["            TemplateSlot(", *[f"                {a}," for a in args], "            ),"]
         lines.append("        ),")
     lines += [
         "    )",
+        "",
+        "    /** Where a sticker's opening is when [stickerOpenings] doesn't say: the top middle. */",
+        f"    val defaultOpening: SlotPoint = SlotPoint({kt_float(OPENING[0])}, {kt_float(OPENING[1])})",
+        "",
+        "    /** The colour (ARGB) of what a food sticker gives off in a tint layer: milk, ketchup, cereal. */",
+        "    val stickerColors: Map<String, Long> = mapOf(",
+        *[f'        "{i}" to {kt_color(v["color"])},' for i, v in FOOD_LOOKS.items() if "color" in v],
+        "    )",
+        "",
+        "    /** Where a sticker's opening (spout, cap) is, as fractions of its size, where it isn't the default. */",
+        "    val stickerOpenings: Map<String, SlotPoint> = mapOf(",
+        *[f'        "{i}" to SlotPoint({kt_float(v["opening"][0])}, {kt_float(v["opening"][1])}),'
+          for i, v in FOOD_LOOKS.items() if "opening" in v],
+        "    )",
         "}",
         "",
-        "/** An input slot of a step template: its parameter [name] and where it's drawn. */",
-        "data class TemplateSlot(val name: String, val rect: SlotRect)",
+        "/**",
+        " * An input slot of a step template: its parameter [name] and where it's drawn ([rect], for a sticker with the",
+        " * default opening). A tipped slot is turned [rotation] degrees clockwise about its centre and moved so the",
+        " * sticker's opening lands on [openingAt]. A slot with a [tint] has a tint layer, multiplied by its food's",
+        " * colour, or by [tint] (ARGB) for a food with none.",
+        " */",
+        "data class TemplateSlot(",
+        "    val name: String,",
+        "    val rect: SlotRect,",
+        "    val rotation: Float = 0f,",
+        "    val openingAt: SlotPoint? = null,",
+        "    val tint: Long? = null,",
+        ")",
         "",
         "/** A rectangle in a tile's 256 x 256 space. */",
         "data class SlotRect(val x: Float, val y: Float, val width: Float, val height: Float)",
+        "",
+        "/** A point: in a tile's 256 x 256 space, or as fractions of a sticker's size. */",
+        "data class SlotPoint(val x: Float, val y: Float)",
         "",
     ]
     return "\n".join(lines).encode()
 
 
 def build():
+    """The layer files by name, and each tinted slot's stand-in colour by (verb, slot)."""
     files = {}
+    tint_defaults = {}
     for verb, spec in TEMPLATES.items():
         root = ET.parse(tile_file(spec["tile"])).getroot()
         check_paths(verb, root, spec)
         files[f"{verb}-back.svg"] = svg_bytes(layer(root, spec, front=False))
         files[f"{verb}-front.svg"] = svg_bytes(layer(root, spec, front=True))
+        for name in spec.get("tint", {}):
+            tinted, lightest = tint_layer(root, spec, name)
+            files[f"{verb}-tint-{name}.svg"] = svg_bytes(tinted)
+            tint_defaults[(verb, name)] = lightest
         for s in spec["slots"]:
             x, y, w, h = s["rect"]
             wx, wy, ww, wh = WELL
-            if x < wx or y < wy or x + w > wx + ww or y + h > wy + wh:
+            if s["rotate"]:
+                # A tipped slot's corners may leave the well (it's clipped there); its middle mustn't.
+                cx, cy = x + w / 2, y + h / 2
+                if not (wx <= cx <= wx + ww and wy <= cy <= wy + wh):
+                    sys.exit(f"{verb} slot {s['name']}'s middle is outside the well")
+            elif x < wx or y < wy or x + w > wx + ww or y + h > wy + wh:
                 sys.exit(f"{verb} slot {s['name']} is outside the well")
-    return files
+    return files, tint_defaults
 
 
 def manifest_file(sticker_id):
@@ -327,13 +542,13 @@ def manifest_file(sticker_id):
     sys.exit(f"No sticker {sticker_id} in the manifests")
 
 
-def preview(files, out_dir):
+def preview(files, tint_defaults, out_dir):
     os.makedirs(out_dir, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        render_preview(files, out_dir, tmp)
+        render_preview(files, tint_defaults, out_dir, tmp)
 
 
-def render_preview(files, out_dir, tmp):
+def render_preview(files, tint_defaults, out_dir, tmp):
     scale = 2  # render at 512px
     tiles = []
     for verb, spec in TEMPLATES.items():
@@ -346,10 +561,32 @@ def render_preview(files, out_dir, tmp):
             layers.append(svg + ".png")
         cmd = ["magick", layers[0]]
         for s in spec["slots"]:
-            x, y, w, h = (v * scale for v in s["rect"])
+            sticker = preview_id(verb, s["name"])
+            x, y, w, h = s["rect"]
+            if s["opening"]:
+                x, y, w, h = tipped_rect(w, s["rotate"], s["opening"], FOOD_LOOKS.get(sticker, {}).get("opening", OPENING))
             png = os.path.join(tmp, f"{verb}-{s['name']}.png")
-            subprocess.run(["rsvg-convert", "-w", str(w), manifest_file(preview_id(verb, s["name"])), "-o", png], check=True)
-            cmd += ["(", png, ")", "-geometry", f"+{x}+{y}", "-composite"]
+            subprocess.run(["rsvg-convert", "-w", str(round(w * scale)), manifest_file(sticker), "-o", png], check=True)
+            if s["rotate"]:
+                # -rotate grows the canvas to fit; keep the sticker's middle where it was.
+                subprocess.run(["magick", png, "-background", "none", "-rotate", str(s["rotate"]), png], check=True)
+                size = int(subprocess.run(["magick", "identify", "-format", "%w", png], check=True,
+                                          capture_output=True, text=True).stdout)
+                x, y = (x + w / 2) * scale - size / 2, (y + h / 2) * scale - size / 2
+            else:
+                x, y = x * scale, y * scale
+            cmd += ["(", png, ")", "-geometry", f"{round(x):+d}{round(y):+d}", "-composite"]
+        for name in spec.get("tint", {}):
+            svg = os.path.join(tmp, f"{verb}-tint-{name}.svg")
+            with open(svg, "wb") as f:
+                f.write(files[f"{verb}-tint-{name}.svg"])
+            subprocess.run(["rsvg-convert", "-w", str(256 * scale), svg, "-o", svg + ".png"], check=True)
+            color = FOOD_LOOKS.get(preview_id(verb, name), {}).get("color") or tint_defaults[(verb, name)]
+            # Multiply the greys by the colour, keeping the layer's own transparency.
+            subprocess.run(["magick", svg + ".png", "(", "+clone", "-fill", color, "-colorize", "100", ")",
+                            "-compose", "Multiply", "-composite", "(", svg + ".png", "-alpha", "extract", ")",
+                            "-compose", "CopyOpacity", "-composite", svg + ".png"], check=True)
+            cmd += ["(", svg + ".png", ")", "-compose", "Over", "-composite"]
         out = os.path.join(tmp, f"{verb}.png")
         cmd += [layers[1], "-composite", out]
         subprocess.run(cmd, check=True)
@@ -365,8 +602,8 @@ def main():
         sys.exit("Usage: step-templates.py [--check | --preview DIR]")
     check = args == ["--check"]
     preview_dir = args[1] if args[:1] == ["--preview"] else None
-    files = build()
-    kt = kotlin()
+    files, tint_defaults = build()
+    kt = kotlin(tint_defaults)
     if check:
         stale = [n for n, b in files.items() if not os.path.exists(os.path.join(OUT, n))
                  or open(os.path.join(OUT, n), "rb").read() != b]
@@ -386,7 +623,7 @@ def main():
         f.write(kt)
     print(f"Wrote {len(files)} layers for {len(TEMPLATES)} verbs to {os.path.relpath(OUT, ROOT)}")
     if preview_dir:
-        preview(files, preview_dir)
+        preview(files, tint_defaults, preview_dir)
 
 
 if __name__ == "__main__":
