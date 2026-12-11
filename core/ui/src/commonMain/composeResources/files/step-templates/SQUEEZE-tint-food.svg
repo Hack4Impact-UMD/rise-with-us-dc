@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs><clipPath id="stepsqc1"><path d="M70,160a58,12.8 0 1,0 116,0a58,12.8 0 1,0 -116,0Z" /></clipPath><clipPath id="stepsqc13"><path d="M54,26H202Q224,26 224,48V164Q224,186 202,186H54Q32,186 32,164V48Q32,26 54,26Z" /></clipPath></defs>
+<g clip-path="url(#stepsqc13)"><path d="M128,110 Q130,126 126,146" fill="none" stroke="#dfdfdf" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" data-s="0" /><path d="M128,110 Q130,126 126,146" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" data-s="0" /></g></svg>
