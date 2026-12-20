@@ -45,12 +45,19 @@ export async function snap(photo: Photo | null, deps: SnapDeps): Promise<SnapRes
   if (!policy) return { result: "FAILED", reason: "NOT_CONFIGURED" };
   if (!photo) return { result: "BAD_PHOTO" };
 
-  const deadline = AbortSignal.timeout(deps.deadlineMs ?? DEADLINE_MS);
+  // A plain timer, not AbortSignal.timeout: that one doesn't keep Node 22's event loop alive.
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new DOMException("Snap & Cook deadline", "TimeoutError")),
+    deps.deadlineMs ?? DEADLINE_MS
+  );
   try {
-    return await attempts(photo, policy, deps, deadline);
+    return await attempts(photo, policy, deps, controller.signal);
   } catch (error) {
-    if (deadline.aborted) return { result: "TIMED_OUT" };
+    if (controller.signal.aborted) return { result: "TIMED_OUT" };
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
