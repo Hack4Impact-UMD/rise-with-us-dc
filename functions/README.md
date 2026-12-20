@@ -45,3 +45,13 @@ For `rise-dc-dev`, then again for `rise-dc-prod`:
 6. Deploy: `npx firebase-tools deploy --only functions,firestore:rules --project <project>`.
 
 The Snap & Cook policy for each project is in `snap/policy.ts`. `rise-dc-prod` has none until the project lead confirms it (Ticket 4).
+
+## CI deploys
+
+`.github/workflows/ci.yml` deploys to `rise-dc-dev` on every push to `main`. GitHub signs in to Google with Workload Identity Federation, so no key file exists anywhere:
+
+- Service account `github-deploy@rise-dc-dev.iam.gserviceaccount.com`, with the roles Cloud Functions Developer, Firebase Rules Admin, Service Usage Consumer, Firebase Viewer, Secret Manager Viewer, Artifact Registry Reader and Cloud Run Viewer. It also has Service Account User on the compute and App Engine default accounts, and Secret Manager Admin on the two secrets only (so a deploy can let the function read them).
+- Pool `github`, OIDC provider `rise-dc`. Google accepts a token only from `Hack4Impact-UMD/rise-with-us-dc` on `refs/heads/main`.
+- Repo secrets `FIREBASE_DEV_WIF_PROVIDER` and `FIREBASE_DEV_SERVICE_ACCOUNT` name the two.
+
+Prod deploys by hand (`--project prod`) until the release pipeline (Ticket 2).

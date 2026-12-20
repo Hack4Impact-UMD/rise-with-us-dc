@@ -72,35 +72,30 @@ jobs:
       - run: npm test
 
   # The small key API (decision 0017) deploys to rise-dc-dev from main. Prod deploys by hand until the
-  # release pipeline (Ticket 2). Skipped until the FIREBASE_DEV_SERVICE_ACCOUNT secret exists.
+  # release pipeline (Ticket 2). GitHub signs in to Google with Workload Identity Federation: no key file,
+  # and Google only accepts tokens for this repo's main branch (see functions/README.md).
   deploy-functions:
     needs: [kotlin, functions]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     concurrency:
       group: deploy-functions-dev
       cancel-in-progress: false
-    env:
-      SERVICE_ACCOUNT: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT }}
     steps:
-      - name: Check for deploy credentials
-        id: creds
-        run: |
-          if [ -n "$SERVICE_ACCOUNT" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::notice::No FIREBASE_DEV_SERVICE_ACCOUNT secret; skipping deploy"; fi
       - uses: actions/checkout@v5
-        if: steps.creds.outputs.ok == 'true'
       - uses: actions/setup-node@v5
-        if: steps.creds.outputs.ok == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: functions/package-lock.json
       - uses: google-github-actions/auth@v2
-        if: steps.creds.outputs.ok == 'true'
         with:
-          credentials_json: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ secrets.FIREBASE_DEV_WIF_PROVIDER }}
+          service_account: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT }}
       - name: Deploy to rise-dc-dev
-        if: steps.creds.outputs.ok == 'true'
         run: |
           npm ci --prefix functions
           npx --yes firebase-tools@latest deploy --only functions,firestore:rules --project dev --force --non-interactive
