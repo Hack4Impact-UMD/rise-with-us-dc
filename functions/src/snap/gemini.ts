@@ -23,6 +23,17 @@ export type GeminiClient = (
 
 // TODO(ticket 4): check this id against Google's current model list before turning Snap & Cook on.
 export const GEMINI_MODEL = "gemini-4-hydrogen";
+
+// rise-dc-dev uses a free-tier key (an unbilled project, rise-dc-gemini-free), and the free tier is often
+// refused on the newest models ("high demand"). Free-tier inputs may be used by Google, so only test
+// photos go to dev; never photos taken at RISE.
+const MODELS: Record<string, string> = {
+  "rise-dc-dev": "gemini-3.5-flash",
+};
+
+export function modelFor(projectId: string | undefined): string {
+  return (projectId && MODELS[projectId]) || GEMINI_MODEL;
+}
 const MAX_OUTPUT_TOKENS = 4096;
 
 type GenerateResponse = {

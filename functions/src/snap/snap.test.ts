@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { GeminiClient, GeminiReply } from "./gemini";
-import { decode, generateRequest } from "./gemini";
+import { decode, GEMINI_MODEL, generateRequest, modelFor } from "./gemini";
 import { MAX_PHOTO_BYTES, readPhoto, snap, type SnapDeps } from "./snap";
 import type { GeneratedRecipe, SafetyPolicy } from "./types";
 
@@ -111,6 +111,12 @@ describe("gemini", () => {
     assert.match(body, /"neverUseIngredients\\":\[\\"peanut\\"\]/);
     assert.match(body, /"mimeType":"image\/jpeg"/);
     assert.doesNotMatch(body, /api.?key/i);
+  });
+
+  it("uses the free-tier model on dev only", () => {
+    assert.equal(modelFor("rise-dc-dev"), "gemini-3.5-flash");
+    assert.equal(modelFor("rise-dc-prod"), GEMINI_MODEL);
+    assert.equal(modelFor(undefined), GEMINI_MODEL);
   });
 
   it("decodes Gemini's terminal states", () => {

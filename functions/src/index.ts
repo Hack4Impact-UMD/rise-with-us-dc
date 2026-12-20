@@ -6,7 +6,7 @@ import { onRequest } from "firebase-functions/v2/https";
 
 import { createApp } from "./app";
 import { FirestoreCounters } from "./limits";
-import { httpGeminiClient } from "./snap/gemini";
+import { httpGeminiClient, modelFor } from "./snap/gemini";
 import { policyFor } from "./snap/policy";
 import { getRailStations } from "./transit/wmata";
 import { WmataProxy } from "./transit/wmataProxy";
@@ -35,7 +35,7 @@ const app = createApp({
   counters: new FirestoreCounters(getFirestore()),
   wmata,
   stations: () => getRailStations(wmataApiKey.value()),
-  gemini: (photo, policy, signal) => httpGeminiClient(geminiApiKey.value())(photo, policy, signal),
+  gemini: (photo, policy, signal) => httpGeminiClient(geminiApiKey.value(), modelFor(process.env.GCLOUD_PROJECT))(photo, policy, signal),
   policy: policyFor(process.env.GCLOUD_PROJECT),
 });
 
