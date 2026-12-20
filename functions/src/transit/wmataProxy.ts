@@ -26,10 +26,15 @@ export const LINES: CachePolicy = { freshMs: 24 * 60 * 60_000, staleMs: 7 * 24 *
 
 export type WmataBody = { body: string; fetchedAt: number };
 
+// Distinct URLs kept at once; bus stop ids are open-ended, so without a cap the cache could grow without bound.
+export const MAX_ENTRIES = 1000;
+
+type Entry = WmataBody & { policy: CachePolicy; retryAt: number };
+
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 export class WmataProxy {
-  private readonly cache = new Map<string, WmataBody>();
+  private readonly cache = new Map<string, Entry>();
   private readonly inFlight = new Map<string, Promise<WmataBody>>();
 
   constructor(
@@ -40,7 +45,9 @@ export class WmataProxy {
 
   // GetPrediction takes comma-separated codes, so both codes of a transfer station come in one call.
   railPredictions(stationCodes: string[]): Promise<WmataBody> {
-    return this.get(`/StationPrediction.svc/json/GetPrediction/${stationCodes.join(",")}`, {}, PREDICTIONS);
+    // Sorted, so both platforms of a transfer station share one cache entry whichever side asks.
+    const codes = [...new Set(stationCodes)].sort().join(",");
+    return this.get(`/StationPrediction.svc/json/GetPrediction/${codes}`, {}, PREDICTIONS);
   }
 
   busPredictions(stopId: string): Promise<WmataBody> {
@@ -58,8 +65,11 @@ export class WmataProxy {
   private async get(path: string, params: Record<string, string>, policy: CachePolicy): Promise<WmataBody> {
     const query = new URLSearchParams(params).toString();
     const url = `${WMATA_BASE_URL}${path}${query ? `?${query}` : ""}`;
+    const now = this.now();
     const cached = this.cache.get(url);
-    if (cached && this.now() - cached.fetchedAt < policy.freshMs) return cached;
+    // Fresh, or WMATA failed a moment ago: don't make every request wait out another timeout.
+    const age = cached ? now - cached.fetchedAt : Infinity;
+    if (cached && (age < policy.freshMs || (now < cached.retryAt && age < policy.staleMs))) return cached;
 
     // Devices asking at the same moment share one WMATA call.
     const pending = this.inFlight.get(url);
@@ -67,13 +77,13 @@ export class WmataProxy {
 
     const request = this.request(url)
       .then((fresh) => {
-        this.evictOlderThan(LINES.staleMs);
-        this.cache.set(url, fresh);
+        this.store(url, { ...fresh, policy, retryAt: 0 });
         return fresh;
       })
       .catch((error) => {
         if (cached && this.now() - cached.fetchedAt < policy.staleMs) {
           console.warn("WMATA failed, serving a cached copy:", error);
+          cached.retryAt = this.now() + policy.freshMs;
           return cached;
         }
         throw error;
@@ -83,22 +93,36 @@ export class WmataProxy {
     return request;
   }
 
+  private store(url: string, entry: Entry) {
+    const now = this.now();
+    // Each entry goes once it is too old to serve, even stale.
+    for (const [key, it] of this.cache) {
+      if (now - it.fetchedAt >= it.policy.staleMs) this.cache.delete(key);
+    }
+    this.cache.delete(url);
+    // Maps keep insertion order, so the first key is the oldest write.
+    while (this.cache.size >= MAX_ENTRIES) this.cache.delete(this.cache.keys().next().value!);
+    this.cache.set(url, entry);
+  }
+
   private async request(url: string): Promise<WmataBody> {
     const apiKey = this.apiKey();
     if (!apiKey) throw new Error("WMATA_API_KEY is not configured");
-    let response: Response;
+    let body: string;
     try {
-      response = await this.fetcher(url, {
+      const response = await this.fetcher(url, {
         headers: { api_key: apiKey },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
+      if (!response.ok) {
+        throw new WmataApiError(`WMATA request failed: ${response.status}`, response.status);
+      }
+      // Inside the try: the timeout also covers reading the body.
+      body = await response.text();
     } catch (error) {
+      if (error instanceof WmataApiError) throw error;
       throw new WmataApiError(`WMATA request failed: ${String(error)}`);
     }
-    if (!response.ok) {
-      throw new WmataApiError(`WMATA request failed: ${response.status}`, response.status);
-    }
-    const body = await response.text();
     try {
       JSON.parse(body); // Never cache or pass on a body the app can't read.
     } catch {
@@ -107,10 +131,4 @@ export class WmataProxy {
     return { body, fetchedAt: this.now() };
   }
 
-  private evictOlderThan(ms: number) {
-    const now = this.now();
-    for (const [url, entry] of this.cache) {
-      if (now - entry.fetchedAt > ms) this.cache.delete(url);
-    }
-  }
 }

@@ -7,7 +7,11 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: it may be in the middle of deploying the key API.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   kotlin:
@@ -98,4 +102,4 @@ jobs:
       - name: Deploy to rise-dc-dev
         run: |
           npm ci --prefix functions
-          npx --yes firebase-tools@latest deploy --only functions,firestore:rules --project dev --force --non-interactive
+          npx --yes firebase-tools@16.0.1 deploy --only functions,firestore:rules --project dev --force --non-interactive

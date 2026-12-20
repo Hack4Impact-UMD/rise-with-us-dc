@@ -12,7 +12,9 @@
 import type { Request } from "firebase-functions/v2/https";
 import type { Response } from "express";
 
-import { type Counters, type RateLimit, RATE_LIMITS, takeRate, takeSnapBudget } from "./limits";
+import {
+  type Counters, InstanceLimits, type RateLimit, RATE_LIMITS, secondsLeft, takeRate, takeSnapBudget,
+} from "./limits";
 import type { GeminiClient } from "./snap/gemini";
 import { readPhoto, snap } from "./snap/snap";
 import type { SafetyPolicy } from "./snap/types";
@@ -42,6 +44,7 @@ const MAX_STATIONS = 4;
 
 export function createApp(deps: AppDeps): Handler {
   const now = deps.now ?? Date.now;
+  const instanceLimits = new InstanceLimits();
 
   const routes: Route[] = [
     { method: "GET", path: "/health", rate: null, handle: async (_req, res) => void res.json({ ok: true }) },
@@ -119,8 +122,9 @@ export function createApp(deps: AppDeps): Handler {
         if (!token || !(await deps.verifyAppCheck(token))) {
           return void res.status(401).json({ error: "a valid App Check token is required" });
         }
-        if (!(await takeRate(deps.counters, route.rate, token, now()))) {
-          return void res.status(429).set("Retry-After", String(route.rate.windowMs / 1000)).json({ error: "too many requests" });
+        const at = now();
+        if (!instanceLimits.take(route.rate, at) || !(await takeRate(deps.counters, route.rate, token, at))) {
+          return void res.status(429).set("Retry-After", String(secondsLeft(route.rate, at))).json({ error: "too many requests" });
         }
       }
       await route.handle(req, res);
@@ -147,6 +151,8 @@ function sendWmata(res: Response, wmata: WmataBody) {
     .status(200)
     .set("Content-Type", "application/json")
     .set("X-Fetched-At", new Date(wmata.fetchedAt).toISOString())
+    // So a local wasm dev server (a cross-origin caller) can read it.
+    .set("Access-Control-Expose-Headers", "X-Fetched-At")
     .set("Cache-Control", "no-store")
     .send(wmata.body);
 }

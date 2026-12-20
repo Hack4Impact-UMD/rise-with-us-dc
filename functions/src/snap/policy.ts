@@ -22,6 +22,8 @@ export const DEBUG_TEST_POLICY: SafetyPolicy = {
 
 const POLICIES: Record<string, SafetyPolicy | null> = {
   "rise-dc-dev": DEBUG_TEST_POLICY,
+  // The emulator (functions/README.md).
+  "demo-rise-dc": DEBUG_TEST_POLICY,
   "rise-dc-prod": null,
 };
 

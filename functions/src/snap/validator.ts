@@ -6,7 +6,8 @@
  * RecipeValidator in core/data (Guardrails.kt); the regexes are the same.
  */
 
-import { LIMITS, SAFETY_TAGS } from "./prompt";
+import catalog from "./catalog.generated.json";
+import { LIMITS, NO_IMAGE, SAFETY_TAGS } from "./prompt";
 import type {
   GeneratedIngredient,
   GeneratedRecipe,
@@ -70,7 +71,11 @@ export class RecipeValidator {
   }
 
   // Why the recipe is turned down, one line per broken rule; empty if it's accepted.
+  // Gemini's JSON is checked for shape first: the app decodes it strictly (an unknown enum value
+  // fails the whole reply there), and the rules below assume the fields have the right types.
   rejections(recipe: GeneratedRecipe): string[] {
+    const shape = shapeProblems(recipe);
+    if (shape.length > 0) return shape;
     const out: string[] = [];
     const ingredients = recipe.ingredients ?? [];
     const utensils = recipe.utensils ?? [];
@@ -158,6 +163,49 @@ export class RecipeValidator {
       .toLowerCase();
     return RAW_FOOD.test(text) || this.neverUse.some((it) => it.test(text));
   }
+}
+
+const isString = (value: unknown): value is string => typeof value === "string";
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isStringArray = (value: unknown) => value === undefined || (Array.isArray(value) && value.every(isString));
+const optionalString = (value: unknown) => value === undefined || isString(value);
+
+// Type and enum checks, so a malformed recipe is rejected rather than crashing the rules or the app's decoder.
+export function shapeProblems(recipe: unknown): string[] {
+  if (!isObject(recipe)) return ["recipe is not an object"];
+  const out: string[] = [];
+  if (!isString(recipe.title)) out.push("title is not text");
+  if (!catalog.mealTypes.includes(recipe.mealType as string)) out.push(`unknown mealType ${JSON.stringify(recipe.mealType)}`);
+  if (typeof recipe.minutes !== "number") out.push("minutes is not a number");
+  if (typeof recipe.servings !== "number") out.push("servings is not a number");
+  if (!optionalString(recipe.imageId)) out.push("imageId is not text");
+
+  const lists = { ingredients: recipe.ingredients, utensils: recipe.utensils, steps: recipe.steps };
+  for (const [name, list] of Object.entries(lists)) {
+    if (!Array.isArray(list) || !list.every(isObject)) out.push(`${name} is not a list of objects`);
+  }
+  if (out.length > 0) return out;
+
+  (recipe.ingredients as Record<string, unknown>[]).forEach((it, i) => {
+    if (!isString(it.name) || !isString(it.amount)) out.push(`ingredient ${i + 1} needs a name and an amount`);
+    if (it.storeSection !== undefined && !catalog.storeSections.includes(it.storeSection as string)) {
+      out.push(`ingredient ${i + 1} has unknown storeSection ${JSON.stringify(it.storeSection)}`);
+    }
+    if (!optionalString(it.imageId)) out.push(`ingredient ${i + 1} imageId is not text`);
+  });
+  (recipe.utensils as Record<string, unknown>[]).forEach((it, i) => {
+    if (!isString(it.name) || !optionalString(it.imageId)) out.push(`utensil ${i + 1} needs a name`);
+  });
+  (recipe.steps as Record<string, unknown>[]).forEach((it, i) => {
+    if (!isString(it.instruction)) out.push(`step ${i + 1} needs an instruction`);
+    if (it.verb !== undefined && !(isString(it.verb) && [...catalog.stepVerbs, NO_IMAGE].includes(it.verb))) {
+      out.push(`step ${i + 1} has unknown verb ${JSON.stringify(it.verb)}`);
+    }
+    if (![it.food, it.onto, it.into].every(optionalString)) out.push(`step ${i + 1} has a non-text input`);
+    if (![it.ingredients, it.utensils, it.safety].every(isStringArray)) out.push(`step ${i + 1} has a non-text list`);
+  });
+  return out;
 }
 
 function acceptsIngredient(ingredient: GeneratedIngredient): boolean {

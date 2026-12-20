@@ -113,6 +113,7 @@ export function decode(response: GenerateResponse): GeminiReply {
   if (!text) return { ok: false, reason: "INVALID_REPLY", retryable: true };
   try {
     const reply = JSON.parse(text) as GeneratedReply;
+    // Only the envelope here; RecipeValidator checks each recipe's shape.
     if (typeof reply?.foodFound !== "boolean" || !Array.isArray(reply.recipes ?? [])) {
       return { ok: false, reason: "INVALID_REPLY", retryable: true };
     }

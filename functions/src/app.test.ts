@@ -116,6 +116,23 @@ describe("api", () => {
     assert.equal((await call(app, "GET", "/transit/arrivals/bus", { token: "other", query })).status, 200);
   });
 
+  it("caps all callers on an instance, however many tokens they bring", async () => {
+    const { app } = testApp({ verifyAppCheck: async () => "1:123:android:abc" });
+    const query = { stop: "1" };
+    for (let i = 0; i < RATE_LIMITS.stations.instanceLimit; i++) {
+      assert.equal((await call(app, "GET", "/transit/stations", { token: `fresh-${i}`, query })).status, 200);
+    }
+    assert.equal((await call(app, "GET", "/transit/stations", { token: "fresh-again", query })).status, 429);
+  });
+
+  it("says how long is left in the window", async () => {
+    let now = 45_000;
+    const { app } = testApp({ now: () => now });
+    for (let i = 0; i < RATE_LIMITS.stations.limit; i++) await call(app, "GET", "/transit/stations", { token: "good" });
+    const limited = await call(app, "GET", "/transit/stations", { token: "good" });
+    assert.equal(limited.headers["Retry-After"], "15");
+  });
+
   it("turns a WMATA outage into a 502", async () => {
     const { app } = testApp({ stations: async () => { throw new WmataApiError("down"); } });
     assert.equal((await call(app, "GET", "/transit/stations", { token: "good" })).status, 502);

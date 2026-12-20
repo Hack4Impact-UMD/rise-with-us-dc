@@ -214,9 +214,32 @@ describe("RecipeValidator", () => {
     assert.equal(validator.accepts({ ...warm, steps: [step("Microwave the beans.", "UNKNOWN")] }), false);
   });
 
-  it("survives fields Gemini leaves out", () => {
+  it("rejects malformed recipes instead of crashing", () => {
     const validator = new RecipeValidator(policy);
-    const partial = { title: "Beans", mealType: "LUNCH", minutes: 2, servings: 1 } as GeneratedRecipe;
-    assert.equal(validator.accepts(partial), false);
+    const malformed: unknown[] = [
+      null,
+      "Beans",
+      { title: "Beans", mealType: "LUNCH", minutes: 2, servings: 1 },
+      { ...recipe, ingredients: [{ amount: "1 can" }] },
+      { ...recipe, ingredients: [null] },
+      { ...recipe, utensils: [{}] },
+      { ...recipe, steps: "Mix" },
+      { ...recipe, steps: [{ instruction: "Mix.", safety: "HOT" }] },
+      { ...recipe, steps: [{ instruction: "Mix.", ingredients: [1] }] },
+      { ...recipe, steps: [{ instruction: 5 }] },
+    ];
+    for (const it of malformed) {
+      assert.doesNotThrow(() => validator.rejections(it as GeneratedRecipe), JSON.stringify(it));
+      assert.equal(validator.accepts(it as GeneratedRecipe), false, JSON.stringify(it));
+    }
+  });
+
+  it("rejects enum values the app can't decode", () => {
+    const validator = new RecipeValidator(policy);
+    assert.equal(validator.accepts({ ...recipe, mealType: "BRUNCH" }), false);
+    assert.equal(validator.accepts(withIngredient({ storeSection: "AISLE_9" })), false);
+    assert.equal(validator.accepts(withSteps({ instruction: "Mix the beans.", verb: "JUGGLE" })), false);
+    assert.ok(validator.accepts(withSteps({ instruction: "Mix the beans.", verb: "MIX" })));
+    assert.ok(validator.accepts(withSteps({ instruction: "Mix the beans.", verb: "NONE" })));
   });
 });

@@ -41,19 +41,41 @@ export class MemoryCounters implements Counters {
   }
 }
 
-export type RateLimit = { name: string; limit: number; windowMs: number };
+// [limit] per App Check token, and [instanceLimit] for all callers on one function instance (at most
+// 10 run). A caller can get a new token whenever it likes, so the per-token limit alone isn't a ceiling;
+// the instance limit is, and it needs no Firestore write.
+export type RateLimit = { name: string; limit: number; instanceLimit: number; windowMs: number };
 
 // Per App Check token. A token lasts about an hour, so this is roughly per device.
 export const RATE_LIMITS = {
   // A trip asks for arrivals about every 20 s; leave room for Home and a second screen.
-  transit: { name: "transit", limit: 60, windowMs: 60_000 },
-  stations: { name: "stations", limit: 10, windowMs: 60_000 },
+  transit: { name: "transit", limit: 60, instanceLimit: 1200, windowMs: 60_000 },
+  stations: { name: "stations", limit: 10, instanceLimit: 100, windowMs: 60_000 },
   // Each photo is up to two Gemini calls; the app also caps itself at 50 a day.
-  snap: { name: "snap", limit: 5, windowMs: 10 * 60_000 },
+  snap: { name: "snap", limit: 5, instanceLimit: 30, windowMs: 10 * 60_000 },
 } satisfies Record<string, RateLimit>;
 
 // Gemini calls a day across every device, whatever the per-device limits allow.
 export const SNAP_DAILY_LIMIT = 300;
+
+// Seconds until [rate]'s current window ends, for Retry-After.
+export function secondsLeft(rate: RateLimit, now: number): number {
+  return Math.max(1, Math.ceil(((Math.floor(now / rate.windowMs) + 1) * rate.windowMs - now) / 1000));
+}
+
+export class InstanceLimits {
+  private readonly counters = new MemoryCounters();
+
+  take(rate: RateLimit, now: number): boolean {
+    const window = Math.floor(now / rate.windowMs);
+    const id = `${rate.name}_${window}`;
+    for (const key of this.counters.counts.keys()) if (!key.endsWith(`_${window}`)) this.counters.counts.delete(key);
+    const count = this.counters.counts.get(id) ?? 0;
+    if (count >= rate.instanceLimit) return false;
+    this.counters.counts.set(id, count + 1);
+    return true;
+  }
+}
 
 export function takeRate(counters: Counters, rate: RateLimit, token: string, now: number): Promise<boolean> {
   const window = Math.floor(now / rate.windowMs);

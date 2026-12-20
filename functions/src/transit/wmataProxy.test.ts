@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { WmataApiError } from "./wmata";
-import { PREDICTIONS, WmataProxy } from "./wmataProxy";
+import { MAX_ENTRIES, PREDICTIONS, WmataProxy } from "./wmataProxy";
 
 function fakeWmata(respond: (url: string) => Response | Promise<Response>) {
   const calls: { url: string; key: string | undefined }[] = [];
@@ -64,6 +64,47 @@ describe("WmataProxy", () => {
     assert.equal((await proxy.busPredictions("1")).fetchedAt, 0);
     now = PREDICTIONS.staleMs;
     await assert.rejects(proxy.busPredictions("1"), WmataApiError);
+  });
+
+  it("waits a little before asking a failing WMATA again", async () => {
+    let now = 0;
+    let up = true;
+    const wmata = fakeWmata(() => (up ? json({ Predictions: [] }) : new Response("", { status: 503 })));
+    const proxy = new WmataProxy(() => "k", wmata.fetcher, () => now);
+    await proxy.busPredictions("1");
+    up = false;
+    now = PREDICTIONS.freshMs;
+    await proxy.busPredictions("1"); // fails, serves the copy
+    now = PREDICTIONS.freshMs + 1;
+    await proxy.busPredictions("1"); // within the pause: no new call
+    assert.equal(wmata.calls.length, 2);
+  });
+
+  it("shares rail predictions whichever platform code comes first", async () => {
+    const wmata = fakeWmata(() => json({ Trains: [] }));
+    const proxy = new WmataProxy(() => "k", wmata.fetcher, () => 0);
+    await proxy.railPredictions(["C01", "A01"]);
+    await proxy.railPredictions(["A01", "C01"]);
+    assert.equal(wmata.calls.length, 1);
+    assert.match(wmata.calls[0].url, /GetPrediction\/A01,C01$/);
+  });
+
+  it("keeps at most MAX_ENTRIES and drops expired predictions", async () => {
+    let now = 0;
+    const wmata = fakeWmata(() => json({}));
+    const proxy = new WmataProxy(() => "k", wmata.fetcher, () => now);
+    for (let i = 0; i < MAX_ENTRIES + 5; i++) await proxy.busPredictions(String(i));
+    const cache = (proxy as unknown as { cache: Map<string, unknown> }).cache;
+    assert.equal(cache.size, MAX_ENTRIES);
+    now = PREDICTIONS.staleMs;
+    await proxy.lines();
+    assert.equal(cache.size, 1, "every prediction is past its stale limit");
+  });
+
+  it("turns a body that can't be read into a WmataApiError", async () => {
+    const broken = { ok: true, status: 200, text: () => Promise.reject(new TypeError("socket reset")) } as unknown as Response;
+    const proxy = new WmataProxy(() => "k", async () => broken, () => 0);
+    await assert.rejects(proxy.lines(), WmataApiError);
   });
 
   it("never caches a body that isn't JSON", async () => {

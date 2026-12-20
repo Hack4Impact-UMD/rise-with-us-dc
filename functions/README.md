@@ -12,16 +12,21 @@ One Cloud Function, `api`, in front of the services that need a key: Gemini (Sna
 | `GET /transit/path?from=A15&to=B11` | WMATA `jPath`, cached a day | |
 | `POST /snap` | Body: the photo (JPEG or PNG, 2 MB at most). Returns a `SnapResponse` (`snap/types.ts`). | 5 per 10 minutes, and 300 Gemini calls a day overall |
 
-Every route but `/health` needs `X-Firebase-AppCheck: <token>`, and answers 401 without a valid one. WMATA routes add an `X-Fetched-At` header.
+Every route but `/health` needs `X-Firebase-AppCheck: <token>`, and answers 401 without a valid one. Rate limits count per token, with a ceiling for all callers on each instance (at most 10 instances), because a caller can always get a new token. The WMATA pass-through routes (`/transit/arrivals/*`, `/transit/lines`, `/transit/path`) add an `X-Fetched-At` header.
 
 ## Develop
 
 ```bash
 npm install
 npm test                                  # builds, then runs the node:test suites in lib/
-printf 'WMATA_API_KEY=...\nGEMINI_API_KEY=...\n' > .secret.local   # git-ignored
-npx firebase-tools emulators:start --only functions --project demo-rise-dc
-curl http://127.0.0.1:5001/demo-rise-dc/us-east4/api/health
+npm run serve                             # emulator as demo-rise-dc: /health works, keyed routes answer 401
+```
+
+A token from a real project only verifies against that project. To call keyed routes locally, run the emulator as dev, with the keys in a git-ignored `.secret.local`. Counters are kept in memory when the Firestore emulator isn't running:
+
+```bash
+printf 'WMATA_API_KEY=...\nGEMINI_API_KEY=...\n' > .secret.local
+npx firebase-tools@16.0.1 emulators:start --only functions --project dev
 ```
 
 Use `npx firebase-tools` (Node 22 or newer). The standalone `firebase` binary bundles Node 20, which can't load `firebase-admin`'s App Check code.
@@ -42,7 +47,8 @@ For `rise-dc-dev`, then again for `rise-dc-prod`:
 3. Add the secrets: `firebase functions:secrets:set WMATA_API_KEY --project <project>`, and the same for `GEMINI_API_KEY`.
 4. Register the apps under Project settings: two Android apps and two iOS apps (Recipes and Transit), and one web app.
 5. Turn on **App Check** for each app: Play Integrity (Android, with the release signing key's SHA-256), App Attest (iOS), reCAPTCHA Enterprise (web). Add debug tokens for emulators and CI under "Manage debug tokens".
-6. Deploy: `npx firebase-tools deploy --only functions,firestore:rules --project <project>`.
+6. Create the runtime account `api-runtime`, with Firestore User on the project and Secret Accessor on the two secrets. Replace the default compute account's Editor role with Cloud Build Builder, and remove Editor from the App Engine default account.
+7. Deploy: `npx firebase-tools@16.0.1 deploy --only functions,firestore:rules --project <project>`.
 
 The Snap & Cook policy for each project is in `snap/policy.ts`. `rise-dc-prod` has none until the project lead confirms it (Ticket 4).
 
@@ -50,7 +56,10 @@ The Snap & Cook policy for each project is in `snap/policy.ts`. `rise-dc-prod` h
 
 `.github/workflows/ci.yml` deploys to `rise-dc-dev` on every push to `main`. GitHub signs in to Google with Workload Identity Federation, so no key file exists anywhere:
 
-- Service account `github-deploy@rise-dc-dev.iam.gserviceaccount.com`, with the roles Cloud Functions Developer, Firebase Rules Admin, Service Usage Consumer, Firebase Viewer, Secret Manager Viewer, Artifact Registry Reader and Cloud Run Viewer. It also has Service Account User on the compute and App Engine default accounts, and Secret Manager Admin on the two secrets only (so a deploy can let the function read them).
+- Service account `github-deploy@rise-dc-dev.iam.gserviceaccount.com`, with the roles Cloud Functions Developer, Firebase Rules Admin, Service Usage Consumer, Firebase Viewer, Secret Manager Viewer, Artifact Registry Reader and Cloud Run Viewer. It can act as three accounts, which a deploy needs:
+  - `api-runtime@`, the function's own account: Firestore User, and Secret Accessor on the two secrets only.
+  - The default compute account, which runs the build. Its Editor role is replaced by Cloud Build Builder.
+  - The App Engine default account. firebase-tools insists on this check, but nothing runs as that account, and it has no roles.
 - Pool `github`, OIDC provider `rise-dc`. Google accepts a token only from `Hack4Impact-UMD/rise-with-us-dc` on `refs/heads/main`.
 - Repo secrets `FIREBASE_DEV_WIF_PROVIDER` and `FIREBASE_DEV_SERVICE_ACCOUNT` name the two.
 
