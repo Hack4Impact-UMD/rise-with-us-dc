@@ -7,9 +7,10 @@
     "node": "22"
   },
   "scripts": {
-    "build": "tsc",
-    "serve": "npm run build && firebase emulators:start --only functions",
-    "deploy": "firebase deploy --only functions"
+    "build": "rm -rf lib && tsc",
+    "serve": "npm run build && npx firebase-tools@16.0.1 emulators:start --only functions --project demo-rise-dc",
+    "deploy": "npx firebase-tools@16.0.1 deploy --only functions",
+    "test": "npm run build && node --test \"lib/**/*.test.js\""
   },
   "dependencies": {
     "firebase-admin": "^14.5.0",

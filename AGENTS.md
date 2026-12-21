@@ -1,6 +1,6 @@
 # RISE DC (code)
 
-Kotlin Multiplatform + Compose Multiplatform apps for RISE DC: **Recipes** and **Transit**, on Android, iOS and web (wasmJs). No backend of our own: the apps call external APIs directly (wiki decision 0008).
+Kotlin Multiplatform + Compose Multiplatform apps for RISE DC: **Recipes** and **Transit**, on Android, iOS and web (wasmJs). Keyless services are called directly from the apps (wiki decision 0008); Gemini and WMATA go through one small API in `functions/`, so no key ships in the apps (decision 0017).
 
 ## Specs and decisions live in the wiki
 
@@ -16,7 +16,7 @@ core/data/               models, repositories, Ktor clients for WMATA, Transitou
 core/common/             DI bootstrap (initKoin), expect/actual platform services
 iosApp/<App>/            Xcode wrappers (open in Xcode on macOS)
 build-logic/             convention plugins: risedc.kmp.library, .compose, .kmp.app, .android.app, .quality
-functions/               Cloud Functions from before decision 0008; not used by the apps
+functions/               the small key API (decision 0017): Gemini and WMATA behind App Check; see functions/README.md
 ```
 
 Navigation: each app has a `navigation/<App>Route.kt` (type-safe `@Serializable` routes, one per spec screen) and a `<App>NavHost.kt`. Every destination starts as a `PlaceholderScreen`; replace it with the real screen.
@@ -30,7 +30,7 @@ DI: Koin. Each app has a `<app>Module` in `<App>App.kt`; every entry point calls
 ./gradlew allTests                             # Android host + wasm tests (wasm needs Chrome)
 ./gradlew :apps:recipes:androidApp:installDebug
 ./gradlew :apps:recipes:wasmJsBrowserDevelopmentRun
-cd functions && npm install && npm run build
+cd functions && npm install && npm test
 ```
 
 iOS: open `iosApp/Recipes/iosApp.xcodeproj` (or Transit) in Xcode on macOS and run.

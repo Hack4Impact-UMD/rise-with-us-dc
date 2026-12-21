@@ -165,7 +165,12 @@ async function fetchRailStations(apiKey: string): Promise<Station[]> {
     );
   }
 
-  const data = (await response.json()) as Partial<WmataStationsResponse>;
+  let data: Partial<WmataStationsResponse>;
+  try {
+    data = (await response.json()) as Partial<WmataStationsResponse>;
+  } catch (error) {
+    throw new WmataApiError(`WMATA returned an unreadable station list: ${String(error)}`);
+  }
 
   if (!data || !Array.isArray(data.Stations)) {
     throw new WmataApiError("WMATA API returned an unexpected response shape");

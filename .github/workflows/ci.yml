@@ -7,7 +7,11 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: it may be in the middle of deploying the key API.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   kotlin:
@@ -69,4 +73,33 @@ jobs:
           cache: npm
           cache-dependency-path: functions/package-lock.json
       - run: npm ci
-      - run: npm run build
+      - run: npm test
+
+  # The small key API (decision 0017) deploys to rise-dc-dev from main. Prod deploys by hand until the
+  # release pipeline (Ticket 2). GitHub signs in to Google with Workload Identity Federation: no key file,
+  # and Google only accepts tokens for this repo's main branch (see functions/README.md).
+  deploy-functions:
+    needs: [kotlin, functions]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-functions-dev
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.FIREBASE_DEV_WIF_PROVIDER }}
+          service_account: ${{ secrets.FIREBASE_DEV_SERVICE_ACCOUNT }}
+      - name: Deploy to rise-dc-dev
+        run: |
+          npm ci --prefix functions
+          npx --yes firebase-tools@16.0.1 deploy --only functions,firestore:rules --project dev --force --non-interactive
