@@ -15,7 +15,7 @@ import org.hack4impact.risedc.core.data.sticker.InUseStickers
 import org.hack4impact.risedc.core.data.sticker.StickerCatalog
 
 /**
- * Turns a validated Gemini recipe into the app model. An image id that isn't in the matching catalog
+ * Turns a Gemini recipe the server validated into the app model. An image id that isn't in the matching catalog
  * list (including NO_IMAGE) becomes null: a missing picture shouldn't reject a safe recipe.
  */
 internal fun GeneratedRecipe.toRecipe(id: String): Recipe {
@@ -129,3 +129,6 @@ private fun StepItem.asInput(verb: StepVerb, param: StepParam): StepItem? = when
         copy(imageId = InUseStickers.whole(imageId) ?: InUseStickers.forStep(imageId))
     else -> copy(imageId = InUseStickers.forStep(imageId))
 }
+
+/** How item names are compared: ignoring case and outer spaces. */
+internal fun String.key(): String = trim().lowercase()

@@ -8,7 +8,8 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
+import io.ktor.http.Url
+import io.ktor.http.headers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
@@ -18,12 +19,15 @@ import kotlinx.coroutines.test.runTest
 import org.hack4impact.risedc.core.data.model.BusStop
 import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.Station
+import org.hack4impact.risedc.core.data.network.testApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -37,7 +41,7 @@ class TransitArrivalsTest {
         }
     }
 
-    /** A fake WMATA: answers by URL path and counts prediction requests. */
+    /** A fake key API: answers by URL path and counts prediction requests. */
     private class FakeWmata(scope: TestScope) {
         var railBody = RAIL
         var busBody = BUS
@@ -51,23 +55,36 @@ class TransitArrivalsTest {
                 addHandler { request -> handle(request) }
             },
         ) { expectSuccess = true }
+        val api = testApi(client)
+
+        /** How old the server says its copy is, whatever this device's clock says. */
+        var serverAge: Duration? = null
 
         private suspend fun MockRequestHandleScope.handle(request: HttpRequestData): HttpResponseData {
             val path = request.url.encodedPath
-            val prediction = "GetPrediction" in path || "jPredictions" in path
+            val prediction = "/arrivals/" in path
             if (prediction) predictionUrls += request.url.toString()
             if (delayBy > Duration.ZERO) delay(delayBy)
             return when {
                 prediction && fail -> respond("oops", HttpStatusCode.InternalServerError)
-                path.endsWith("jLines") -> json(LINES)
-                path.endsWith("jPath") -> json(PATH)
-                "GetPrediction" in path -> json(railBody)
+                path.endsWith("/transit/lines") -> json(LINES)
+                path.endsWith("/transit/path") -> json(PATH)
+                path.endsWith("/arrivals/rail") -> json(railBody)
                 else -> json(busBody)
             }
         }
 
-        private fun MockRequestHandleScope.json(body: String) =
-            respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        private fun MockRequestHandleScope.json(body: String) = respond(
+            body,
+            HttpStatusCode.OK,
+            headers {
+                append(HttpHeaders.ContentType, "application/json")
+                serverAge?.let {
+                    append("Date", "Mon, 21 Dec 2026 12:00:00 GMT")
+                    append("X-Fetched-At", (Instant.parse("2026-12-21T12:00:00Z") - it).toString())
+                }
+            },
+        )
     }
 
     private val metroCenter = Station("A01", "Metro Center")
@@ -78,7 +95,7 @@ class TransitArrivalsTest {
     @Test
     fun railMapsStatusesFiltersLineAndDirectionAndSorts() = runTest {
         val wmata = FakeWmata(this)
-        val arrivals = TransitArrivals(wmata.client, "key", FakeClock())
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
 
         val result = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, glenmont))
 
@@ -91,12 +108,12 @@ class TransitArrivalsTest {
             ),
             result.list,
         )
-        assertTrue(wmata.predictionUrls.single().endsWith("GetPrediction/A01,C01"))
+        assertEquals("A01,C01", Url(wmata.predictionUrls.single()).parameters["station"])
     }
 
     @Test
     fun railOtherDirection() = runTest {
-        val arrivals = TransitArrivals(FakeWmata(this).client, "key", FakeClock())
+        val arrivals = TransitArrivals(FakeWmata(this).api, FakeClock())
 
         val result = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, shadyGrove))
 
@@ -105,7 +122,7 @@ class TransitArrivalsTest {
 
     @Test
     fun railSameOriginAndDestination() = runTest {
-        val arrivals = TransitArrivals(FakeWmata(this).client, "key", FakeClock())
+        val arrivals = TransitArrivals(FakeWmata(this).api, FakeClock())
 
         assertEquals(
             ArrivalsResult.Unavailable("Pick a different destination"),
@@ -115,7 +132,7 @@ class TransitArrivalsTest {
 
     @Test
     fun busFiltersRouteAndDirection() = runTest {
-        val arrivals = TransitArrivals(FakeWmata(this).client, "key", FakeClock())
+        val arrivals = TransitArrivals(FakeWmata(this).api, FakeClock())
 
         val both = assertIs<ArrivalsResult.Arrivals>(arrivals.busArrivals(stop, "c51"))
         val one = assertIs<ArrivalsResult.Arrivals>(arrivals.busArrivals(stop, "C51", directionNum = "0"))
@@ -129,7 +146,7 @@ class TransitArrivalsTest {
     fun cacheServesFor20Seconds() = runTest {
         val wmata = FakeWmata(this)
         val clock = FakeClock()
-        val arrivals = TransitArrivals(wmata.client, "key", clock)
+        val arrivals = TransitArrivals(wmata.api, clock)
 
         arrivals.busArrivals(stop, "C51")
         clock.advance(19.seconds)
@@ -142,9 +159,9 @@ class TransitArrivalsTest {
     }
 
     @Test
-    fun noKeyMeansNoRequest() = runTest {
+    fun noAppCheckTokenMeansNoRequest() = runTest {
         val wmata = FakeWmata(this)
-        val arrivals = TransitArrivals(wmata.client, "", FakeClock())
+        val arrivals = TransitArrivals(testApi(wmata.client, token = null), FakeClock())
 
         assertIs<ArrivalsResult.Unavailable>(arrivals.busArrivals(stop, "C51"))
         assertIs<ArrivalsResult.Unavailable>(arrivals.railArrivals(metroCenter, RailLine.RD, glenmont))
@@ -155,7 +172,7 @@ class TransitArrivalsTest {
     fun aFetchThatFailsWithAnErrorIsUnavailable() = runTest {
         @Suppress("TooGenericExceptionThrown") // What Ktor's web engine throws when a fetch fails.
         val client = HttpClient(MockEngine { throw Error("Fail to fetch") })
-        val arrivals = TransitArrivals(client, "key", FakeClock())
+        val arrivals = TransitArrivals(testApi(client), FakeClock())
 
         assertIs<ArrivalsResult.Unavailable>(arrivals.busArrivals(stop, "C51"))
     }
@@ -163,7 +180,7 @@ class TransitArrivalsTest {
     @Test
     fun concurrentCallsShareOneRequest() = runTest {
         val wmata = FakeWmata(this).apply { delayBy = 1.seconds }
-        val arrivals = TransitArrivals(wmata.client, "key", FakeClock())
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
 
         List(3) { async { arrivals.busArrivals(stop, "C51") } }.awaitAll()
 
@@ -174,7 +191,7 @@ class TransitArrivalsTest {
     fun staleForUpToTwoMinutesAgedThenUnavailable() = runTest {
         val wmata = FakeWmata(this)
         val clock = FakeClock()
-        val arrivals = TransitArrivals(wmata.client, "key", clock)
+        val arrivals = TransitArrivals(wmata.api, clock)
         arrivals.busArrivals(stop, "C51")
         wmata.fail = true
 
@@ -189,9 +206,33 @@ class TransitArrivalsTest {
     }
 
     @Test
+    fun aCopyTheServerAlreadyHeldIsAgedFromWhenItWasFetched() = runTest {
+        val clock = FakeClock()
+        val wmata = FakeWmata(this).apply { serverAge = 70.seconds }
+
+        val result = assertIs<ArrivalsResult.Arrivals>(TransitArrivals(wmata.api, clock).busArrivals(stop, "C51"))
+
+        assertEquals(listOf(3, 11), result.list.map { it.minutes })
+        assertTrue(result.stale)
+    }
+
+    @Test
+    fun aNewCopyIsNewWhateverThisDevicesClockSays() = runTest {
+        // FakeClock is weeks away from the server's times, and the server's Date drops the milliseconds.
+        for (age in listOf(Duration.ZERO, (-0.6).seconds, 3.days)) {
+            val clock = FakeClock()
+            val wmata = FakeWmata(this).apply { serverAge = age }
+            val result = assertIs<ArrivalsResult.Arrivals>(TransitArrivals(wmata.api, clock).busArrivals(stop, "C51"))
+            assertEquals(listOf(0, 4, 12), result.list.map { it.minutes }, "$age")
+            assertEquals(clock.now, result.fetchedAt)
+            assertFalse(result.stale)
+        }
+    }
+
+    @Test
     fun badBodyIsNotCached() = runTest {
         val wmata = FakeWmata(this).apply { busBody = "<html>" }
-        val arrivals = TransitArrivals(wmata.client, "key", FakeClock())
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
 
         assertEquals(ArrivalsResult.Unavailable("Bad response from WMATA"), arrivals.busArrivals(stop, "C51"))
         wmata.busBody = BUS
@@ -202,7 +243,7 @@ class TransitArrivalsTest {
     @Test
     fun slowWmataTimesOut() = runTest {
         val wmata = FakeWmata(this).apply { delayBy = 1.minutes }
-        val arrivals = TransitArrivals(wmata.client, "key", FakeClock())
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
 
         assertEquals(ArrivalsResult.Unavailable("Couldn't reach WMATA"), arrivals.busArrivals(stop, "C51"))
     }

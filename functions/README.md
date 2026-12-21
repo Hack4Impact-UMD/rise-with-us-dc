@@ -37,6 +37,16 @@ Use `npx firebase-tools` (Node 22 or newer). The standalone `firebase` binary bu
 UPDATE_SNAP_CATALOG=1 ./gradlew :core:data:testAndroidHostTest --tests '*SnapCatalogExportTest*'
 ```
 
+## Debug tokens for the apps
+
+Debug builds call `rise-dc-dev` with an App Check debug token. In the Firebase console, App Check > Apps > (each app you run) > Manage debug tokens, add the same token to each. Then, on your machine only:
+
+- **Android:** `APPCHECK_DEBUG_TOKEN=...` in `local.properties`.
+- **iOS:** `APPCHECK_DEBUG_TOKEN` in your own Xcode scheme's environment (Run > Arguments). Don't share the scheme.
+- **Web on localhost:** `localStorage.setItem("APPCHECK_DEBUG_TOKEN", "...")` in the browser's console, then reload.
+
+Without one, Transit has no live arrivals and Recipes uses its fake Snap & Cook.
+
 ## Set up a project (once per environment)
 
 For `rise-dc-dev`, then again for `rise-dc-prod`:

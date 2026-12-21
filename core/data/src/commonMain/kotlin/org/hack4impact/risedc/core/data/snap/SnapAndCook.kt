@@ -1,109 +1,115 @@
 package org.hack4impact.risedc.core.data.snap
 
-import kotlinx.coroutines.delay
+import io.ktor.client.plugins.expectSuccess
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.io.IOException
+import org.hack4impact.risedc.core.data.network.KeyApi
+import org.hack4impact.risedc.core.data.network.RiseJson
+import org.hack4impact.risedc.core.data.transit.isNonIoNetworkFailure
 import kotlin.time.Duration.Companion.seconds
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 interface SnapAndCook {
-    // false until both the API key and a confirmed safety policy are supplied.
+    /** False while Snap & Cook is switched off in this build. */
     val isAvailable: Boolean
 
-    // generates a recipe from a photo if the key and safety policy are configured
+    /** Asks for recipes made from the food in [photo]. */
     suspend fun recipesFrom(photo: ByteArray): SnapResult
 }
 
-internal class GeminiSnapAndCook(
-    private val client: GeminiClient,
+/**
+ * Snap & Cook through the key API's `POST /snap`. The app only sends the photo: the prompt, the safety policy, the
+ * recipe validator, the retry and the shared budget are the server's (functions/src/snap), where a modified app can't
+ * skip them.
+ */
+internal class KeyApiSnapAndCook(
+    api: KeyApi,
     private val budget: GenerationBudget,
-    private val policy: SafetyPolicy?,
-    private val hasKey: Boolean,
+    override val isAvailable: Boolean,
     // allows prepare to be overridden for testing
     private val prepare: suspend (ByteArray) -> PreparedPhoto? = ::preparePhoto,
     // Debug builds only: notes each step for reading on the device.
     private val log: SnapDebugLog? = null,
 ) : SnapAndCook {
-    // Snap and Cook is unavailable if either the API key is missing or the safety policy is not configured
-    override val isAvailable: Boolean get() = hasKey && policy != null
+    // Gemini can take 15-50 s, and nothing arrives until it's done. OkHttp's default 10 s read timeout would report
+    // every slow reply as a network error, so wait past DEADLINE and let that decide.
+    private val api = api.withTimeout(TIMEOUT_MILLIS)
 
     override suspend fun recipesFrom(photo: ByteArray): SnapResult {
         log?.clear()
-        if (!hasKey || policy == null) return SnapResult.Failed(FailureReason.NOT_CONFIGURED)
-
-        // prepare the photo and generate the recipes within a timeout
-        val result = withTimeoutOrNull(DEADLINE) {
-            val prepared = prepare(photo) ?: run {
-                log?.note("The photo isn't a JPEG or PNG the app can read; nothing was sent.")
-                return@withTimeoutOrNull SnapResult.BadPhoto
-            }
-            generate(prepared, policy)
-        } ?: SnapResult.TimedOut.also { log?.note("No answer within ${DEADLINE.inWholeSeconds} s.") }
+        if (!isAvailable) return SnapResult.Failed(FailureReason.NOT_CONFIGURED)
+        val result = withTimeoutOrNull(DEADLINE) { ask(photo) }
+            ?: SnapResult.TimedOut.also { log?.note("No answer within ${DEADLINE.inWholeSeconds} s.") }
         log?.note("Result: $result")
         return result
     }
 
-    @Suppress("ReturnCount") // Each terminal outcome exits the bounded retry loop.
-    private suspend fun generate(photo: PreparedPhoto, policy: SafetyPolicy): SnapResult {
-        val validator = RecipeValidator(policy)
-        var failure = FailureReason.INVALID_REPLY
-
-        // retry if the first call fails, with a delay between calls
-        repeat(2) { attempt ->
-            // delay if this isn't the first attempt
-            if (attempt > 0) delay(RETRY_DELAY)
-
-            // reserve a call in the budget before making the API call, or return LimitReached if over 50 calls today
-            if (!budget.reserve()) return SnapResult.LimitReached
-            log?.note("Attempt ${attempt + 1}")
-
-            // call the Gemini API to generate recipes
-            when (val result = client.generate(photo, policy)) {
-                // if it's not retryable return the failure reason, otherwise retry
-                is GeminiReply.Failure -> {
-                    failure = result.reason
-                    if (!result.retryable) return SnapResult.Failed(failure)
-                }
-
-                is GeminiReply.Success -> {
-                    val reply = result.reply
-
-                    // return BadPhoto if no food is found and no recipes are returned
-                    if (!reply.foodFound && reply.recipes.isEmpty()) return SnapResult.BadPhoto
-
-                    if (!reply.foodFound || reply.recipes.size > SnapPrompt.MAX_RECIPES) {
-                        log?.note("Unusable reply: foodFound=${reply.foodFound}, ${reply.recipes.size} recipes.")
-                        failure = FailureReason.INVALID_REPLY
-                        return@repeat
-                    }
-
-                    // Filter through the policy after validating the response envelope.
-                    val safe = reply.recipes.filter(validator::accepts)
-                    log?.let { noteRejections(it, validator, reply.recipes) }
-
-                    // Even one safe recipe is better than showing nothing, so don't spend a retry on more.
-                    if (safe.isNotEmpty()) {
-                        return SnapResult.Recipes(safe.map { it.toRecipe(newId()) })
-                    }
-                    failure = FailureReason.INVALID_REPLY
-                }
+    private suspend fun ask(photo: ByteArray): SnapResult {
+        val prepared = prepare(photo)
+        return when {
+            prepared == null -> {
+                log?.note("The photo isn't a JPEG or PNG the app can read; nothing was sent.")
+                SnapResult.BadPhoto
             }
+            // Reserved before sending, so a failed call still counts.
+            !budget.reserve() -> SnapResult.LimitReached
+            else -> send(prepared)
         }
-        return SnapResult.Failed(failure)
     }
 
-    private fun noteRejections(log: SnapDebugLog, validator: RecipeValidator, recipes: List<GeneratedRecipe>) {
-        recipes.filterNot(validator::accepts).forEach { recipe ->
-            log.note("Rejected \"${recipe.title}\":\n" + validator.rejections(recipe).joinToString("\n") { "- $it" })
+    // Broad because a wasmJs fetch failure is a plain Error, and any unreadable reply is INVALID_REPLY.
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun send(photo: PreparedPhoto): SnapResult = try {
+        val response = api.post("/snap") {
+            expectSuccess = false
+            contentType(ContentType.parse(photo.mimeType))
+            setBody(photo.bytes)
         }
+        // Read as text so a debug build can show exactly what came back.
+        val raw = response.bodyAsText()
+        log?.note("HTTP ${response.status}\n$raw")
+        when {
+            response.status.isSuccess() -> RiseJson.decodeFromString<SnapReply>(raw).toResult()
+            response.status == HttpStatusCode.TooManyRequests -> SnapResult.Failed(FailureReason.RATE_LIMITED)
+            // The API is down, or didn't accept this build's App Check token.
+            response.status.value >= HttpStatusCode.InternalServerError.value ||
+                response.status == HttpStatusCode.Unauthorized -> SnapResult.Failed(FailureReason.SERVICE_UNAVAILABLE)
+            else -> SnapResult.Failed(FailureReason.REQUEST)
+        }
+    } catch (e: CancellationException) {
+        throw e // The deadline relies on cancellation reaching it.
+    } catch (e: Throwable) {
+        log?.note("The request failed:\n${e.stackTraceToString()}")
+        val offline = e is IOException || e.isNonIoNetworkFailure()
+        SnapResult.Failed(if (offline) FailureReason.NETWORK else FailureReason.INVALID_REPLY)
+    }
+
+    private fun SnapReply.toResult(): SnapResult = when (result) {
+        SnapReply.Outcome.RECIPES ->
+            if (recipes.isEmpty()) {
+                SnapResult.Failed(FailureReason.INVALID_REPLY)
+            } else {
+                SnapResult.Recipes(recipes.map { it.toRecipe(newId()) })
+            }
+        SnapReply.Outcome.BAD_PHOTO -> SnapResult.BadPhoto
+        SnapReply.Outcome.LIMIT_REACHED -> SnapResult.LimitReached
+        SnapReply.Outcome.TIMED_OUT -> SnapResult.TimedOut
+        SnapReply.Outcome.FAILED -> SnapResult.Failed(reason)
     }
 
     @OptIn(ExperimentalUuidApi::class)
     private fun newId() = Uuid.random().toString()
 
-    // timeout and retry constants for the GeminiSnapAndCook implementation
     private companion object {
-        val DEADLINE = 90.seconds
-        val RETRY_DELAY = 0.5.seconds
+        val DEADLINE = 90.seconds // The server gives up after 85 s.
+        const val TIMEOUT_MILLIS = 95_000L
     }
 }

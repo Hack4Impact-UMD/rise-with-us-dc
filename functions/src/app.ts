@@ -151,8 +151,8 @@ function sendWmata(res: Response, wmata: WmataBody) {
     .status(200)
     .set("Content-Type", "application/json")
     .set("X-Fetched-At", new Date(wmata.fetchedAt).toISOString())
-    // So a local wasm dev server (a cross-origin caller) can read it.
-    .set("Access-Control-Expose-Headers", "X-Fetched-At")
+    // The app takes the copy's age from these two, not from its own clock. Exposed for a local wasm dev server.
+    .set("Access-Control-Expose-Headers", "X-Fetched-At, Date")
     .set("Cache-Control", "no-store")
     .send(wmata.body);
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { GeminiClient, GeminiReply } from "./gemini";
-import { decode, GEMINI_MODEL, generateRequest, modelFor } from "./gemini";
+import { decode, GEMINI_MODEL, generateRequest, httpGeminiClient, modelFor } from "./gemini";
 import { MAX_PHOTO_BYTES, readPhoto, snap, type SnapDeps } from "./snap";
 import type { GeneratedRecipe, SafetyPolicy } from "./types";
 
@@ -135,5 +135,32 @@ describe("gemini", () => {
     assert.deepEqual(decode({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{nope" }] } }] }), {
       ok: false, reason: "INVALID_REPLY", retryable: true,
     });
+  });
+});
+
+describe("httpGeminiClient", () => {
+  const ask = (signal = new AbortController().signal) => httpGeminiClient("key", "model")(jpeg!, policy, signal);
+
+  it("sorts HTTP errors and unreadable replies into reasons, and says which to retry", async (t) => {
+    const cases: [number, string, string, boolean][] = [
+      [400, "{}", "REQUEST", false],
+      [429, "{}", "RATE_LIMITED", false],
+      [503, "{}", "SERVICE_UNAVAILABLE", true],
+      [200, "<html>", "INVALID_REPLY", true],
+      [200, "{}", "BLOCKED", false],
+    ];
+    for (const [status, body, reason, retryable] of cases) {
+      const mock = t.mock.method(globalThis, "fetch", async () => new Response(body, { status }));
+      assert.deepEqual(await ask(), { ok: false, reason, retryable }, `${status} ${body}`);
+      mock.mock.restore();
+    }
+  });
+
+  it("retries a network failure but passes the deadline on", async (t) => {
+    t.mock.method(globalThis, "fetch", async () => {
+      throw new TypeError("fetch failed");
+    });
+    assert.deepEqual(await ask(), { ok: false, reason: "NETWORK", retryable: true });
+    await assert.rejects(ask(AbortSignal.abort()), TypeError);
   });
 });

@@ -4,9 +4,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Debug builds only: what the last Snap & Cook request did, step by step (HTTP status, Gemini's raw reply, any
- * exception, why the validator turned a recipe down), so a failure can be read on the device. Never holds the photo
- * or the API key. Release builds don't make one, and [GeminiSnapAndCook] writes nothing without it.
+ * Debug builds only: what the last Snap & Cook request did (HTTP status, the API's raw reply, any exception), so a
+ * failure can be read on the device. Why the validator turned a recipe down is in the function's own logs. Never
+ * holds the photo or a token. Release builds don't make one, and [KeyApiSnapAndCook] writes nothing without it.
  */
 class SnapDebugLog {
     private val lines = MutableStateFlow<List<String>>(emptyList())
