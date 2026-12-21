@@ -31,6 +31,9 @@ kotlin {
         }
         wasmJsMain.dependencies {
             implementation(libs.ktor.client.js)
+            // App Check for the key API (decision 0017): reCAPTCHA Enterprise.
+            implementation(npm("@firebase/app", "0.16.8"))
+            implementation(npm("@firebase/app-check", "0.14.0"))
         }
         commonTest.dependencies {
             implementation(libs.kotlinx.coroutines.test)

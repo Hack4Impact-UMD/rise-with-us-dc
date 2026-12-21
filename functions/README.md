@@ -43,9 +43,9 @@ Debug builds call `rise-dc-dev` with an App Check debug token. In the Firebase c
 
 - **Android:** `APPCHECK_DEBUG_TOKEN=...` in `local.properties`.
 - **iOS:** `APPCHECK_DEBUG_TOKEN` in your own Xcode scheme's environment (Run > Arguments). Don't share the scheme.
-- **Web on localhost:** `localStorage.setItem("APPCHECK_DEBUG_TOKEN", "...")` in the browser's console, then reload.
+- **Web on localhost:** `localStorage.setItem("APPCHECK_DEBUG_TOKEN", "...")` in the browser's console, then reload. Optional: without one, reCAPTCHA is used, which works on localhost too.
 
-Without one, Transit has no live arrivals and Recipes uses its fake Snap & Cook.
+Without one, Transit has no live arrivals (except on web) and Recipes uses its fake Snap & Cook.
 
 ## Set up a project (once per environment)
 

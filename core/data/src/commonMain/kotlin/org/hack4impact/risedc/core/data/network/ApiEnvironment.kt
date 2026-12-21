@@ -19,12 +19,15 @@ internal data class FirebaseClient(
     val projectNumber: String,
     val apiKey: String,
     val appId: String,
+    /** Web only: which reCAPTCHA Enterprise key scores the visit. Public, and tied to our own domains. */
+    val recaptchaSiteKey: String,
 )
 
 /** Where the key API (functions/) runs. Debug builds use [DEV], release builds [PROD]. */
 internal enum class ApiEnvironment(
     private val projectId: String,
     private val projectNumber: String,
+    private val recaptchaSiteKey: String,
     private val apiKeys: Map<ClientPlatform, String>,
     private val recipesIds: Map<ClientPlatform, String>,
     private val transitIds: Map<ClientPlatform, String>,
@@ -32,6 +35,7 @@ internal enum class ApiEnvironment(
     DEV(
         projectId = "rise-dc-dev",
         projectNumber = "646295519897",
+        recaptchaSiteKey = "6Lc7bkwuAAAAAOt7TjGtFXbrDwVQrLub9pW44jUU",
         apiKeys = mapOf(
             ClientPlatform.ANDROID to "AIzaSyAxuGLsvY-a5wSAkGnKqKimKmu-tF7MwYE",
             ClientPlatform.IOS to "AIzaSyD0IY1LRF5bOeDhp4r6E8DjOF_4efE6Pzo",
@@ -51,6 +55,7 @@ internal enum class ApiEnvironment(
     PROD(
         projectId = "rise-dc-prod",
         projectNumber = "309747500902",
+        recaptchaSiteKey = "6LdlWEwuAAAAAC0XABOMmSWwIdPr6RS5MFGeLkox",
         apiKeys = mapOf(
             ClientPlatform.ANDROID to "AIzaSyDyjc9LUIEbdgqOwlSLc6Wn9mj6yQ5CNNE",
             ClientPlatform.IOS to "AIzaSyDLIkYYScQJsYAcSHpG95Buw3IRO-BBL94",
@@ -78,6 +83,12 @@ internal enum class ApiEnvironment(
 
     fun firebase(app: RiseApp, platform: ClientPlatform = clientPlatform): FirebaseClient {
         val ids = if (app == RiseApp.RECIPES) recipesIds else transitIds
-        return FirebaseClient(projectId, projectNumber, apiKeys.getValue(platform), ids.getValue(platform))
+        return FirebaseClient(
+            projectId = projectId,
+            projectNumber = projectNumber,
+            apiKey = apiKeys.getValue(platform),
+            appId = ids.getValue(platform),
+            recaptchaSiteKey = recaptchaSiteKey,
+        )
     }
 }
