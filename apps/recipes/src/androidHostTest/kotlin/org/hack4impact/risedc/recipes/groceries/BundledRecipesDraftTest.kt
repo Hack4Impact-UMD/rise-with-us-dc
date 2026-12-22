@@ -4,9 +4,9 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.hack4impact.risedc.core.data.network.RiseJson
-import org.hack4impact.risedc.core.data.recipes.BundledRecipes
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.recipes.lookup
+import org.hack4impact.risedc.recipes.cookbook.CookbookTestFiles
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.clock
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.ids
 import org.hack4impact.risedc.recipes.navigation.RecipesRoute
@@ -15,13 +15,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class BundledRecipesDraftTest : MainDispatcherTest() {
+    private val lookup = RecipeStore(MapSettings(), RiseJson).lookup(CookbookTestFiles.source)
+
     @Test
     fun bothBundledMealsMakeADraftWhoseItemsTheSheetRecognises() = runTest {
-        val saved = RecipeStore(MapSettings(), RiseJson)
         val start = RecipesRoute.GroceryDraft(
-            recipeIds = listOf(BundledRecipes.toastJelly.id, BundledRecipes.yogurtParfait.id),
+            recipeIds = listOf("bundled-toast-jelly", "bundled-yogurt-parfait"),
         )
-        val vm = GroceryDraftViewModel(start, saved.lookup(), GroceriesTestData.store(), clock, ids())
+        val vm = GroceryDraftViewModel(start, lookup, GroceriesTestData.store(), clock, ids())
         val items = vm.state.first { !it.loading }.items
 
         assertEquals(listOf("Bread", "Jelly", "Yogurt", "Granola", "Berries"), items.map { it.name })
@@ -33,9 +34,8 @@ class BundledRecipesDraftTest : MainDispatcherTest() {
 
     @Test
     fun allFourBundledMealsMakeADraftWhoseItemsTheSheetRecognises() = runTest {
-        val saved = RecipeStore(MapSettings(), RiseJson)
-        val start = RecipesRoute.GroceryDraft(recipeIds = BundledRecipes.all.map { it.id })
-        val vm = GroceryDraftViewModel(start, saved.lookup(), GroceriesTestData.store(), clock, ids())
+        val start = RecipesRoute.GroceryDraft(recipeIds = CookbookTestFiles.recipes.map { it.id })
+        val vm = GroceryDraftViewModel(start, lookup, GroceriesTestData.store(), clock, ids())
         val items = vm.state.first { !it.loading }.items
 
         assertEquals(

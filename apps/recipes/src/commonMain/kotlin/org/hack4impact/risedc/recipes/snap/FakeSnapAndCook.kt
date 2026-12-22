@@ -3,7 +3,7 @@ package org.hack4impact.risedc.recipes.snap
 import kotlinx.coroutines.delay
 import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
-import org.hack4impact.risedc.core.data.recipes.BundledRecipes
+import org.hack4impact.risedc.core.data.recipes.BundledRecipeSource
 import org.hack4impact.risedc.core.data.snap.FailureReason
 import org.hack4impact.risedc.core.data.snap.SnapAndCook
 import org.hack4impact.risedc.core.data.snap.SnapResult
@@ -17,7 +17,7 @@ import kotlin.uuid.Uuid
  * Snap screen can be tried on a phone. Never sends or reads the photo. Each photo waits [wait], then successive photos
  * cycle through recipes and every kind of failure.
  */
-class FakeSnapAndCook(private val wait: Duration = 3.seconds) : SnapAndCook {
+class FakeSnapAndCook(private val bundled: BundledRecipeSource, private val wait: Duration = 3.seconds) : SnapAndCook {
     override val isAvailable = true
 
     private var next = 0
@@ -30,7 +30,7 @@ class FakeSnapAndCook(private val wait: Duration = 3.seconds) : SnapAndCook {
         if (result != null) return result
         // Two bundled recipes dressed as unsaved generated ones, so the banner and the save question show.
         return SnapResult.Recipes(
-            BundledRecipes.all.take(2).map {
+            bundled.recipes().take(2).map {
                 it.copy(id = Uuid.random().toString(), source = RecipeSource.GENERATED, status = RecipeStatus.PENDING)
             },
         )

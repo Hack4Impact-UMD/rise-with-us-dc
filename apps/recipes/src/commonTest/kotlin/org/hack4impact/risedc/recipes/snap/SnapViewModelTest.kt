@@ -20,6 +20,7 @@ import org.hack4impact.risedc.core.data.snap.SnapAndCook
 import org.hack4impact.risedc.core.data.snap.SnapDebugLog
 import org.hack4impact.risedc.core.data.snap.SnapResult
 import org.hack4impact.risedc.core.ui.camera.CapturedPhoto
+import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.noBundledRecipes
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.recipe
 import org.hack4impact.risedc.recipes.groceries.MainDispatcherTest
 import kotlin.test.Test
@@ -251,7 +252,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     @Test
     fun aCardResolvesTheMomentResultsShow() = runTest {
         val vm = viewModel()
-        val lookup = store.lookup().withGenerated(generated)
+        val lookup = store.lookup(noBundledRecipes).withGenerated(generated)
         // Recorded as each state is emitted, before anything else can run.
         val inHolder = mutableListOf<Recipe?>()
         val watching = launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -325,7 +326,7 @@ class SnapViewModelTest : MainDispatcherTest() {
         assertEquals(RecipeStatus.PUBLISHED, saved.status)
         assertTrue(generated.entries.value.getValue("a").saved)
         // In Library and Meals to Make.
-        assertTrue(store.publishedMeals(bundled = emptyList()).observeMeals().first().any { it.id == "a" })
+        assertTrue(store.publishedMeals(noBundledRecipes).observeMeals().first().any { it.id == "a" })
 
         // Back drops the session but not what was saved.
         assertTrue(vm.back())

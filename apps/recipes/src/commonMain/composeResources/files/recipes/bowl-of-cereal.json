@@ -1,0 +1,131 @@
+{
+  "id": "bundled-bowl-of-cereal",
+  "title": "Cereal",
+  "mealTypes": [
+    "BREAKFAST"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D06",
+  "ingredients": [
+    {
+      "name": "Cereal",
+      "amount": "1 box",
+      "imageId": "R18",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Milk",
+      "amount": "1 carton",
+      "imageId": "308",
+      "storeSection": "DAIRY_AND_EGGS"
+    },
+    {
+      "name": "Berries",
+      "amount": "1 box",
+      "imageId": "111",
+      "storeSection": "PRODUCE"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Bowl",
+      "imageId": "K42"
+    },
+    {
+      "name": "Spoon",
+      "imageId": "K45"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Pour cereal into bowl",
+      "imageId": "STEP31",
+      "action": {
+        "verb": "POUR_DRY",
+        "inputs": {
+          "FOOD": {
+            "name": "Cereal",
+            "imageId": "R18"
+          },
+          "INTO": {
+            "name": "Bowl",
+            "imageId": "K42"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Cereal",
+          "imageId": "R18"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Bowl",
+          "imageId": "K42"
+        }
+      ]
+    },
+    {
+      "instruction": "Pour milk into bowl",
+      "imageId": "STEP05",
+      "action": {
+        "verb": "POUR",
+        "inputs": {
+          "FOOD": {
+            "name": "Milk",
+            "imageId": "308"
+          },
+          "INTO": {
+            "name": "Bowl",
+            "imageId": "K42"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Milk",
+          "imageId": "308"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Bowl",
+          "imageId": "K42"
+        }
+      ]
+    },
+    {
+      "instruction": "Add berries or toppings (optional)",
+      "imageId": "STEP18",
+      "action": {
+        "verb": "PUT_ON_TOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Berries",
+            "imageId": "P11"
+          },
+          "ONTO": {
+            "name": "Bowl",
+            "imageId": "D06"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Berries",
+          "imageId": "111"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Bowl",
+          "imageId": "K42"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}
