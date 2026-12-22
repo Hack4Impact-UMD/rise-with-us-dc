@@ -56,11 +56,16 @@ sealed interface TripStep {
         }
     }
 
+    /**
+     * [headsign] is where the timetable says the bus is heading ("Friendship Hts"), which tells it from the same
+     * route's bus going the other way. Null in trips saved before it existed: then no bus is announced.
+     */
     @Serializable
     @SerialName("waitBus")
     data class WaitBus(
         val stop: BusStop,
         val route: String,
+        val headsign: String? = null,
         override val minutes: Int? = null,
         override val meters: Int? = null,
     ) : TripStep {

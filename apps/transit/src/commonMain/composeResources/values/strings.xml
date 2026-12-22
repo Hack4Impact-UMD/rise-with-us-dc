@@ -52,4 +52,28 @@
     <string name="settings_required">required</string>
     <string name="settings_save_changes">Save Changes</string>
     <string name="settings_missing">This location is gone. Go back to see the others.</string>
+    <!-- Trip: message screens, Help and the step screen -->
+    <string name="trip_leave">Leave trip</string>
+    <string name="trip_help">Help</string>
+    <string name="trip_made_it">You made it!</string>
+    <string name="trip_done">Done</string>
+    <string name="trip_help_ask_staff_member">Ask a staff member for help.</string>
+    <string name="trip_help_show_screen">Show them this screen.</string>
+    <string name="trip_help_back">Back</string>
+    <string name="trip_help_show_screen_keeps_going">Show them this screen. Your trip keeps going.</string>
+    <string name="trip_help_back_to_trip">Back to my trip</string>
+    <string name="trip_help_start_part_again">Start this part again</string>
+    <string name="trip_cant_follow">This trip can't be followed yet.</string>
+    <string name="trip_ask_staff">Ask staff for help.</string>
+    <string name="trip_finding_position">Finding where you are…</string>
+    <string name="trip_practice_resume">Resume</string>
+    <string name="trip_practice_pause">Pause</string>
+    <string name="trip_location_allow">Allow location</string>
+    <string name="trip_location_settings">Or turn it on in Settings.</string>
+    <string name="trip_location_off">Turn on location to follow this trip.</string>
+    <string name="trip_location_approximate">Turn on precise location to follow this trip.</string>
+    <string name="trip_location_services_off">Turn on location in Settings to follow this trip.</string>
+    <string name="trip_try_again">Try again</string>
+    <string name="trip_location_broken">Location isn't working on this device.</string>
+    <string name="trip_practice_speed">%1$d×</string>
 </resources>

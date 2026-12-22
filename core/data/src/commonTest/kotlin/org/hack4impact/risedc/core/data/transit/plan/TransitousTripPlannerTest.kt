@@ -102,6 +102,7 @@ class TransitousTripPlannerTest {
         val wait = trip.steps.filterIsInstance<TripStep.WaitBus>().single()
         val ride = trip.steps.filterIsInstance<TripStep.RideBus>().single()
         assertEquals("P10", wait.route)
+        assertEquals("North to College Park", wait.headsign)
         assertEquals("3003209", wait.stop.id) // Hyattsville Crossing Bay D, as WMATA's arrivals know it
         assertEquals(13, ride.stops.size)
         assertEquals(ride.stops.last(), ride.exitAt)

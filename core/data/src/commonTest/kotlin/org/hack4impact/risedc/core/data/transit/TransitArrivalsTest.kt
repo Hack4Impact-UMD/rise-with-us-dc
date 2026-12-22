@@ -67,8 +67,6 @@ class TransitArrivalsTest {
             if (delayBy > Duration.ZERO) delay(delayBy)
             return when {
                 prediction && fail -> respond("oops", HttpStatusCode.InternalServerError)
-                path.endsWith("/transit/lines") -> json(LINES)
-                path.endsWith("/transit/path") -> json(PATH)
                 path.endsWith("/arrivals/rail") -> json(railBody)
                 else -> json(busBody)
             }
@@ -103,7 +101,7 @@ class TransitArrivalsTest {
             listOf(
                 Arrival("RD", "Glenmont", 0, ArrivalStatus.BOARDING),
                 Arrival("RD", "Glenmont", 3, ArrivalStatus.MINUTES),
-                // Ends at Silver Spring, which isn't on the fixture path: kept because it shares Glenmont's group.
+                // Ends early, but still our way.
                 Arrival("RD", "Silver Spring", 7, ArrivalStatus.MINUTES),
             ),
             result.list,
@@ -121,6 +119,53 @@ class TransitArrivalsTest {
     }
 
     @Test
+    fun aTrainWithoutADestinationCodeIsReadByItsName() = runTest {
+        // As WMATA answered for Metro Center on 2026-12-21.
+        val wmata = FakeWmata(this).apply {
+            railBody = """{"Trains":[
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Shady Grv","Group":"2","Min":"2"},
+                {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Group":"1","Min":"5"}]}"""
+        }
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
+
+        val west = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, shadyGrove))
+        val east = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, glenmont))
+
+        assertEquals(listOf(2), west.list.map { it.minutes })
+        assertEquals(listOf(5), east.list.map { it.minutes })
+    }
+
+    @Test
+    fun trainsBothWaysOnOneTrackAreNotGuessedFromTheGroup() = runTest {
+        val wmata = FakeWmata(this).apply {
+            railBody = """{"Trains":[
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Shady Grove","Group":"2","Min":"1"},
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Pocket track","Group":"2","Min":"3"},
+                {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Group":"2","Min":"6"}]}"""
+        }
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
+
+        val east = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, glenmont))
+
+        // The pocket track isn't a station, and its platform is used both ways.
+        assertEquals(listOf("Glenmont"), east.list.map { it.destination })
+    }
+
+    @Test
+    fun aTrainToAnUnknownPlaceFollowsItsTrack() = runTest {
+        val wmata = FakeWmata(this).apply {
+            railBody = """{"Trains":[
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Shady Grove","Group":"2","Min":"1"},
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Pocket track","Group":"1","Min":"3"},
+                {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Group":"1","Min":"6"}]}"""
+        }
+
+        val east = TransitArrivals(wmata.api, FakeClock()).railArrivals(metroCenter, RailLine.RD, glenmont)
+
+        assertEquals(listOf(3, 6), assertIs<ArrivalsResult.Arrivals>(east).list.map { it.minutes })
+    }
+
+    @Test
     fun railSameOriginAndDestination() = runTest {
         val arrivals = TransitArrivals(FakeWmata(this).api, FakeClock())
 
@@ -131,15 +176,24 @@ class TransitArrivalsTest {
     }
 
     @Test
-    fun busFiltersRouteAndDirection() = runTest {
+    fun busFiltersRouteAndDestination() = runTest {
         val arrivals = TransitArrivals(FakeWmata(this).api, FakeClock())
 
         val both = assertIs<ArrivalsResult.Arrivals>(arrivals.busArrivals(stop, "c51"))
-        val one = assertIs<ArrivalsResult.Arrivals>(arrivals.busArrivals(stop, "C51", directionNum = "0"))
+        val one = assertIs<ArrivalsResult.Arrivals>(arrivals.busArrivals(stop, "C51", headsign = "Ivy City"))
 
         assertEquals(listOf(0, 4, 12), both.list.map { it.minutes })
         assertEquals(ArrivalStatus.ARRIVING, both.list.first().status)
-        assertEquals(listOf("East", "East"), one.list.map { it.destination })
+        assertEquals(listOf("East to Ivy City", "East to Ivy City"), one.list.map { it.destination })
+    }
+
+    @Test
+    fun busesBothWaysToTheSamePlaceCantBeToldApart() = runTest {
+        val wmata = FakeWmata(this).apply { busBody = BUS.replace("West to Tenleytown", "East to Ivy City") }
+
+        val result = TransitArrivals(wmata.api, FakeClock()).busArrivals(stop, "C51", headsign = "Ivy City")
+
+        assertEquals(emptyList(), assertIs<ArrivalsResult.Arrivals>(result).list)
     }
 
     @Test
@@ -249,10 +303,6 @@ class TransitArrivalsTest {
     }
 
     private companion object {
-        const val LINES = """{"Lines":[{"LineCode":"RD","StartStationCode":"A15","EndStationCode":"B11"}]}"""
-        const val PATH = """{"Path":[
-            {"StationCode":"A15","SeqNum":1},{"StationCode":"A14","SeqNum":2},{"StationCode":"A01","SeqNum":3},
-            {"StationCode":"B01","SeqNum":4},{"StationCode":"B11","SeqNum":5}]}"""
         const val RAIL = """{"Trains":[
             {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Min":"3","Group":"1"},
             {"Line":"RD","DestinationCode":"B08","DestinationName":"Silver Spring","Min":"7","Group":"1"},
@@ -262,10 +312,10 @@ class TransitArrivalsTest {
             {"Line":"No","DestinationCode":null,"DestinationName":"No Passenger","Min":"5","Group":"1"},
             {"Line":"BL","DestinationCode":"G05","DestinationName":"Downtown Largo","Min":"1","Group":"1"}]}"""
         const val BUS = """{"Predictions":[
-            {"RouteID":"C51","DirectionText":"East","DirectionNum":"0","Minutes":12},
-            {"RouteID":"C51","DirectionText":"West","DirectionNum":"1","Minutes":0},
-            {"RouteID":"C51","DirectionText":"East","DirectionNum":"0","Minutes":4},
+            {"RouteID":"C51","DirectionText":"East to Ivy City","DirectionNum":"0","Minutes":12},
+            {"RouteID":"C51","DirectionText":"West to Tenleytown","DirectionNum":"1","Minutes":0},
+            {"RouteID":"C51","DirectionText":"East to Ivy City","DirectionNum":"0","Minutes":4},
             {"RouteID":"D20","DirectionText":"North","DirectionNum":"0","Minutes":2},
-            {"RouteID":"C51","DirectionText":"East","DirectionNum":"0"}]}"""
+            {"RouteID":"C51","DirectionText":"East to Ivy City","DirectionNum":"0"}]}"""
     }
 }

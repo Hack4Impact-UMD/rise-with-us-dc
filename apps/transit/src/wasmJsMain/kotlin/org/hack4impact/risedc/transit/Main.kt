@@ -8,6 +8,7 @@ import androidx.compose.ui.window.ComposeViewport
 fun main() {
     initTransitKoin(debugBuild = isLocalPage, debugToken = localDebugToken)
     ComposeViewport {
-        TransitApp()
+        // Staff mode opens the Dev page: a developer's own machine only, like a debug build.
+        TransitApp(staffMode = isLocalPage)
     }
 }
