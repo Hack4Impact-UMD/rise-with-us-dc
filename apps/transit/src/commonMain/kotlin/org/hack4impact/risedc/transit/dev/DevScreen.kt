@@ -123,7 +123,7 @@ private suspend fun sampleArrivals(arrivals: TransitArrivals): String {
     val trains = arrivals.railArrivals(
         Station("A01", "Metro Center"),
         RailLine.RD,
-        toward = Station("B11", "Glenmont"),
+        exit = Station("B11", "Glenmont"),
     )
     val buses = arrivals.busArrivals(BusStop("1001181", "I St NW+18 St NW"), "D80")
     return "Metro Center, Red Line to Glenmont:\n${trains.describe()}\n" +

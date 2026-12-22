@@ -45,11 +45,16 @@ class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.
     private val cache = mutableMapOf<WmataQuery, CacheEntry>()
     private val inFlight = mutableMapOf<WmataQuery, Mutex>()
 
-    suspend fun railArrivals(station: Station, line: RailLine, toward: Station): ArrivalsResult {
+    /**
+     * The next [line] trains from [station] that go at least as far as [exit]. One that ends before it would leave the
+     * person at the wrong station, and one whose destination can't be read might, or might go the other way, so
+     * neither is returned.
+     */
+    suspend fun railArrivals(station: Station, line: RailLine, exit: Station): ArrivalsResult {
         val lineCode = line.name
         val order = stationsAlong(line)
         val here = order.indexOfFirst { it.code in codesFor(station.code) }
-        val there = order.indexOfFirst { it.code in codesFor(toward.code) }
+        val there = order.indexOfFirst { it.code in codesFor(exit.code) }
         val problem = when {
             here == -1 || there == -1 -> "Station not on this line"
             here == there -> "Pick a different destination"
@@ -63,26 +68,11 @@ class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.
         return when (val result = fetch(query, RailResponse.serializer())) {
             is Fetched.Failed -> ArrivalsResult.Unavailable(result.reason)
             is Fetched.Ok -> {
-                val towardEnd = there > here
-                val trains = trainsToward(result.value.trains.filter { it.line == lineCode }) { train ->
-                    destinationIndex(train, order)?.let { dest -> if (towardEnd) dest > here else dest < here }
+                val trains = result.value.trains.filter { it.line == lineCode }.filter { train ->
+                    destinationIndex(train, order)?.let { if (there > here) it >= there else it <= there } ?: false
                 }
                 result.toArrivals(trains.mapNotNull { it.toArrival() })
             }
-        }
-    }
-
-    /**
-     * Direction: a train whose destination lies past this station toward `toward` is going our way. [headsOurWay] is
-     * null for a train whose destination isn't on the line's path, such as one ending early at a pocket track. Its
-     * `Group` (the platform track) then decides, but only if every other train in that group goes our way: when both
-     * directions share a track, the group says nothing, and a wrong-way train must never be announced.
-     */
-    private fun trainsToward(onLine: List<Train>, headsOurWay: (Train) -> Boolean?): List<Train> {
-        val byGroup = onLine.groupBy({ it.group }, headsOurWay)
-        return onLine.filter { train ->
-            headsOurWay(train) ?: byGroup.getValue(train.group).filterNotNull()
-                .let { known -> train.group.isNotBlank() && known.isNotEmpty() && known.all { it } }
         }
     }
 
@@ -283,7 +273,6 @@ private data class Train(
     @SerialName("DestinationCode") val destinationCode: String? = null,
     @SerialName("DestinationName") val destinationName: String = "",
     @SerialName("Min") val min: String = "",
-    @SerialName("Group") val group: String = "",
 )
 
 @Serializable

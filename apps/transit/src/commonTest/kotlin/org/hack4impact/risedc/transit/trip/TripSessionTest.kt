@@ -16,6 +16,8 @@ import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.BusStop
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Maneuver
+import org.hack4impact.risedc.core.data.model.RailLine
+import org.hack4impact.risedc.core.data.model.Station
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.model.TripStep
@@ -57,7 +59,7 @@ class TripSessionTest {
     private val checkpoints = TripCheckpointStore(MapSettings(), RiseJson)
 
     private fun TestScope.session(arrivals: ArrivalsResult? = null) =
-        TripSession(location, checkpoints, { arrivals }, { testScheduler.currentTime }, backgroundScope)
+        TripSession(location, checkpoints, { _, _ -> arrivals }, { testScheduler.currentTime }, backgroundScope)
 
     /** Two agreeing fixes at [at], 2 s apart. */
     private fun TestScope.arriveAt(at: LatLng) = repeat(2) {
@@ -99,7 +101,7 @@ class TripSessionTest {
         val ending = object : LocationProvider by location {
             override fun locationUpdates() = flowOf(LocationResult.PermissionDenied)
         }
-        val session = TripSession(ending, checkpoints, { null }, { testScheduler.currentTime }, backgroundScope)
+        val session = TripSession(ending, checkpoints, { _, _ -> null }, { testScheduler.currentTime }, backgroundScope)
         session.start(trip, checkpoint = null)
         runCurrent()
         assertEquals(LocationResult.PermissionDenied, session.active.value?.locationProblem)
@@ -170,6 +172,31 @@ class TripSessionTest {
         return TripSession(location, checkpoints, arrivals::forStep, { testScheduler.currentTime }, backgroundScope)
     }
 
+    @Test
+    fun aTrainThatEndsBeforeTheExitDoesNotTurnWaitIntoGetOn() = runTest {
+        val body = """{"Trains":[
+            {"Line":"RD","DestinationCode":"B08","DestinationName":"Silver Spring","Min":"BRD"},
+            {"Line":"RD","DestinationCode":"B09","DestinationName":"Forest Glen","Min":"6"}]}"""
+        val engine = MockEngine.create {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { respond(body) }
+        }
+        val arrivals = TransitArrivals(KeyApi(HttpClient(engine), "https://api.test") { "token" })
+        val session =
+            TripSession(location, checkpoints, arrivals::forStep, { testScheduler.currentTime }, backgroundScope)
+        val metroCenter = Station("A01", "Metro Center", 38.898303, -77.028099)
+        val forestGlen = Station("B09", "Forest Glen", 39.015413, -77.042953)
+        // The planned train goes on to Glenmont, but any that reaches Forest Glen will do.
+        val wait = TripStep.WaitRail(metroCenter, RailLine.RD, toward = Station("B11", "Glenmont"))
+        val ride = TripStep.RideRail(listOf(metroCenter, forestGlen), forestGlen)
+
+        session.start(busTrip.copy(steps = listOf(wait, ride)), checkpoint = null)
+        advanceTimeBy(1_000)
+
+        assertEquals(Phase.WAIT, session.active.value?.progress?.phase)
+        assertEquals("Forest Glen", session.active.value?.nextArrival?.destination)
+    }
+
     private fun busTripTo(headsign: String?) =
         busTrip.copy(steps = listOf(TripStep.WaitBus(stop, "D10", headsign), busTrip.steps.last()))
 
@@ -212,7 +239,7 @@ class TripSessionTest {
     @Test
     fun arrivalsAreNotAskedForInTheBackground() = runTest {
         var calls = 0
-        val session = TripSession(location, checkpoints, {
+        val session = TripSession(location, checkpoints, { _, _ ->
             calls++
             bus(minutes = 5)
         }, { 0L }, backgroundScope)
@@ -245,7 +272,7 @@ class TripSessionTest {
         fun TestScope.forgetting() = TripSession(
             location,
             checkpoints,
-            { null },
+            { _, _ -> null },
             { testScheduler.currentTime },
             backgroundScope,
             forget = { forgotten += it.id },
@@ -304,7 +331,7 @@ class TripSessionTest {
             ),
             TripSource.AD_HOC,
         )
-        val session = TripSession(location, checkpoints, {
+        val session = TripSession(location, checkpoints, { _, _ ->
             asked++
             null
         }, { testScheduler.currentTime }, backgroundScope)
