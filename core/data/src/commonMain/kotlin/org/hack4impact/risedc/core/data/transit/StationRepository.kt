@@ -35,11 +35,15 @@ class StationRepository(
     private var loaded: List<Station>? = null
     private var fallback: Fallback? = null
 
-    /** @throws StationsUnavailableException if no station list is available from any source. */
-    suspend fun nearest(lat: Double, lng: Double): NearestStation {
-        require(isValidCoordinate(lat, lng)) { "Coordinates must be valid degrees." }
-        return stations().nearestTo(lat, lng)
-            ?: throw StationsUnavailableException("No stations with coordinates are available.")
+    /** The station nearest to ([lat], [lng]). Bad coordinates or no station list are results, not exceptions. */
+    suspend fun nearest(lat: Double, lng: Double): NearestStationResult {
+        if (!isValidCoordinate(lat, lng)) return NearestStationResult.InvalidCoordinates
+        return try {
+            stations().nearestTo(lat, lng)?.let(NearestStationResult::Found)
+                ?: NearestStationResult.Unavailable("No stations with coordinates are available.")
+        } catch (e: StationsUnavailableException) {
+            NearestStationResult.Unavailable(e.message.orEmpty())
+        }
     }
 
     /**
