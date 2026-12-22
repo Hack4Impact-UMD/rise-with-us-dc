@@ -67,8 +67,6 @@ class TransitArrivalsTest {
             if (delayBy > Duration.ZERO) delay(delayBy)
             return when {
                 prediction && fail -> respond("oops", HttpStatusCode.InternalServerError)
-                path.endsWith("/transit/lines") -> json(LINES)
-                path.endsWith("/transit/path") -> json(PATH)
                 path.endsWith("/arrivals/rail") -> json(railBody)
                 else -> json(busBody)
             }
@@ -103,7 +101,7 @@ class TransitArrivalsTest {
             listOf(
                 Arrival("RD", "Glenmont", 0, ArrivalStatus.BOARDING),
                 Arrival("RD", "Glenmont", 3, ArrivalStatus.MINUTES),
-                // Ends at Silver Spring, which isn't on the fixture path: kept because it shares Glenmont's group.
+                // Ends early, but still our way.
                 Arrival("RD", "Silver Spring", 7, ArrivalStatus.MINUTES),
             ),
             result.list,
@@ -118,6 +116,53 @@ class TransitArrivalsTest {
         val result = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, shadyGrove))
 
         assertEquals(listOf(Arrival("RD", "Shady Grove", 0, ArrivalStatus.ARRIVING)), result.list)
+    }
+
+    @Test
+    fun aTrainWithoutADestinationCodeIsReadByItsName() = runTest {
+        // As WMATA answered for Metro Center on 2026-12-21.
+        val wmata = FakeWmata(this).apply {
+            railBody = """{"Trains":[
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Shady Grv","Group":"2","Min":"2"},
+                {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Group":"1","Min":"5"}]}"""
+        }
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
+
+        val west = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, shadyGrove))
+        val east = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, glenmont))
+
+        assertEquals(listOf(2), west.list.map { it.minutes })
+        assertEquals(listOf(5), east.list.map { it.minutes })
+    }
+
+    @Test
+    fun trainsBothWaysOnOneTrackAreNotGuessedFromTheGroup() = runTest {
+        val wmata = FakeWmata(this).apply {
+            railBody = """{"Trains":[
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Shady Grove","Group":"2","Min":"1"},
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Pocket track","Group":"2","Min":"3"},
+                {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Group":"2","Min":"6"}]}"""
+        }
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
+
+        val east = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, glenmont))
+
+        // The pocket track isn't a station, and its platform is used both ways.
+        assertEquals(listOf("Glenmont"), east.list.map { it.destination })
+    }
+
+    @Test
+    fun aTrainToAnUnknownPlaceFollowsItsTrack() = runTest {
+        val wmata = FakeWmata(this).apply {
+            railBody = """{"Trains":[
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Shady Grove","Group":"2","Min":"1"},
+                {"Line":"RD","DestinationCode":null,"DestinationName":"Pocket track","Group":"1","Min":"3"},
+                {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Group":"1","Min":"6"}]}"""
+        }
+
+        val east = TransitArrivals(wmata.api, FakeClock()).railArrivals(metroCenter, RailLine.RD, glenmont)
+
+        assertEquals(listOf(3, 6), assertIs<ArrivalsResult.Arrivals>(east).list.map { it.minutes })
     }
 
     @Test
@@ -258,10 +303,6 @@ class TransitArrivalsTest {
     }
 
     private companion object {
-        const val LINES = """{"Lines":[{"LineCode":"RD","StartStationCode":"A15","EndStationCode":"B11"}]}"""
-        const val PATH = """{"Path":[
-            {"StationCode":"A15","SeqNum":1},{"StationCode":"A14","SeqNum":2},{"StationCode":"A01","SeqNum":3},
-            {"StationCode":"B01","SeqNum":4},{"StationCode":"B11","SeqNum":5}]}"""
         const val RAIL = """{"Trains":[
             {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Min":"3","Group":"1"},
             {"Line":"RD","DestinationCode":"B08","DestinationName":"Silver Spring","Min":"7","Group":"1"},

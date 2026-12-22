@@ -43,31 +43,29 @@ class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.
 
     private val lock = Mutex()
     private val cache = mutableMapOf<WmataQuery, CacheEntry>()
-    private val lineOrder = mutableMapOf<String, List<String>>()
     private val inFlight = mutableMapOf<WmataQuery, Mutex>()
 
     suspend fun railArrivals(station: Station, line: RailLine, toward: Station): ArrivalsResult {
         val lineCode = line.name
-        val order = stationOrder(lineCode)
-        val here = order?.indexOfFirst { it in codesFor(station.code) } ?: -1
-        val there = order?.indexOfFirst { it in codesFor(toward.code) } ?: -1
+        val order = stationsAlong(line)
+        val here = order.indexOfFirst { it.code in codesFor(station.code) }
+        val there = order.indexOfFirst { it.code in codesFor(toward.code) }
         val problem = when {
-            order == null -> "Couldn't load line"
             here == -1 || there == -1 -> "Station not on this line"
             here == there -> "Pick a different destination"
             else -> null
         }
-        if (problem != null || order == null) return ArrivalsResult.Unavailable(problem.orEmpty())
+        if (problem != null) return ArrivalsResult.Unavailable(problem)
 
         // The API takes comma-separated codes: ask for both codes of a transfer station in one call.
-        val query = WmataQuery("/transit/arrivals/rail", mapOf("station" to codesFor(order[here]).joinToString(",")))
+        val query =
+            WmataQuery("/transit/arrivals/rail", mapOf("station" to codesFor(order[here].code).joinToString(",")))
         return when (val result = fetch(query, RailResponse.serializer())) {
             is Fetched.Failed -> ArrivalsResult.Unavailable(result.reason)
             is Fetched.Ok -> {
                 val towardEnd = there > here
                 val trains = trainsToward(result.value.trains.filter { it.line == lineCode }) { train ->
-                    val dest = order.indexOfFirst { it in codesFor(train.destinationCode) }
-                    dest != -1 && (if (towardEnd) dest > here else dest < here)
+                    destinationIndex(train, order)?.let { dest -> if (towardEnd) dest > here else dest < here }
                 }
                 result.toArrivals(trains.mapNotNull { it.toArrival() })
             }
@@ -75,13 +73,25 @@ class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.
     }
 
     /**
-     * Direction: a train whose destination lies past this station toward `toward` is going our way. Its
-     * `Group` (the platform track) then also takes in trains whose destination isn't on the line's path,
-     * such as ones ending early at a pocket track, because they leave from the same platform.
+     * Direction: a train whose destination lies past this station toward `toward` is going our way. [headsOurWay] is
+     * null for a train whose destination isn't on the line's path, such as one ending early at a pocket track. Its
+     * `Group` (the platform track) then decides, but only if every other train in that group goes our way: when both
+     * directions share a track, the group says nothing, and a wrong-way train must never be announced.
      */
-    private fun trainsToward(onLine: List<Train>, headsOurWay: (Train) -> Boolean): List<Train> {
-        val groups = onLine.filter(headsOurWay).map { it.group }.filter { it.isNotBlank() }.toSet()
-        return onLine.filter { headsOurWay(it) || it.group in groups }
+    private fun trainsToward(onLine: List<Train>, headsOurWay: (Train) -> Boolean?): List<Train> {
+        val byGroup = onLine.groupBy({ it.group }, headsOurWay)
+        return onLine.filter { train ->
+            headsOurWay(train) ?: byGroup.getValue(train.group).filterNotNull()
+                .let { known -> train.group.isNotBlank() && known.isNotEmpty() && known.all { it } }
+        }
+    }
+
+    /** Where on the line the train goes: by its code, or by its name when WMATA leaves the code out. */
+    private fun destinationIndex(train: Train, order: List<Station>): Int? {
+        val codes = codesFor(train.destinationCode)
+        val byCode = order.indexOfFirst { it.code in codes }
+        if (byCode != -1) return byCode
+        return order.indices.filter { isShortFor(train.destinationName, order[it].name) }.singleOrNull()
     }
 
     /**
@@ -193,7 +203,6 @@ class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.
     /**
      * When the API got this copy from WMATA, by this device's clock: its cache is shared by every device, so the copy
      * may already be a little old. The age comes from the server's own two times, so a wrong clock here doesn't matter.
-     * Lines and paths may be days old, which doesn't matter either: those count as fetched now.
      */
     private fun fetchedAt(headers: Headers, now: Instant): Instant {
         val fetched = headers[FETCHED_AT_HEADER]?.let(Instant::parseOrNull)
@@ -209,24 +218,6 @@ class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.
         null
     } catch (_: IllegalArgumentException) {
         null
-    }
-
-    // lineOrder is read and written under `lock`, but the loading in between is not: fetch() takes the
-    // same non-reentrant lock. Two concurrent first loads of one line may both fetch; the result is the same.
-    private suspend fun stationOrder(lineCode: String): List<String>? {
-        lock.withLock { lineOrder[lineCode] }?.let { return it }
-
-        val lines = fetch(WmataQuery("/transit/lines"), LinesResponse.serializer())
-        val line = (lines as? Fetched.Ok)?.value?.lines?.firstOrNull { it.lineCode == lineCode }
-        val order = line?.let { loadPath(it) }
-        if (order != null) lock.withLock { lineOrder[lineCode] = order }
-        return order
-    }
-
-    private suspend fun loadPath(line: LineInfo): List<String>? {
-        val query = WmataQuery("/transit/path", mapOf("from" to line.startStationCode, "to" to line.endStationCode))
-        val path = (fetch(query, PathResponse.serializer()) as? Fetched.Ok)?.value?.path
-        return path?.sortedBy { it.seqNum }?.map { it.stationCode }?.takeIf { it.isNotEmpty() }
     }
 
     private companion object {
@@ -304,23 +295,4 @@ private data class BusPrediction(
     @SerialName("DirectionText") val directionText: String = "",
     @SerialName("DirectionNum") val directionNum: String = "",
     @SerialName("Minutes") val minutes: Int? = null,
-)
-
-@Serializable
-private data class LinesResponse(@SerialName("Lines") val lines: List<LineInfo> = emptyList())
-
-@Serializable
-private data class LineInfo(
-    @SerialName("LineCode") val lineCode: String = "",
-    @SerialName("StartStationCode") val startStationCode: String = "",
-    @SerialName("EndStationCode") val endStationCode: String = "",
-)
-
-@Serializable
-private data class PathResponse(@SerialName("Path") val path: List<PathStation> = emptyList())
-
-@Serializable
-private data class PathStation(
-    @SerialName("StationCode") val stationCode: String = "",
-    @SerialName("SeqNum") val seqNum: Int = 0,
 )
