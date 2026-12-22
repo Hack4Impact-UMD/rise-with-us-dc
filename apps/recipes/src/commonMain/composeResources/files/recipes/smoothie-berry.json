@@ -55,9 +55,9 @@
   "steps": [
     {
       "instruction": "Put strawberries in blender cup",
-      "imageId": "STEP31",
+      "imageId": "STEP40",
       "action": {
-        "verb": "POUR_DRY",
+        "verb": "DROP_INTO_BLENDER",
         "inputs": {
           "FOOD": {
             "name": "Frozen strawberries",
@@ -65,7 +65,7 @@
           },
           "INTO": {
             "name": "Blender",
-            "imageId": "K56"
+            "imageId": "P31"
           }
         }
       },
@@ -84,9 +84,9 @@
     },
     {
       "instruction": "Put berries in blender cup",
-      "imageId": "STEP31",
+      "imageId": "STEP40",
       "action": {
-        "verb": "POUR_DRY",
+        "verb": "DROP_INTO_BLENDER",
         "inputs": {
           "FOOD": {
             "name": "Frozen berries",
@@ -94,7 +94,7 @@
           },
           "INTO": {
             "name": "Blender",
-            "imageId": "K56"
+            "imageId": "P32"
           }
         }
       },
@@ -113,9 +113,9 @@
     },
     {
       "instruction": "Scoop yogurt into blender cup",
-      "imageId": "STEP04",
+      "imageId": "STEP42",
       "action": {
-        "verb": "SCOOP",
+        "verb": "SCOOP_INTO_BLENDER",
         "inputs": {
           "FOOD": {
             "name": "Yogurt",
@@ -123,7 +123,7 @@
           },
           "INTO": {
             "name": "Blender",
-            "imageId": "K56"
+            "imageId": "P34"
           }
         }
       },
@@ -146,17 +146,17 @@
     },
     {
       "instruction": "Pour juice into blender cup",
-      "imageId": "STEP05",
+      "imageId": "STEP39",
       "action": {
-        "verb": "POUR",
+        "verb": "POUR_INTO_BLENDER",
         "inputs": {
           "FOOD": {
             "name": "Apple juice",
-            "imageId": "R38"
+            "imageId": "P38"
           },
           "INTO": {
             "name": "Blender",
-            "imageId": "K56"
+            "imageId": "P35"
           }
         }
       },

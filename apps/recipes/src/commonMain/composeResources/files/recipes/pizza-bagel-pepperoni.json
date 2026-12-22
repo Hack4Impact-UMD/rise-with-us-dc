@@ -55,16 +55,7 @@
   "steps": [
     {
       "instruction": "Cut bagel - be careful!",
-      "imageId": "STEP07",
-      "action": {
-        "verb": "CUT",
-        "inputs": {
-          "FOOD": {
-            "name": "Bagels",
-            "imageId": "R02"
-          }
-        }
-      },
+      "imageId": "STEP33",
       "ingredients": [
         {
           "name": "Bagels",
@@ -89,11 +80,11 @@
         "inputs": {
           "FOOD": {
             "name": "Pizza sauce",
-            "imageId": "R29"
+            "imageId": "P36"
           },
           "INTO": {
             "name": "Bagels",
-            "imageId": "D15"
+            "imageId": "P20"
           }
         }
       },
@@ -126,7 +117,7 @@
           },
           "ONTO": {
             "name": "Bagels",
-            "imageId": "D15"
+            "imageId": "P21"
           }
         }
       },
@@ -166,9 +157,9 @@
     },
     {
       "instruction": "Microwave for 1 minute - be careful, It will be HOT!",
-      "imageId": "STEP11",
+      "imageId": "STEP35",
       "action": {
-        "verb": "MICROWAVE",
+        "verb": "MICROWAVE_PUT_IN",
         "inputs": {
           "FOOD": {
             "name": "Bagels",

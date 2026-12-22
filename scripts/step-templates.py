@@ -53,7 +53,8 @@ ET.register_namespace("", NS)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STICKERS = os.environ.get("STICKERS_DIR", os.path.join(ROOT, "..", "rise-dc-wiki", "raw", "design", "stickers"))
 # Folders holding step tiles: the original set and the tiles added later (each with its own manifest).
-TILE_DIRS = [os.path.join(STICKERS, d) for d in ("15-step-actions", "19-step-actions-more", "23-step-actions-hand")]
+TILE_DIRS = [os.path.join(STICKERS, d) for d in ("15-step-actions", "19-step-actions-more", "23-step-actions-hand",
+                                                "26-cookbook-steps")]
 OUT = os.path.join(ROOT, "core/ui/src/commonMain/composeResources/files/step-templates")
 KT = os.path.join(ROOT, "core/ui/src/commonMain/kotlin/org/hack4impact/risedc/core/ui/components/StepTemplates.kt")
 
@@ -131,7 +132,8 @@ TEMPLATES = {
                  slots=[slot("food", 56, 56, 100)]),
     "MIX": dict(tile="STEP09", delete=["7"], split="8", slots=[slot("food", 84, 64, 84)]),
     "BLEND": dict(tile="STEP10", delete=["3.1"], split="3.2", slots=[slot("food", 88, 36, 80)]),
-    "MICROWAVE": dict(tile="STEP11", delete=[], split="3.4", slots=[slot("food", 66, 52, 84)]),
+    # The door shut: 4 is the glass, so the food is seen through it.
+    "MICROWAVE": dict(tile="STEP36", delete=["3"], split="4", slots=[slot("food", 62, 58, 86)]),
     "TOAST": dict(tile="STEP12", delete=["3.0", "3.1", "3.2", "3.3", "3.4", "3.5"], split="3.6",
                   slots=[slot("food", 80, 28, 80)]),
     "OPEN": dict(tile="STEP13", delete=["3"], split="4", slots=[slot("food", 72, 52, 108)]),
@@ -168,6 +170,23 @@ TEMPLATES = {
     # 23-step-actions-hand: peeling by hand. 2 is the fruit's floor shadow (the food sticker brings its own), 3 the
     # half-peeled banana, 4 the pull-down arrow.
     "PEEL_BY_HAND": dict(tile="STEP32", delete=["2", "3"], split="4", slots=[slot("food", 44, 28, 150)]),
+    # 26-cookbook-steps (each set's numbers are in that folder's TEMPLATES.md).
+    "MICROWAVE_PUT_IN": dict(tile="STEP35", delete=["5"], split="6", slots=[slot("food", 75, 72, 108)]),
+    "MICROWAVE_TAKE_OUT": dict(tile="STEP37", delete=["5"], split="6", slots=[slot("food", 85, 57, 88)]),
+    # The flat slice (P24) sits high in its own canvas, which leaves the gap above the open sandwich.
+    "PUT_TOP_SLICE": dict(tile="STEP38", delete=["3", "4"], split="5",
+                          slots=[slot("onto", 57, 44, 142), slot("food", 57, 26, 142)]),
+    # The front layer draws the blender's near rim over what falls in, so only P31 to P35 fit the into slot.
+    "POUR_INTO_BLENDER": dict(tile="STEP39", delete=["2", "3", "4"], split="5",
+                              slots=[slot("into", 72, 74, 112), tipped("food", 96, rotate=106, opening_at=(121, 73))],
+                              tint={"food": ["5"]}),
+    "DROP_INTO_BLENDER": dict(tile="STEP40", delete=["2", "3", "4"], split="5",
+                              slots=[slot("into", 72, 74, 112), tipped("food", 76, rotate=150, opening_at=(132, 94))],
+                              tint={"food": ["5"]}),
+    "ADD_TO_BLENDER": dict(tile="STEP41", delete=["2", "3", "4"], split="5",
+                           slots=[slot("into", 72, 74, 112), slot("food", 88, 26, 80)]),
+    "SCOOP_INTO_BLENDER": dict(tile="STEP42", delete=["2", "3", "4"], split="5",
+                               slots=[slot("into", 72, 74, 112), slot("food", 93, 26, 84)]),
 }
 
 # What a food sticker gives off in a tint layer, and where it comes out: [color] multiplies the tint layer (the
@@ -183,6 +202,7 @@ FOOD_LOOKS = {
     "347": dict(color="#efe4cc"),
     "348": dict(color="#f1ead8"),
     "R38": dict(color="#e8b33c"),  # apple juice
+    "P38": dict(color="#e8b33c", opening=(0.5, 0.155)),  # apple juice, opened
     "R39": dict(color="#f59a1c"),  # orange juice
     "K61": dict(color="#cfe8f5", opening=(0.4, 0.28)),  # hot water, from the mug
     "420": dict(color="#e0a020"),  # honey
@@ -236,6 +256,14 @@ PREVIEW = {
     "PUT_IN": {"food": "P04"},
     "POUR_DRY": {"food": "R18", "into": "K42"},
     "PEEL_BY_HAND": {"food": "P16"},
+    "MICROWAVE": {"food": "P23"},
+    "MICROWAVE_PUT_IN": {"food": "P22"},
+    "MICROWAVE_TAKE_OUT": {"food": "D16"},
+    "PUT_TOP_SLICE": {"food": "P24", "onto": "P25"},
+    "POUR_INTO_BLENDER": {"food": "P38", "into": "P35"},
+    "DROP_INTO_BLENDER": {"food": "R09", "into": "P31"},
+    "ADD_TO_BLENDER": {"food": "P39", "into": "P32"},
+    "SCOOP_INTO_BLENDER": {"food": "P05", "into": "P33"},
     "LID_OFF": {"food": "P15"},
 }
 
@@ -531,10 +559,11 @@ def build():
 
 
 def manifest_file(sticker_id):
-    manifests = [os.path.join(STICKERS, "manifest.csv")] + sorted(
+    # The folders' own first, as in copy-stickers.sh: a redrawn sticker replaces the one it corrects.
+    manifests = sorted(
         os.path.join(STICKERS, d, "manifest.csv") for d in os.listdir(STICKERS)
         if os.path.isfile(os.path.join(STICKERS, d, "manifest.csv"))
-    )
+    ) + [os.path.join(STICKERS, "manifest.csv")]
     for path in manifests:
         with open(path) as m:
             for line in m:

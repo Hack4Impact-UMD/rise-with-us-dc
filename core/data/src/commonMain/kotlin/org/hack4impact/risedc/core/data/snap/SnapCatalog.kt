@@ -8,6 +8,9 @@ internal object SnapCatalog {
     /** What Gemini returns for an imageId when no sticker fits. */
     const val NO_IMAGE = "NONE"
 
+    /** The verbs Gemini may pick. */
+    val VERBS: List<StepVerb> = StepVerb.entries.filterNot { it.cookbookOnly }
+
     /**
      * The sticker catalog as "id: name" lines, exported to functions/src/snap/catalog.generated.json by
      * SnapCatalogExportTest. It is the same on every call, so Gemini can cache it.
@@ -19,7 +22,7 @@ internal object SnapCatalog {
             appendSection("Ingredients", StickerCatalog.ingredients.values.map { it.id to it.name })
             appendSection("Utensils", StickerCatalog.utensils.values.map { it.id to it.name })
             appendLine("Step verbs (verb: what it shows; inputs). Use them only to pick step verbs.")
-            StepVerb.entries.forEach { verb ->
+            VERBS.forEach { verb ->
                 val shows = StickerCatalog.steps[verb.stickerId]?.name?.removePrefix("Step: ") ?: verb.name
                 appendLine("${verb.name}: $shows; ${verb.params.joinToString { it.name.lowercase() }}")
             }

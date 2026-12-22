@@ -3,7 +3,6 @@ package org.hack4impact.risedc.core.data.snap
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.hack4impact.risedc.core.data.model.MealType
-import org.hack4impact.risedc.core.data.model.StepVerb
 import org.hack4impact.risedc.core.data.model.StoreSection
 import java.io.File
 import kotlin.test.Test
@@ -22,7 +21,7 @@ class SnapCatalogExportTest {
             ExportedCatalog(
                 mealTypes = MealType.entries.map { it.name },
                 storeSections = StoreSection.entries.map { it.name },
-                stepVerbs = StepVerb.entries.map { it.name },
+                stepVerbs = SnapCatalog.VERBS.map { it.name },
                 stickerList = SnapCatalog.STICKER_LIST,
             ),
         ) + "\n"

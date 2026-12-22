@@ -115,7 +115,12 @@ enum class StepParam { FOOD, ONTO, INTO }
  * its template draws. A tool or appliance the tile already shows, such as the knife or the toaster, isn't an
  * input. Each has a template in core/ui (scripts/step-templates.py) with a slot per param.
  */
-enum class StepVerb(val stickerId: String, val params: List<StepParam>) {
+enum class StepVerb(
+    val stickerId: String,
+    val params: List<StepParam>,
+    /** Its picture only fits certain stickers (the flat bread slice, the open blender), so Snap can't use it. */
+    val cookbookOnly: Boolean = false,
+) {
     PUT_ON_PLATE("STEP01", listOf(StepParam.FOOD)),
     SPREAD("STEP02", listOf(StepParam.FOOD, StepParam.ONTO)),
     SQUEEZE("STEP03", listOf(StepParam.FOOD, StepParam.ONTO)),
@@ -126,7 +131,7 @@ enum class StepVerb(val stickerId: String, val params: List<StepParam>) {
     PEEL("STEP08", listOf(StepParam.FOOD)),
     MIX("STEP09", listOf(StepParam.FOOD)),
     BLEND("STEP10", listOf(StepParam.FOOD)),
-    MICROWAVE("STEP11", listOf(StepParam.FOOD)),
+    MICROWAVE("STEP36", listOf(StepParam.FOOD)),
     TOAST("STEP12", listOf(StepParam.FOOD)),
     OPEN("STEP13", listOf(StepParam.FOOD)),
     LID_OFF("STEP14", listOf(StepParam.FOOD)),
@@ -152,6 +157,19 @@ enum class StepVerb(val stickerId: String, val params: List<StepParam>) {
 
     /** Peeling fruit with the fingers, like a banana or an orange; [PEEL]'s picture shows a peeler. */
     PEEL_BY_HAND("STEP32", listOf(StepParam.FOOD)),
+
+    /** Food going into the open microwave; [MICROWAVE]'s picture has the door shut. */
+    MICROWAVE_PUT_IN("STEP35", listOf(StepParam.FOOD), cookbookOnly = true),
+    MICROWAVE_TAKE_OUT("STEP37", listOf(StepParam.FOOD), cookbookOnly = true),
+
+    /** The second bread slice going on an open sandwich. */
+    PUT_TOP_SLICE("STEP38", listOf(StepParam.FOOD, StepParam.ONTO), cookbookOnly = true),
+    POUR_INTO_BLENDER("STEP39", listOf(StepParam.FOOD, StepParam.INTO), cookbookOnly = true),
+
+    /** Loose pieces falling from their bag; [ADD_TO_BLENDER] is one whole item. */
+    DROP_INTO_BLENDER("STEP40", listOf(StepParam.FOOD, StepParam.INTO), cookbookOnly = true),
+    ADD_TO_BLENDER("STEP41", listOf(StepParam.FOOD, StepParam.INTO), cookbookOnly = true),
+    SCOOP_INTO_BLENDER("STEP42", listOf(StepParam.FOOD, StepParam.INTO), cookbookOnly = true),
 }
 
 @Serializable

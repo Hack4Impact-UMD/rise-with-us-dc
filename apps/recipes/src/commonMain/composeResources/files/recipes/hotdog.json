@@ -53,7 +53,7 @@
         "inputs": {
           "FOOD": {
             "name": "Hot dogs",
-            "imageId": "R08"
+            "imageId": "P40"
           }
         }
       },
@@ -72,7 +72,16 @@
     },
     {
       "instruction": "Microwave for 30 seconds - be careful, It will be HOT!",
-      "imageId": "SAFE03",
+      "imageId": "STEP35",
+      "action": {
+        "verb": "MICROWAVE_PUT_IN",
+        "inputs": {
+          "FOOD": {
+            "name": "Hot dogs",
+            "imageId": "P22"
+          }
+        }
+      },
       "ingredients": [
         {
           "name": "Hot dogs",

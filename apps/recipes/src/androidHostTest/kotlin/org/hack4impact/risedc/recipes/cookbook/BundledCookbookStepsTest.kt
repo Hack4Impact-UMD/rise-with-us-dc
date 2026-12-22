@@ -142,9 +142,24 @@ class BundledCookbookStepsTest {
     }
 
     @Test
-    fun onlyBlendingShowsAPlainActionTile() {
+    fun onlyBlendingAndTheBagelCutShowAPlainActionTile() {
         // The other tiles' own scenes hold a made-up food (a loaf being cut), which is wrong for the recipe's.
+        // STEP33 is drawn as a bagel.
         val plain = all.flatMap { r -> r.steps.filter { it.action == null }.mapNotNull { it.imageId } }
-        assertEquals(setOf("STEP10"), plain.filter { it.startsWith("STEP") }.toSet())
+        assertEquals(setOf("STEP10", "STEP33"), plain.filter { it.startsWith("STEP") }.toSet())
+    }
+
+    @Test
+    fun blenderAndTopSliceStepsUseTheStickersDrawnForThem() {
+        // Those tiles draw part of the blender over what's inside it, so any other sticker wouldn't line up.
+        val blenders = (31..35).map { "P$it" }
+        val openSandwiches = (25..27).map { "P$it" }
+        val used = all.flatMap { it.steps }.mapNotNull { it.action }.filter { it.verb?.cookbookOnly == true }
+        fun drawn(end: String, param: String) =
+            used.filter { it.verbName.endsWith(end) }.map { it.inputsByName.getValue(param).imageId }
+
+        assertEquals(emptyList(), drawn("_BLENDER", "INTO").filterNot { it in blenders })
+        assertEquals(emptyList(), drawn("TOP_SLICE", "ONTO").filterNot { it in openSandwiches })
+        assertEquals(setOf<String?>("P24"), drawn("TOP_SLICE", "FOOD").toSet())
     }
 }

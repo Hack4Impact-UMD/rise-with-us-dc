@@ -46,7 +46,8 @@ extra_ids="$(sed -E 's/#.*//; s/[[:space:]]//g' "$extra" | grep -v '^$' || true)
 ids="$(printf '%s\n%s\n%s\n' "$catalog_ids" "$snap_ids" "$extra_ids" | grep -v '^$' | sort -u)"
 
 shopt -s nullglob
-manifests=("$manifest" "$stickers"/*/manifest.csv)
+# The folders come first, so a redrawn sticker (25-tacos-redrawn) replaces the one it corrects, under the same id.
+manifests=("$stickers"/*/manifest.csv "$manifest")
 shopt -u nullglob
 
 tmp="$(mktemp -d)"

@@ -77,7 +77,7 @@
         "inputs": {
           "FOOD": {
             "name": "Taco shells",
-            "imageId": "R05"
+            "imageId": "P29"
           }
         }
       },
@@ -96,13 +96,13 @@
     },
     {
       "instruction": "Pour beans in a bowl and microwave for 1 minute",
-      "imageId": "STEP11",
+      "imageId": "STEP35",
       "action": {
-        "verb": "MICROWAVE",
+        "verb": "MICROWAVE_PUT_IN",
         "inputs": {
           "FOOD": {
-            "name": "Bowl",
-            "imageId": "K42"
+            "name": "Black beans",
+            "imageId": "P23"
           }
         }
       },

@@ -161,17 +161,17 @@
     },
     {
       "instruction": "Put the second piece of bread on top and enjoy!",
-      "imageId": "STEP18",
+      "imageId": "STEP38",
       "action": {
-        "verb": "PUT_ON_TOP",
+        "verb": "PUT_TOP_SLICE",
         "inputs": {
           "FOOD": {
             "name": "Bread",
-            "imageId": "P01"
+            "imageId": "P24"
           },
           "ONTO": {
             "name": "Bread",
-            "imageId": "P01"
+            "imageId": "P26"
           }
         }
       },
