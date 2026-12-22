@@ -6,8 +6,10 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -184,7 +186,6 @@ class TripSessionTest {
         val arrivals = TransitArrivals(KeyApi(HttpClient(engine), "https://api.test") { "token" })
         val session =
             TripSession(location, checkpoints, arrivals::forStep, { testScheduler.currentTime }, backgroundScope)
-        val metroCenter = Station("A01", "Metro Center", 38.898303, -77.028099)
         val forestGlen = Station("B09", "Forest Glen", 39.015413, -77.042953)
         // The planned train goes on to Glenmont, but any that reaches Forest Glen will do.
         val wait = TripStep.WaitRail(metroCenter, RailLine.RD, toward = Station("B11", "Glenmont"))
@@ -195,6 +196,62 @@ class TripSessionTest {
 
         assertEquals(Phase.WAIT, session.active.value?.progress?.phase)
         assertEquals("Forest Glen", session.active.value?.nextArrival?.destination)
+    }
+
+    private val metroCenter = Station("A01", "Metro Center", 38.898303, -77.028099)
+    private val unionStation = Station("B03", "Union Station", 38.897723, -77.006745)
+    private val railTrip = busTrip.copy(
+        steps = listOf(
+            TripStep.WaitRail(metroCenter, RailLine.RD, toward = Station("B11", "Glenmont")),
+            TripStep.RideRail(listOf(metroCenter, unionStation), unionStation),
+        ),
+    )
+
+    private fun ActiveTrip.view() = stepView(trip, progress, nextArrival)
+
+    @Test
+    fun theArrivingTrainIsNamedFromWaitThroughGetOn() = runTest {
+        val soon = Arrival("RD", "Silver Spring", 2, ArrivalStatus.MINUTES)
+        var next = soon
+        val session = TripSession(location, checkpoints, { _, _ ->
+            ArrivalsResult.Arrivals(listOf(next), Instant.fromEpochSeconds(0), stale = false)
+        }, { testScheduler.currentTime }, backgroundScope)
+        val seen = mutableListOf<Pair<String, String>>()
+        // Every state the screen could draw, so a name that flickers as the phase changes is caught.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.active.collect { active -> active?.view()?.let { seen += it.heading to it.line } }
+        }
+        session.start(railTrip, checkpoint = null)
+        runCurrent()
+        next = soon.copy(minutes = 0, status = ArrivalStatus.BOARDING)
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertEquals(
+            listOf(
+                "Wait for Train" to "Look for the Red Line train to Glenmont",
+                "Wait for Train" to "Look for the Red Line train to Silver Spring",
+                "Get On Train" to "Look for the Red Line train to Silver Spring",
+            ),
+            seen.distinct(),
+        )
+    }
+
+    @Test
+    fun aPracticeRunNamesThePlannedTrain() = runTest {
+        val session = session()
+        val seen = mutableSetOf<Pair<String, String>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.active.collect { active ->
+                active?.takeIf { it.nextArrival != null && it.progress.phase in listOf(Phase.WAIT, Phase.BOARD) }
+                    ?.view()?.let { seen += it.heading to it.line }
+            }
+        }
+        // The practice track starts from a walk.
+        val walk = TripStep.Walk(Maneuver.DEPART, 1, end = metroCenter.position)
+        session.startPractice(railTrip.copy(steps = listOf(walk) + railTrip.steps), speed = 1)
+        advanceTimeBy(300_000)
+        val line = "Look for the Red Line train to Glenmont"
+        assertEquals(setOf("Wait for Train" to line, "Get On Train" to line), seen)
     }
 
     private fun busTripTo(headsign: String?) =

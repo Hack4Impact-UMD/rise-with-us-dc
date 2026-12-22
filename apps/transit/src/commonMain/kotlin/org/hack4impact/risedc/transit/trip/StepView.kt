@@ -91,7 +91,10 @@ fun stepView(trip: Trip, progress: TripProgressState, nextArrival: Arrival? = nu
             progress.phase,
             "Train",
             StepIcon.TRAIN,
-            "Look for the ${step.line.displayName} train to ${step.toward.name}",
+            // The arriving train's own destination, which its sign shows: it may end somewhere other than the planned
+            // one and still reach the exit.
+            "Look for the ${step.line.displayName} train to " +
+                nextArrival?.destination.orEmpty().ifBlank { step.toward.name },
             LineTag.Rail(step.line),
             nextArrival,
         )
