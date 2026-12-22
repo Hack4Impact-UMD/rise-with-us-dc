@@ -140,4 +140,11 @@ class BundledCookbookStepsTest {
             }
         }
     }
+
+    @Test
+    fun onlyBlendingShowsAPlainActionTile() {
+        // The other tiles' own scenes hold a made-up food (a loaf being cut), which is wrong for the recipe's.
+        val plain = all.flatMap { r -> r.steps.filter { it.action == null }.mapNotNull { it.imageId } }
+        assertEquals(setOf("STEP10"), plain.filter { it.startsWith("STEP") }.toSet())
+    }
 }

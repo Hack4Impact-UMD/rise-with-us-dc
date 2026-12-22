@@ -48,6 +48,15 @@
     {
       "instruction": "Put hotdog on plate",
       "imageId": "STEP01",
+      "action": {
+        "verb": "PUT_ON_PLATE",
+        "inputs": {
+          "FOOD": {
+            "name": "Hot dogs",
+            "imageId": "R08"
+          }
+        }
+      },
       "ingredients": [
         {
           "name": "Hot dogs",

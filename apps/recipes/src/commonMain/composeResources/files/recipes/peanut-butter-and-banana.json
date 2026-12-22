@@ -74,6 +74,19 @@
     {
       "instruction": "Scoop peanut butter on plate",
       "imageId": "STEP04",
+      "action": {
+        "verb": "SCOOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Peanut butter",
+            "imageId": "479"
+          },
+          "INTO": {
+            "name": "Plate",
+            "imageId": "K41"
+          }
+        }
+      },
       "ingredients": [
         {
           "name": "Peanut butter",
