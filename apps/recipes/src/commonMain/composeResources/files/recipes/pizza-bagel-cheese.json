@@ -50,6 +50,15 @@
     {
       "instruction": "Cut bagel - be careful!",
       "imageId": "STEP07",
+      "action": {
+        "verb": "CUT",
+        "inputs": {
+          "FOOD": {
+            "name": "Bagels",
+            "imageId": "R02"
+          }
+        }
+      },
       "ingredients": [
         {
           "name": "Bagels",
@@ -69,6 +78,19 @@
     {
       "instruction": "Scoop pizza sauce on bagel",
       "imageId": "STEP04",
+      "action": {
+        "verb": "SCOOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Pizza sauce",
+            "imageId": "R29"
+          },
+          "INTO": {
+            "name": "Bagels",
+            "imageId": "D15"
+          }
+        }
+      },
       "ingredients": [
         {
           "name": "Pizza sauce",

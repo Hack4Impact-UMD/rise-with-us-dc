@@ -72,6 +72,15 @@
     {
       "instruction": "Put taco shells on plate",
       "imageId": "STEP01",
+      "action": {
+        "verb": "PUT_ON_PLATE",
+        "inputs": {
+          "FOOD": {
+            "name": "Taco shells",
+            "imageId": "R05"
+          }
+        }
+      },
       "ingredients": [
         {
           "name": "Taco shells",
@@ -88,6 +97,15 @@
     {
       "instruction": "Pour beans in a bowl and microwave for 1 minute",
       "imageId": "STEP11",
+      "action": {
+        "verb": "MICROWAVE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bowl",
+            "imageId": "K42"
+          }
+        }
+      },
       "ingredients": [
         {
           "name": "Black beans",
