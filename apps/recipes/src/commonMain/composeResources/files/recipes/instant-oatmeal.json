@@ -1,0 +1,130 @@
+{
+  "id": "bundled-instant-oatmeal",
+  "title": "Instant Oatmeal",
+  "mealTypes": [
+    "BREAKFAST"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D07",
+  "ingredients": [
+    {
+      "name": "Instant oatmeal",
+      "amount": "1 box",
+      "imageId": "R19",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Berries",
+      "amount": "1 box",
+      "imageId": "111",
+      "storeSection": "PRODUCE"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Hot water",
+      "imageId": "K61"
+    },
+    {
+      "name": "Bowl",
+      "imageId": "K42"
+    },
+    {
+      "name": "Spoon",
+      "imageId": "K45"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Rip open packets and pour into bowl",
+      "imageId": "STEP16",
+      "action": {
+        "verb": "RIP_OPEN",
+        "inputs": {
+          "FOOD": {
+            "name": "Instant oatmeal",
+            "imageId": "R19"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Instant oatmeal",
+          "imageId": "R19"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Bowl",
+          "imageId": "K42"
+        }
+      ]
+    },
+    {
+      "instruction": "Add hot water to bowl and mix",
+      "imageId": "STEP05",
+      "action": {
+        "verb": "POUR",
+        "inputs": {
+          "FOOD": {
+            "name": "Hot water",
+            "imageId": "K61"
+          },
+          "INTO": {
+            "name": "Bowl",
+            "imageId": "K42"
+          }
+        }
+      },
+      "utensils": [
+        {
+          "name": "Hot water",
+          "imageId": "K61"
+        },
+        {
+          "name": "Bowl",
+          "imageId": "K42"
+        },
+        {
+          "name": "Spoon",
+          "imageId": "K45"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    },
+    {
+      "instruction": "Add berries or toppings (optional)",
+      "imageId": "STEP18",
+      "action": {
+        "verb": "PUT_ON_TOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Berries",
+            "imageId": "P11"
+          },
+          "ONTO": {
+            "name": "Bowl",
+            "imageId": "D07"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Berries",
+          "imageId": "111"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Bowl",
+          "imageId": "K42"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

@@ -1,0 +1,117 @@
+{
+  "id": "bundled-peanut-butter-and-banana",
+  "title": "Peanut butter and Banana",
+  "mealTypes": [
+    "LUNCH",
+    "SNACK"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D19",
+  "ingredients": [
+    {
+      "name": "Bananas",
+      "amount": "1 bunch",
+      "imageId": "141",
+      "storeSection": "PRODUCE"
+    },
+    {
+      "name": "Peanut butter",
+      "amount": "1 jar",
+      "imageId": "479",
+      "storeSection": "PANTRY"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Spoon",
+      "imageId": "K45"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Peel banana",
+      "imageId": "STEP32",
+      "action": {
+        "verb": "PEEL_BY_HAND",
+        "inputs": {
+          "FOOD": {
+            "name": "Bananas",
+            "imageId": "P18"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bananas",
+          "imageId": "141"
+        }
+      ]
+    },
+    {
+      "instruction": "Open peanut butter",
+      "imageId": "STEP13",
+      "action": {
+        "verb": "OPEN",
+        "inputs": {
+          "FOOD": {
+            "name": "Peanut butter",
+            "imageId": "479"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Peanut butter",
+          "imageId": "479"
+        }
+      ]
+    },
+    {
+      "instruction": "Scoop peanut butter on plate",
+      "imageId": "STEP04",
+      "ingredients": [
+        {
+          "name": "Peanut butter",
+          "imageId": "479"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Spoon",
+          "imageId": "K45"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Dip banana in peanut butter",
+      "imageId": "D19",
+      "ingredients": [
+        {
+          "name": "Bananas",
+          "imageId": "141"
+        },
+        {
+          "name": "Peanut butter",
+          "imageId": "479"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

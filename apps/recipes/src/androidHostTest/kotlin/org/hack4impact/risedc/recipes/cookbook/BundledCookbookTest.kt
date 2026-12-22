@@ -8,6 +8,7 @@ import org.hack4impact.risedc.core.data.model.GroceryList
 import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
+import org.hack4impact.risedc.core.data.model.StepVerb
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.model.keyOf
 import org.hack4impact.risedc.core.data.network.RiseJson
@@ -18,8 +19,18 @@ import org.hack4impact.risedc.core.ui.components.StepTemplates
 import org.hack4impact.risedc.recipes.recipe.stepTemplate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+
+/**
+ * Transcribed but not shown (status DRAFT): the cookbook gives no time or setting for the toaster oven. When RISE
+ * gives them, add them to the recipe, set it to PUBLISHED and take it out of here.
+ */
+private val WAITING_ON_RISE = setOf("bundled-hot-sandwich-toasted-cheese", "bundled-quesadilla-cheese")
+
+/** The microwave safety badge: a microwave with no time on its clock. */
+private const val MICROWAVE_BADGE = "SAFE03"
 
 /** The recipe files that ship (composeResources/files/recipes). */
 class BundledCookbookTest {
@@ -53,7 +64,8 @@ class BundledCookbookTest {
         assertEquals(all.size, all.map { it.id }.toSet().size)
         for (recipe in all) {
             assertEquals(RecipeSource.COOKBOOK, recipe.source, recipe.id)
-            assertEquals(RecipeStatus.PUBLISHED, recipe.status, recipe.id)
+            val status = if (recipe.id in WAITING_ON_RISE) RecipeStatus.DRAFT else RecipeStatus.PUBLISHED
+            assertEquals(status, recipe.status, recipe.id)
         }
     }
 
@@ -68,12 +80,12 @@ class BundledCookbookTest {
                 val inputs = assertNotNull(action.inputsInOrder(), "${recipe.id} step $i is missing an input")
                 for ((_, item) in inputs) {
                     // The input names one of the recipe's items; its picture is that item's, an in-use one, or
-                    // the recipe's own dish (what is in the cup or bowl so far, for the toppings to go on).
+                    // a dish (what is in the cup or on the plate so far, for the toppings to go on).
                     val own = items.filter { it.first == item.name }.map { it.second }
                     assertTrue(own.isNotEmpty(), "${recipe.id} step $i: ${item.name} isn't the recipe's")
                     assertTrue(
-                        item.imageId in own || item.imageId in InUseStickers.ids || item.imageId == recipe.imageId,
-                        "${recipe.id} step $i: ${item.name}'s picture is neither its own, an in-use one nor the dish",
+                        item.imageId in own + InUseStickers.ids + StickerCatalog.dishes.keys,
+                        "${recipe.id} step $i: ${item.name}'s picture is neither its own, an in-use one nor a dish",
                     )
                 }
             }
@@ -85,6 +97,14 @@ class BundledCookbookTest {
         for (recipe in all) {
             assertTrue(recipe.ingredients.isNotEmpty(), "${recipe.id} has no ingredients")
             assertTrue(recipe.steps.isNotEmpty(), "${recipe.id} has no steps")
+            assertTrue(recipe.steps.all { it.instruction.isNotBlank() }, "${recipe.id} has a blank step")
+            assertTrue(recipe.mealTypes.isNotEmpty(), "${recipe.id} has no meal type")
+            assertTrue(recipe.minutes > 0 && recipe.servings > 0, recipe.id)
+            // Everything the checklist shows needs a picture and a name of its own.
+            val checklist = recipe.ingredients.map { it.name to it.imageId } +
+                recipe.utensils.map { it.name to it.imageId }
+            assertTrue(checklist.all { it.second != null }, "${recipe.id} has an item with no picture")
+            assertEquals(checklist.size, checklist.map { it.first }.toSet().size, "${recipe.id} has an item twice")
         }
     }
 
@@ -98,7 +118,12 @@ class BundledCookbookTest {
                 r.utensils.mapNotNull { it.imageId }.filterNot { it in StickerCatalog.utensils }
                     .forEach { add("${r.id} utensil $it") }
                 for (step in r.steps) {
-                    step.imageId?.let { if (it !in StickerCatalog.steps) add("${r.id} step $it") }
+                    val stepPicture = step.imageId
+                    val plain = (step.ingredients + step.utensils).map { it.imageId } + r.imageId + MICROWAVE_BADGE
+                    val fits = stepPicture in StickerCatalog.steps || (step.action == null && stepPicture in plain)
+                    // No picture at all is only for a recipe that isn't shown yet.
+                    val notDrawnYet = stepPicture == null && r.id in WAITING_ON_RISE
+                    if (!fits && !notDrawnYet) add("${r.id} step picture $stepPicture")
                     step.ingredients.mapNotNull { it.imageId }.filterNot { it in StickerCatalog.ingredients }
                         .forEach { add("${r.id} step ingredient $it") }
                     step.utensils.mapNotNull { it.imageId }.filterNot { it in StickerCatalog.utensils }
@@ -107,6 +132,30 @@ class BundledCookbookTest {
             }
         }
         assertTrue(missing.isEmpty(), "Not in StickerCatalog: $missing")
+    }
+
+    /** The cookbook's own warnings, and the ones it leaves out; the four original recipes are kept as they were. */
+    @Test
+    fun hotAndSharpStepsHaveTheirBadges() {
+        val hot = Regex("hot(?!dog)|microwave|toaster oven", RegexOption.IGNORE_CASE)
+        val sharp = Regex("\\bcut\\b", RegexOption.IGNORE_CASE)
+        for (recipe in all) {
+            for (step in recipe.steps) {
+                val expected = listOfNotNull(
+                    "HOT".takeIf { hot.containsMatchIn(step.instruction) },
+                    "SHARP".takeIf { sharp.containsMatchIn(step.instruction) },
+                )
+                assertTrue(step.safety.containsAll(expected), "${recipe.id}: ${step.instruction} needs $expected")
+                assertTrue(step.safety.all { it == "HOT" || it == "SHARP" }, "${recipe.id}: ${step.safety}")
+            }
+        }
+    }
+
+    /** The microwave tile has 1:00 on its clock, so a step with another time can't use it. */
+    @Test
+    fun theMicrowaveTileIsOnlyForOneMinute() {
+        val shown = all.flatMap { it.steps }.filter { it.imageId == StepVerb.MICROWAVE.stickerId }
+        assertTrue(shown.all { "1 minute" in it.instruction }, shown.map { it.instruction }.toString())
     }
 
     @Test
@@ -120,15 +169,17 @@ class BundledCookbookTest {
                         step.action?.inputsByName?.values.orEmpty().map { it.imageId }
                 }
         }
-        // Not filterNotNull: a bundled recipe has a picture for everything.
-        assertEquals(emptyList(), shown.filterNot { it in BundledStickers.ids }.distinct())
+        assertEquals(emptyList(), shown.filterNotNull().filterNot { it in BundledStickers.ids }.distinct())
     }
 
     @Test
     fun everyIngredientSectionMatchesItsSticker() {
         for (ingredient in all.flatMap { it.ingredients }) {
             val id = ingredient.imageId ?: continue
-            assertEquals(StickerCatalog.ingredients.getValue(id).storeSection, ingredient.storeSection, ingredient.name)
+            val section = StickerCatalog.ingredients.getValue(id).storeSection
+            // Some stickers have no section (Other): the recipe then says where the food is in the store.
+            if (section != StoreSection.OTHER) assertEquals(section, ingredient.storeSection, ingredient.name)
+            assertNotEquals(StoreSection.OTHER, ingredient.storeSection, ingredient.name)
         }
     }
 
@@ -212,10 +263,12 @@ class BundledCookbookTest {
     }
 
     @Test
-    fun everyBundledStepIsDrawnAsATemplate() {
+    fun everyStepWithAnActionIsDrawnAsATemplate() {
         for (recipe in all) {
             recipe.steps.forEachIndexed { i, step ->
-                assertNotNull(stepTemplate(step), "${recipe.id} step $i falls back to its plain picture")
+                if (step.action != null) {
+                    assertNotNull(stepTemplate(step), "${recipe.id} step $i falls back to its plain picture")
+                }
             }
         }
     }

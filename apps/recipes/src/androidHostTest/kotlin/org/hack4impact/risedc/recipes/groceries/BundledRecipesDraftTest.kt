@@ -33,14 +33,14 @@ class BundledRecipesDraftTest : MainDispatcherTest() {
     }
 
     @Test
-    fun allFourBundledMealsMakeADraftWhoseItemsTheSheetRecognises() = runTest {
+    fun everyBundledMealTogetherMakesADraftWhoseItemsTheSheetRecognises() = runTest {
         val start = RecipesRoute.GroceryDraft(recipeIds = CookbookTestFiles.recipes.map { it.id })
         val vm = GroceryDraftViewModel(start, lookup, GroceriesTestData.store(), clock, ids())
         val items = vm.state.first { !it.loading }.items
 
-        assertEquals(
-            listOf("Bread", "Jelly", "Yogurt", "Granola", "Berries", "Cereal", "Milk", "Crackers", "Cheese slices"),
-            items.map { it.name },
-        )
+        val ingredients = CookbookTestFiles.recipes.flatMap { it.ingredients }
+        assertEquals(ingredients.map { it.name }.distinct(), items.map { it.name })
+        items.forEach { vm.toggleInSheet(it.imageId!!) }
+        assertTrue(vm.state.value.sheetSelection.isEmpty())
     }
 }

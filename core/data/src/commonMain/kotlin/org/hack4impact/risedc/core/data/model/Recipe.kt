@@ -46,6 +46,7 @@ data class Utensil(val name: String, val imageId: String? = null)
 /**
  * [imageId] is the closest step-action sticker id, or null. It's the step's picture when [action] is null or
  * can't be drawn (an input without a bundled sticker), so set it to [StepVerb.stickerId] alongside an action.
+ * Where no tile fits, a cookbook step without an action may show the recipe's dish or one of the step's items.
  * [action] says what the step does as a call, such as spread(food = jelly, onto = bread), so the screen can
  * draw the recipe's own food in the action's picture.
  * [ingredients] and [utensils] are the recipe's items this step uses, with their names

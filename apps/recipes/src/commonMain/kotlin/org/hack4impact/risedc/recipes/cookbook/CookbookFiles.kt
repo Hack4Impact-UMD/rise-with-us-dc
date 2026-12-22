@@ -10,9 +10,13 @@ import org.hack4impact.risedc.recipes.resources.Res
  */
 internal val COOKBOOK_FILES = listOf(
     "toast-jelly",
+    "smoothie-strawberry-banana",
+    "smoothie-berry",
     "yogurt-parfait",
     "bowl-of-cereal",
+    "instant-oatmeal",
     "cheese-and-crackers",
+    "peanut-butter-and-banana",
 )
 
 /** The RISE cookbook's recipes, read from the app's resources. */
