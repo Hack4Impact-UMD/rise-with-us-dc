@@ -12,6 +12,7 @@ import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.network.RiseJson
+import org.hack4impact.risedc.core.data.recipes.RecipePreferencesStore
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.recipes.lookup
 import org.hack4impact.risedc.core.data.recipes.publishedMeals
@@ -83,6 +84,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     private val snap = FakeSnap()
     private val generated = GeneratedRecipes()
     private val store = RecipeStore(MapSettings(), RiseJson)
+    private val preferences = RecipePreferencesStore(MapSettings(), RiseJson)
     private val photo = byteArrayOf(1, 2, 3)
     private val otherPhoto = byteArrayOf(4, 5, 6)
 
@@ -90,7 +92,7 @@ class SnapViewModelTest : MainDispatcherTest() {
 
     private fun recipes(vararg ids: String) = SnapResult.Recipes(ids.map { snapRecipe(it) })
 
-    private fun viewModel(hasCamera: Boolean = true) = SnapViewModel(snap, generated, store, hasCamera)
+    private fun viewModel(hasCamera: Boolean = true) = SnapViewModel(snap, generated, store, preferences, hasCamera)
 
     /** A ViewModel showing the recipes [ids]. */
     private fun showing(vararg ids: String) = viewModel().also {
@@ -160,6 +162,28 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
+    fun turnedOffInSettingsItSaysSoAndSendsNothing() = runTest {
+        preferences.setSnapAndCook(false)
+        val vm = viewModel()
+        assertEquals(SnapState.Error(SnapError.TurnedOff), vm.state.first { it is SnapState.Error })
+        vm.onPhoto(photo)
+        assertTrue(snap.sent.isEmpty())
+        assertFalse(vm.back()) // leaves
+
+        preferences.setSnapAndCook(true)
+        assertEquals(SnapState.Ready, viewModel().state.value)
+    }
+
+    @Test
+    fun theSettingCantTurnOnABuildWithoutSnapAndCook() = runTest {
+        snap.available = false
+        preferences.setSnapAndCook(true)
+        assertEquals(SnapState.Error(SnapError.Off), viewModel().state.value)
+        preferences.setSnapAndCook(false)
+        assertEquals(SnapState.Error(SnapError.Off), viewModel().state.value)
+    }
+
+    @Test
     fun finalErrorsIgnorePhotosAndBackLeaves() {
         snap.available = false
         val off = viewModel()
@@ -184,13 +208,13 @@ class SnapViewModelTest : MainDispatcherTest() {
             override val isAvailable = true
             override suspend fun recipesFrom(photo: ByteArray): SnapResult = error("boom")
         }
-        val debug = SnapViewModel(broken, generated, store, hasCamera = true, debugLog = SnapDebugLog())
+        val debug = SnapViewModel(broken, generated, store, preferences, hasCamera = true, debugLog = SnapDebugLog())
         debug.onPhoto(photo)
         val shown = assertIs<SnapState.Error>(debug.state.value)
         assertEquals(SnapError.Broken, shown.error)
         assertTrue("boom" in shown.details.orEmpty())
 
-        val release = SnapViewModel(broken, generated, store, hasCamera = true)
+        val release = SnapViewModel(broken, generated, store, preferences, hasCamera = true)
         release.onPhoto(photo)
         assertEquals(SnapState.Error(SnapError.Broken), release.state.value)
     }

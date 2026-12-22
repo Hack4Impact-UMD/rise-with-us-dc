@@ -31,6 +31,9 @@ enum class SnapError(val action: Action) {
 
     /** Snap & Cook is switched off (no key, or no confirmed safety policy). */
     Off(Action.GoToRecipes),
+
+    /** Turned off on this device, in Settings. */
+    TurnedOff(Action.GoToRecipes),
     NoCamera(Action.GoToRecipes),
 
     /** The camera didn't open, or its photo couldn't be read. */

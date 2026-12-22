@@ -43,6 +43,7 @@ import org.hack4impact.risedc.recipes.resources.snap_err_no_recipe
 import org.hack4impact.risedc.recipes.resources.snap_err_off
 import org.hack4impact.risedc.recipes.resources.snap_err_offline
 import org.hack4impact.risedc.recipes.resources.snap_err_slow
+import org.hack4impact.risedc.recipes.resources.snap_err_turned_off
 import org.hack4impact.risedc.recipes.resources.snap_go_recipes
 import org.hack4impact.risedc.recipes.resources.snap_heading
 import org.hack4impact.risedc.recipes.resources.snap_pick
@@ -176,6 +177,7 @@ private val SnapError.message: StringResource
         SnapError.Broken -> Res.string.snap_err_broken
         SnapError.DailyLimit -> Res.string.snap_err_limit
         SnapError.Off -> Res.string.snap_err_off
+        SnapError.TurnedOff -> Res.string.snap_err_turned_off
         SnapError.NoCamera -> Res.string.snap_err_no_camera
         SnapError.CameraFailed -> Res.string.snap_err_camera
     }

@@ -24,6 +24,7 @@ import org.hack4impact.risedc.recipes.groceries.ShoppingListViewModel
 import org.hack4impact.risedc.recipes.library.LibraryViewModel
 import org.hack4impact.risedc.recipes.navigation.RecipesNavHost
 import org.hack4impact.risedc.recipes.recipe.RecipeViewModel
+import org.hack4impact.risedc.recipes.settings.SettingsViewModel
 import org.hack4impact.risedc.recipes.snap.FakeSnapAndCook
 import org.hack4impact.risedc.recipes.snap.GeneratedRecipes
 import org.hack4impact.risedc.recipes.snap.SnapViewModel
@@ -78,7 +79,8 @@ fun recipesModule(debugBuild: Boolean, useKeyApi: Boolean) = module {
     } else if (debugBuild) {
         single<SnapAndCook> { FakeSnapAndCook() }
     }
-    viewModel { (hasCamera: Boolean) -> SnapViewModel(get(), get(), get(), hasCamera, debugLog = getOrNull()) }
+    viewModel { (hasCamera: Boolean) -> SnapViewModel(get(), get(), get(), get(), hasCamera, debugLog = getOrNull()) }
+    viewModel { SettingsViewModel(get(), get()) }
 }
 
 /**

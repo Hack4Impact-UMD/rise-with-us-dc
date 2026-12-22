@@ -13,7 +13,7 @@ internal inline fun NavBackStackEntry.ifResumed(block: () -> Unit) {
 /** A screen's Back: pops [entry], through [ifResumed], so a double tap can't pop twice. */
 internal fun NavController.backFrom(entry: NavBackStackEntry): () -> Unit = { entry.ifResumed { popBackStack() } }
 
-/** The nav bar for a graph's screens, with [selected] highlighted. */
-internal fun NavController.navBarFor(selected: RecipesTab): @Composable () -> Unit = {
+/** The nav bar for a graph's screens, with [selected] highlighted (null: none, as on Settings). */
+internal fun NavController.navBarFor(selected: RecipesTab?): @Composable () -> Unit = {
     RecipesNavBar(selected = selected, onTab = ::onRecipesTab)
 }

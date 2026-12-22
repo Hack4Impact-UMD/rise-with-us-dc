@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeStatus
+import org.hack4impact.risedc.core.data.recipes.RecipePreferencesStore
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.snap.FailureReason
 import org.hack4impact.risedc.core.data.snap.SnapAndCook
@@ -54,6 +55,7 @@ class SnapViewModel(
     private val snap: SnapAndCook,
     private val generated: GeneratedRecipes,
     private val store: RecipeStore,
+    preferences: RecipePreferencesStore,
     hasCamera: Boolean,
     private val debugLog: SnapDebugLog? = null,
 ) : ViewModel() {
@@ -82,6 +84,12 @@ class SnapViewModel(
     private var saving = false
 
     init {
+        // Read once: Settings opens only from Home, which closes Snap. A build without Snap & Cook keeps saying so.
+        viewModelScope.launch {
+            if (snap.isAvailable && !preferences.getPreferences().snapAndCook) {
+                _state.value = SnapState.Error(SnapError.TurnedOff)
+            }
+        }
         // Finish on one of this session's recipes marks it finished while Snap waits underneath.
         viewModelScope.launch { generated.entries.collect { askToSaveIfFinished() } }
     }

@@ -67,9 +67,12 @@ data class RecipeStep(
 @Serializable
 data class CookingProgress(val recipeId: String, val stepIndex: Int = 0, val updatedAtMillis: Long = 0L)
 
-/** Saved recipe experience preferences. */
+/**
+ * The Recipes settings saved on this device. [snapAndCook] only turns Snap & Cook off: it can't turn it on in a build
+ * where it isn't available (`SnapAndCook.isAvailable`).
+ */
 @Serializable
-data class CookingPreferences(val readStepsAloud: Boolean = true)
+data class CookingPreferences(val readStepsAloud: Boolean = true, val snapAndCook: Boolean = true)
 
 /** An ingredient or utensil used in a step: its on-screen name and its sticker id, or null. */
 @Serializable
