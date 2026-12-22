@@ -101,8 +101,6 @@ class TransitArrivalsTest {
             listOf(
                 Arrival("RD", "Glenmont", 0, ArrivalStatus.BOARDING),
                 Arrival("RD", "Glenmont", 3, ArrivalStatus.MINUTES),
-                // Ends early, but still our way.
-                Arrival("RD", "Silver Spring", 7, ArrivalStatus.MINUTES),
             ),
             result.list,
         )
@@ -136,33 +134,29 @@ class TransitArrivalsTest {
     }
 
     @Test
-    fun trainsBothWaysOnOneTrackAreNotGuessedFromTheGroup() = runTest {
-        val wmata = FakeWmata(this).apply {
-            railBody = """{"Trains":[
-                {"Line":"RD","DestinationCode":null,"DestinationName":"Shady Grove","Group":"2","Min":"1"},
-                {"Line":"RD","DestinationCode":null,"DestinationName":"Pocket track","Group":"2","Min":"3"},
-                {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Group":"2","Min":"6"}]}"""
-        }
-        val arrivals = TransitArrivals(wmata.api, FakeClock())
+    fun aTrainMustGoAsFarAsTheExit() = runTest {
+        val arrivals = TransitArrivals(FakeWmata(this).api, FakeClock())
+        suspend fun to(code: String) = assertIs<ArrivalsResult.Arrivals>(
+            arrivals.railArrivals(metroCenter, RailLine.RD, Station(code, "")),
+        ).list.map { it.destination }
 
-        val east = assertIs<ArrivalsResult.Arrivals>(arrivals.railArrivals(metroCenter, RailLine.RD, glenmont))
-
-        // The pocket track isn't a station, and its platform is used both ways.
-        assertEquals(listOf("Glenmont"), east.list.map { it.destination })
+        // The fixture's Silver Spring (B08) train is in 7 minutes. Takoma is before it, Forest Glen after.
+        assertEquals(listOf("Glenmont", "Glenmont", "Silver Spring"), to("B07"))
+        assertEquals(listOf("Glenmont", "Glenmont", "Silver Spring"), to("B08"))
+        assertEquals(listOf("Glenmont", "Glenmont"), to("B09"))
     }
 
     @Test
-    fun aTrainToAnUnknownPlaceFollowsItsTrack() = runTest {
+    fun aTrainToAnUnknownPlaceIsNotAnnounced() = runTest {
         val wmata = FakeWmata(this).apply {
             railBody = """{"Trains":[
-                {"Line":"RD","DestinationCode":null,"DestinationName":"Shady Grove","Group":"2","Min":"1"},
                 {"Line":"RD","DestinationCode":null,"DestinationName":"Pocket track","Group":"1","Min":"3"},
                 {"Line":"RD","DestinationCode":"B11","DestinationName":"Glenmont","Group":"1","Min":"6"}]}"""
         }
 
         val east = TransitArrivals(wmata.api, FakeClock()).railArrivals(metroCenter, RailLine.RD, glenmont)
 
-        assertEquals(listOf(3, 6), assertIs<ArrivalsResult.Arrivals>(east).list.map { it.minutes })
+        assertEquals(listOf(6), assertIs<ArrivalsResult.Arrivals>(east).list.map { it.minutes })
     }
 
     @Test
