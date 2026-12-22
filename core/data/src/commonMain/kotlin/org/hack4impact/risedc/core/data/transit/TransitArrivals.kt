@@ -90,9 +90,18 @@ class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.
         return indexOfFirst { it.code in codes }
     }
 
-    /** Where on the line the train goes: by its code, or by its name when WMATA leaves the code out. */
-    private fun destinationOf(train: Train, stations: List<Station>): Station? =
-        stations.getOrNull(stations.placeOf(train.destinationCode)) ?: stationNamed(train.destinationName, stations)
+    /**
+     * Where on the line the train goes: by its code, or by its name when WMATA leaves the code out. Null for a code
+     * of a station that isn't on the line: its name could be short for one that is.
+     */
+    private fun destinationOf(train: Train, stations: List<Station>): Station? {
+        val place = stations.placeOf(train.destinationCode)
+        return when {
+            place != -1 -> stations[place]
+            BundledStations.all.any { it.code == train.destinationCode } -> null
+            else -> stationNamed(train.destinationName, stations)
+        }
+    }
 
     /**
      * Upcoming buses for [route] at [stop] heading for [headsign], the timetable's name for where the bus goes

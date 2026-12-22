@@ -147,6 +147,19 @@ class TransitArrivalsTest {
     }
 
     @Test
+    fun aTrainToAStationOffTheLineIsNotReadByItsName() = runTest {
+        // Columbia Heights (E04) isn't on Blue, but its short name also fits Capitol Heights (G01), which is.
+        val wmata = FakeWmata(this).apply {
+            railBody = """{"Trains":[
+                {"Line":"BL","DestinationCode":"E04","DestinationName":"Col Heights","Group":"1","Min":"3"},
+                {"Line":"BL","DestinationCode":"G05","DestinationName":"Largo","Group":"1","Min":"6"}]}"""
+        }
+        val result = TransitArrivals(wmata.api, FakeClock()).railArrivals(metroCenter, RailLine.BL, Station("G01", ""))
+
+        assertEquals(listOf(6), assertIs<ArrivalsResult.Arrivals>(result).list.map { it.minutes })
+    }
+
+    @Test
     fun aTrainToAnUnknownPlaceIsNotAnnounced() = runTest {
         val wmata = FakeWmata(this).apply {
             railBody = """{"Trains":[

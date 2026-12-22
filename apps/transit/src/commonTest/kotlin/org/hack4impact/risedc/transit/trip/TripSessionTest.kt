@@ -237,6 +237,40 @@ class TripSessionTest {
     }
 
     @Test
+    fun getOnKeepsTheTrainsNameUntilAnotherIsArriving() = runTest {
+        val boarding = Arrival("RD", "Silver Spring", 0, ArrivalStatus.BOARDING)
+        var next: Arrival? = boarding
+        val session = TripSession(location, checkpoints, { _, _ ->
+            next?.let { ArrivalsResult.Arrivals(listOf(it), Instant.fromEpochSeconds(0), stale = false) }
+        }, { testScheduler.currentTime }, backgroundScope)
+        fun shown() = session.active.value!!.view().let { Triple(it.heading, it.line, it.caption) }
+        fun refresh(to: Arrival?) {
+            next = to
+            advanceTimeBy(31_000)
+            runCurrent()
+        }
+        val silverSpring = "Look for the Red Line train to Silver Spring"
+        session.start(railTrip, checkpoint = null)
+        runCurrent()
+        assertEquals(Triple("Get On Train", silverSpring, "Boarding now"), shown())
+
+        // A later train, no answer, and the app leaving the screen and coming back.
+        refresh(Arrival("RD", "Glenmont", 8, ArrivalStatus.MINUTES))
+        assertEquals(Triple("Get On Train", silverSpring, null), shown())
+        refresh(null)
+        assertEquals(Triple("Get On Train", silverSpring, null), shown())
+        session.setInForeground(false)
+        runCurrent()
+        session.setInForeground(true)
+        runCurrent()
+        assertEquals(Triple("Get On Train", silverSpring, null), shown())
+
+        refresh(Arrival("RD", "Glenmont", 0, ArrivalStatus.ARRIVING))
+        val glenmont = "Look for the Red Line train to Glenmont"
+        assertEquals(Triple("Get On Train", glenmont, "Arriving now"), shown())
+    }
+
+    @Test
     fun aPracticeRunNamesThePlannedTrain() = runTest {
         val session = session()
         val seen = mutableSetOf<Pair<String, String>>()

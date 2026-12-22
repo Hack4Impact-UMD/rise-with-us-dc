@@ -211,13 +211,13 @@ class TripSession(
     private suspend fun followArrivals() {
         combine(mutableActive.map { it?.waitingAt() }, inForeground) { index, visible -> index?.takeIf { visible } }
             .distinctUntilChanged().collectLatest { index ->
-                mutableActive.update { it?.copy(nextArrival = null) }
+                mutableActive.update { it?.withArrival(null) }
                 val steps = mutableActive.value?.trip?.steps.orEmpty()
                 val step = index?.let(steps::getOrNull) ?: return@collectLatest
                 while (true) {
                     val result = arrivalsOrNull(step, steps.getOrNull(index + 1)) as? ArrivalsResult.Arrivals
                     val next = result?.list?.firstOrNull()
-                    mutableActive.update { it?.copy(nextArrival = next) }
+                    mutableActive.update { it?.withArrival(next) }
                     // A stale answer can still show its minutes, but it doesn't move the step on.
                     if (next != null && !result.stale && next.isArriving(step)) {
                         handle(TripEvent.Arrivals(index, arriving = true))
@@ -267,6 +267,17 @@ class TripSession(
 // Waits with live arrivals: not another agency's (WaitOther), which WMATA doesn't know.
 private fun ActiveTrip.waitingAt() = progress.stepIndex.takeIf {
     (progress.phase == Phase.WAIT || progress.phase == Phase.BOARD) && trip.steps[it] !is TripStep.WaitOther
+}
+
+/**
+ * With [next] as the soonest arrival. On Get on, the bus or train the person was told to get on stays named until
+ * another one is arriving: a later one, or none, would send them looking for the wrong sign. It's no longer said to
+ * be arriving, since that isn't known.
+ */
+private fun ActiveTrip.withArrival(next: Arrival?): ActiveTrip {
+    val boarding = nextArrival.takeIf { progress.phase == Phase.BOARD }
+    val arriving = next != null && next.status != ArrivalStatus.MINUTES
+    return copy(nextArrival = if (arriving || boarding == null) next else boarding.copy(status = ArrivalStatus.MINUTES))
 }
 
 private fun ActiveTrip.practiceArrival() = when (progress.phase) {
