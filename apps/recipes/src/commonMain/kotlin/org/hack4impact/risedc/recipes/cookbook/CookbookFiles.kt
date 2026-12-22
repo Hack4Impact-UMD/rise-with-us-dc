@@ -20,6 +20,11 @@ internal val COOKBOOK_FILES = listOf(
     "sandwich-veggie-cheese",
     "sandwich-meat-cheese",
     "sandwich-peanut-butter-jelly",
+    "tacos-black-bean-and-veggies",
+    "hotdog",
+    "pizza-bagel-cheese",
+    "pizza-bagel-pepperoni",
+    "pizza-bagel-veggie",
 )
 
 /** The RISE cookbook's recipes, read from the app's resources. */
