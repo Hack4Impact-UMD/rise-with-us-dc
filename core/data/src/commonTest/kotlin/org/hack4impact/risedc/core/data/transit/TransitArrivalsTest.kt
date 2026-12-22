@@ -159,6 +159,82 @@ class TransitArrivalsTest {
         assertEquals(listOf(6), assertIs<ArrivalsResult.Arrivals>(east).list.map { it.minutes })
     }
 
+    /** The destinations announced from [from] to [to], when WMATA lists [trains] (destination code to name). */
+    private suspend fun TestScope.announced(
+        line: RailLine,
+        from: String,
+        to: String,
+        vararg trains: Pair<String?, String>,
+    ): List<String> {
+        val wmata = FakeWmata(this).apply {
+            railBody = trains.joinToString(",", """{"Trains":[""", "]}") { (code, name) ->
+                val quoted = code?.let { "\"$it\"" }
+                """{"Line":"${line.name}","DestinationCode":$quoted,"DestinationName":"$name","Min":"4"}"""
+            }
+        }
+        val result = TransitArrivals(wmata.api, FakeClock()).railArrivals(Station(from, ""), line, Station(to, ""))
+        return assertIs<ArrivalsResult.Arrivals>(result).list.map { it.destination }
+    }
+
+    private val greenbelt = "E10" to "Greenbelt"
+    private val mtVernon = "E01" to "Mt Vern Sq"
+    private val huntington = "C15" to "Huntington"
+    private val largo = "G05" to "Largo"
+    private val newCarrollton = "D13" to "NewCrlton"
+    private val ashburn = "N12" to "Ashburn"
+
+    @Test
+    fun yellowTrainsGoOnToGreenbelt() = runTest {
+        val all = arrayOf(greenbelt, mtVernon, huntington)
+        val mtVernonName = "Mt Vernon Sq 7th St-Convention Center"
+
+        assertEquals(listOf("Greenbelt"), announced(RailLine.YL, "E06", "E08", *all))
+        assertEquals(listOf("Greenbelt"), announced(RailLine.YL, "B06", "E08", *all))
+        assertEquals(listOf("Greenbelt", mtVernonName), announced(RailLine.YL, "C07", "F01", *all))
+        // Southbound, a train ending at Mt Vernon Sq still gets to Fort Totten, but not to Archives.
+        assertEquals(listOf(mtVernonName, "Huntington"), announced(RailLine.YL, "E08", "E06", *all))
+        assertEquals(listOf("Huntington"), announced(RailLine.YL, "E08", "F02", *all))
+    }
+
+    @Test
+    fun silverTrainsReachOnlyTheirOwnBranch() = runTest {
+        val all = arrayOf(newCarrollton, largo, ashburn)
+
+        assertEquals(listOf("New Carrollton", "Downtown Largo"), announced(RailLine.SV, "C05", "C01", *all))
+        assertEquals(listOf("New Carrollton", "Downtown Largo"), announced(RailLine.SV, "C05", "D08", *all))
+        assertEquals(listOf("New Carrollton"), announced(RailLine.SV, "C05", "D11", *all))
+        assertEquals(listOf("Downtown Largo"), announced(RailLine.SV, "C05", "G03", *all))
+        for (from in listOf("D13", "G05", "D11", "G03")) {
+            assertEquals(listOf("Ashburn"), announced(RailLine.SV, from, "C05", *all), from)
+        }
+    }
+
+    @Test
+    fun noSilverTrainRunsBetweenTheBranches() = runTest {
+        val wmata = FakeWmata(this)
+        val arrivals = TransitArrivals(wmata.api, FakeClock())
+
+        assertEquals(
+            ArrivalsResult.Unavailable("Station not on this line"),
+            arrivals.railArrivals(Station("G01", ""), RailLine.SV, Station("D09", "")),
+        )
+        assertTrue(wmata.predictionUrls.isEmpty())
+    }
+
+    @Test
+    fun shortenedNamesWithoutCodesAreAnnouncedInFull() = runTest {
+        val silver = arrayOf(null to "NewCrlton", null to "Largo", null to "No Passenger")
+
+        assertEquals(listOf("New Carrollton"), announced(RailLine.SV, "C05", "D11", *silver))
+        assertEquals(listOf("Downtown Largo"), announced(RailLine.SV, "C05", "G03", *silver))
+        assertEquals(
+            listOf("Mt Vernon Sq 7th St-Convention Center"),
+            announced(RailLine.YL, "C07", "F01", null to "MtVern Sq", null to "Train"),
+        )
+        assertEquals(listOf("Silver Spring"), announced(RailLine.RD, "A01", "B07", null to "SilvrSpg"))
+        assertEquals(emptyList(), announced(RailLine.RD, "A01", "B09", null to "SilvrSpg"))
+    }
+
     @Test
     fun railSameOriginAndDestination() = runTest {
         val arrivals = TransitArrivals(FakeWmata(this).api, FakeClock())
