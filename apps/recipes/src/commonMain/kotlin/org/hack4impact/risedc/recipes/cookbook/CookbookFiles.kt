@@ -6,7 +6,7 @@ import org.hack4impact.risedc.recipes.resources.Res
 
 /**
  * The bundled recipes' files (composeResources/files/recipes/<name>.json), in the order the cookbook's table of
- * contents has them. A recipe file not listed here isn't shown (a test catches it): resources can't be listed at runtime.
+ * contents has them. Resources can't be listed at runtime, so a file missing here isn't shown (a test catches it).
  */
 internal val COOKBOOK_FILES = listOf(
     "toast-jelly",
