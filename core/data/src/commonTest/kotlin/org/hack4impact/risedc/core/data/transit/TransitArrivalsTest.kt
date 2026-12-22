@@ -131,15 +131,24 @@ class TransitArrivalsTest {
     }
 
     @Test
-    fun busFiltersRouteAndDirection() = runTest {
+    fun busFiltersRouteAndDestination() = runTest {
         val arrivals = TransitArrivals(FakeWmata(this).api, FakeClock())
 
         val both = assertIs<ArrivalsResult.Arrivals>(arrivals.busArrivals(stop, "c51"))
-        val one = assertIs<ArrivalsResult.Arrivals>(arrivals.busArrivals(stop, "C51", directionNum = "0"))
+        val one = assertIs<ArrivalsResult.Arrivals>(arrivals.busArrivals(stop, "C51", headsign = "Ivy City"))
 
         assertEquals(listOf(0, 4, 12), both.list.map { it.minutes })
         assertEquals(ArrivalStatus.ARRIVING, both.list.first().status)
-        assertEquals(listOf("East", "East"), one.list.map { it.destination })
+        assertEquals(listOf("East to Ivy City", "East to Ivy City"), one.list.map { it.destination })
+    }
+
+    @Test
+    fun busesBothWaysToTheSamePlaceCantBeToldApart() = runTest {
+        val wmata = FakeWmata(this).apply { busBody = BUS.replace("West to Tenleytown", "East to Ivy City") }
+
+        val result = TransitArrivals(wmata.api, FakeClock()).busArrivals(stop, "C51", headsign = "Ivy City")
+
+        assertEquals(emptyList(), assertIs<ArrivalsResult.Arrivals>(result).list)
     }
 
     @Test
@@ -262,10 +271,10 @@ class TransitArrivalsTest {
             {"Line":"No","DestinationCode":null,"DestinationName":"No Passenger","Min":"5","Group":"1"},
             {"Line":"BL","DestinationCode":"G05","DestinationName":"Downtown Largo","Min":"1","Group":"1"}]}"""
         const val BUS = """{"Predictions":[
-            {"RouteID":"C51","DirectionText":"East","DirectionNum":"0","Minutes":12},
-            {"RouteID":"C51","DirectionText":"West","DirectionNum":"1","Minutes":0},
-            {"RouteID":"C51","DirectionText":"East","DirectionNum":"0","Minutes":4},
+            {"RouteID":"C51","DirectionText":"East to Ivy City","DirectionNum":"0","Minutes":12},
+            {"RouteID":"C51","DirectionText":"West to Tenleytown","DirectionNum":"1","Minutes":0},
+            {"RouteID":"C51","DirectionText":"East to Ivy City","DirectionNum":"0","Minutes":4},
             {"RouteID":"D20","DirectionText":"North","DirectionNum":"0","Minutes":2},
-            {"RouteID":"C51","DirectionText":"East","DirectionNum":"0"}]}"""
+            {"RouteID":"C51","DirectionText":"East to Ivy City","DirectionNum":"0"}]}"""
     }
 }

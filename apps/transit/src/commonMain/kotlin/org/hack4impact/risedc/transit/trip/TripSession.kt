@@ -281,8 +281,12 @@ private fun ActiveTrip.checkpoint() =
 private fun Arrival.isArriving(step: TripStep) =
     status != ArrivalStatus.MINUTES || (step is TripStep.WaitBus && minutes <= 1)
 
+/**
+ * Live arrivals for a wait step. A bus wait that doesn't know where its bus is heading (a trip saved before that was
+ * recorded) gets none, since the next bus could be going the other way: it moves on when the ride starts instead.
+ */
 suspend fun TransitArrivals.forStep(step: TripStep): ArrivalsResult? = when (step) {
-    is TripStep.WaitBus -> busArrivals(step.stop, step.route)
+    is TripStep.WaitBus -> step.headsign?.let { busArrivals(step.stop, step.route, it) }
     is TripStep.WaitRail -> railArrivals(step.station, step.line, step.toward)
     else -> null
 }

@@ -85,17 +85,17 @@ class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.
     }
 
     /**
-     * Upcoming buses for [route] at [stop]. Pass [directionNum] (WMATA's `DirectionNum`, "0" or "1") to keep
-     * only one direction; with null, both directions of the route are returned.
+     * Upcoming buses for [route] at [stop] heading for [headsign], the timetable's name for where the bus goes
+     * ([sameDestination]). With null, both directions of the route are returned: never announce one of those.
      */
-    suspend fun busArrivals(stop: BusStop, route: String, directionNum: String? = null): ArrivalsResult {
+    suspend fun busArrivals(stop: BusStop, route: String, headsign: String? = null): ArrivalsResult {
         val query = WmataQuery("/transit/arrivals/bus", mapOf("stop" to stop.id))
         return when (val result = fetch(query, BusResponse.serializer())) {
             is Fetched.Failed -> ArrivalsResult.Unavailable(result.reason)
             is Fetched.Ok -> {
                 val buses = result.value.predictions
                     .filter { it.routeId.equals(route, ignoreCase = true) }
-                    .filter { directionNum == null || it.directionNum == directionNum }
+                    .let { if (headsign == null) it else busesToward(headsign, it) }
                     .mapNotNull { prediction ->
                         prediction.minutes?.let { min ->
                             val status = if (min <= 0) ArrivalStatus.ARRIVING else ArrivalStatus.MINUTES
@@ -263,6 +263,16 @@ private class CacheEntry(val body: String, val fetchedAt: Instant)
 private sealed interface Fetched<out T> {
     data class Ok<T>(val value: T, val fetchedAt: Instant, val stale: Boolean) : Fetched<T>
     data class Failed(val reason: String) : Fetched<Nothing>
+}
+
+/**
+ * The buses that say they go to [headsign]. WMATA's `DirectionNum` can't be compared with the timetable's
+ * direction id (WMATA documents no mapping), but two values on one route do mean opposite directions. So if buses
+ * both ways name the same place, the name doesn't tell them apart, and none is returned.
+ */
+private fun busesToward(headsign: String, buses: List<BusPrediction>): List<BusPrediction> {
+    val ours = buses.filter { sameDestination(headsign, it.directionText) }
+    return if (ours.distinctBy { it.directionNum }.size > 1) emptyList() else ours
 }
 
 // `Min` is a number, ARR or BRD; "---" and empty don't parse and are dropped. Trains with `Line` blank or
