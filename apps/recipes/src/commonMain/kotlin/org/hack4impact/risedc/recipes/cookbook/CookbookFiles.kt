@@ -17,6 +17,9 @@ internal val COOKBOOK_FILES = listOf(
     "instant-oatmeal",
     "cheese-and-crackers",
     "peanut-butter-and-banana",
+    "sandwich-veggie-cheese",
+    "sandwich-meat-cheese",
+    "sandwich-peanut-butter-jelly",
 )
 
 /** The RISE cookbook's recipes, read from the app's resources. */
