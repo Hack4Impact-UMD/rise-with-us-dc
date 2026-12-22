@@ -1,0 +1,168 @@
+{
+  "id": "bundled-yogurt-parfait",
+  "title": "Yogurt parfait",
+  "mealTypes": [
+    "BREAKFAST"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D05",
+  "ingredients": [
+    {
+      "name": "Yogurt",
+      "amount": "1 tub",
+      "imageId": "322",
+      "storeSection": "DAIRY_AND_EGGS"
+    },
+    {
+      "name": "Granola",
+      "amount": "1 bag",
+      "imageId": "R20",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Berries",
+      "amount": "1 box",
+      "imageId": "111",
+      "storeSection": "PRODUCE"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Spoon",
+      "imageId": "K45"
+    },
+    {
+      "name": "Cup",
+      "imageId": "K43"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Scoop 1 big spoon of yogurt into cup",
+      "imageId": "STEP04",
+      "action": {
+        "verb": "SCOOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Yogurt",
+            "imageId": "P05"
+          },
+          "INTO": {
+            "name": "Cup",
+            "imageId": "P14"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Yogurt",
+          "imageId": "322"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Spoon",
+          "imageId": "K45"
+        },
+        {
+          "name": "Cup",
+          "imageId": "K43"
+        }
+      ]
+    },
+    {
+      "instruction": "Pour granola into cup",
+      "imageId": "STEP31",
+      "action": {
+        "verb": "POUR_DRY",
+        "inputs": {
+          "FOOD": {
+            "name": "Granola",
+            "imageId": "R20"
+          },
+          "INTO": {
+            "name": "Cup",
+            "imageId": "P14"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Granola",
+          "imageId": "R20"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Cup",
+          "imageId": "K43"
+        }
+      ]
+    },
+    {
+      "instruction": "Scoop 1 small spoon of yogurt into cup",
+      "imageId": "STEP04",
+      "action": {
+        "verb": "SCOOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Yogurt",
+            "imageId": "P05"
+          },
+          "INTO": {
+            "name": "Cup",
+            "imageId": "P14"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Yogurt",
+          "imageId": "322"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Spoon",
+          "imageId": "K45"
+        },
+        {
+          "name": "Cup",
+          "imageId": "K43"
+        }
+      ]
+    },
+    {
+      "instruction": "Put berries on top",
+      "imageId": "STEP18",
+      "action": {
+        "verb": "PUT_ON_TOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Berries",
+            "imageId": "P11"
+          },
+          "ONTO": {
+            "name": "Cup",
+            "imageId": "D05"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Berries",
+          "imageId": "111"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Cup",
+          "imageId": "K43"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

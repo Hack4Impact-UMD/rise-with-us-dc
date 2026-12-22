@@ -5,7 +5,6 @@ import kotlinx.coroutines.test.runTest
 import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.network.RiseJson
-import org.hack4impact.risedc.core.data.recipes.BundledRecipes
 import org.hack4impact.risedc.core.data.recipes.RecipeLookup
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.recipes.lookup
@@ -25,9 +24,10 @@ class GeneratedRecipesTest {
         val store = RecipeStore(MapSettings(), RiseJson)
         store.save(recipe("saved"))
         generated.replace(emptySet(), listOf(snap("gen")))
-        val bundled = BundledRecipes.all.first()
+        val bundled = recipe("bundled")
 
-        val found = store.lookup().withGenerated(generated).recipes(listOf("saved", "unknown", "gen", bundled.id))
+        val found = store.lookup { listOf(bundled) }.withGenerated(generated)
+            .recipes(listOf("saved", "unknown", "gen", bundled.id))
 
         assertEquals(listOf("saved", "gen", bundled.id), found.map { it.id })
         assertEquals(RecipeSource.GENERATED, found[1].source)

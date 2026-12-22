@@ -1,0 +1,127 @@
+{
+  "id": "bundled-hot-sandwich-toasted-cheese",
+  "title": "Hot Sandwich: Toasted Cheese",
+  "mealTypes": [
+    "LUNCH"
+  ],
+  "minutes": 10,
+  "servings": 1,
+  "imageId": "D11",
+  "ingredients": [
+    {
+      "name": "Bread",
+      "amount": "1 loaf",
+      "imageId": "R01",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Cheese slices",
+      "amount": "1 pack",
+      "imageId": "R07",
+      "storeSection": "DAIRY_AND_EGGS"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife",
+      "imageId": "K46"
+    },
+    {
+      "name": "Toaster oven",
+      "imageId": "K48"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put cheese between slices of bread",
+      "imageId": "STEP18",
+      "action": {
+        "verb": "PUT_ON_TOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Cheese slices",
+            "imageId": "P03"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Cheese slices",
+          "imageId": "R07"
+        },
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ]
+    },
+    {
+      "instruction": "Put cheese sandwich Into the toaster oven",
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        },
+        {
+          "name": "Cheese slices",
+          "imageId": "R07"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Toaster oven",
+          "imageId": "K48"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    },
+    {
+      "instruction": "Take sandwich out and put on plate - be careful, It will be HOT!",
+      "imageId": "STEP01",
+      "action": {
+        "verb": "PUT_ON_PLATE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P02"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        },
+        {
+          "name": "Cheese slices",
+          "imageId": "R07"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Toaster oven",
+          "imageId": "K48"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "DRAFT"
+}

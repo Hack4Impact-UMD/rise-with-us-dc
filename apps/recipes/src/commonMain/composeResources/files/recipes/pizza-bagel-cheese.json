@@ -1,0 +1,151 @@
+{
+  "id": "bundled-pizza-bagel-cheese",
+  "title": "Pizza Bagel: Cheese",
+  "mealTypes": [
+    "LUNCH",
+    "DINNER"
+  ],
+  "minutes": 10,
+  "servings": 1,
+  "imageId": "D15",
+  "ingredients": [
+    {
+      "name": "Bagels",
+      "amount": "1 bag",
+      "imageId": "R02",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Pizza sauce",
+      "amount": "1 jar",
+      "imageId": "R29",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Shredded cheese",
+      "amount": "1 bag",
+      "imageId": "345a",
+      "storeSection": "DAIRY_AND_EGGS"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife (sharp)",
+      "imageId": "K01"
+    },
+    {
+      "name": "Spoon",
+      "imageId": "K45"
+    },
+    {
+      "name": "Microwave",
+      "imageId": "K38"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Cut bagel - be careful!",
+      "imageId": "STEP07",
+      "ingredients": [
+        {
+          "name": "Bagels",
+          "imageId": "R02"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Knife (sharp)",
+          "imageId": "K01"
+        }
+      ],
+      "safety": [
+        "SHARP"
+      ]
+    },
+    {
+      "instruction": "Scoop pizza sauce on bagel",
+      "imageId": "STEP04",
+      "ingredients": [
+        {
+          "name": "Pizza sauce",
+          "imageId": "R29"
+        },
+        {
+          "name": "Bagels",
+          "imageId": "R02"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Spoon",
+          "imageId": "K45"
+        }
+      ]
+    },
+    {
+      "instruction": "Sprinkle cheese on bagel",
+      "imageId": "STEP06",
+      "action": {
+        "verb": "SPRINKLE",
+        "inputs": {
+          "FOOD": {
+            "name": "Shredded cheese",
+            "imageId": "345a"
+          },
+          "ONTO": {
+            "name": "Bagels",
+            "imageId": "D15"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Shredded cheese",
+          "imageId": "345a"
+        },
+        {
+          "name": "Bagels",
+          "imageId": "R02"
+        }
+      ]
+    },
+    {
+      "instruction": "Microwave for 1 minute - be careful, It will be HOT!",
+      "imageId": "STEP11",
+      "action": {
+        "verb": "MICROWAVE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bagels",
+            "imageId": "D15"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bagels",
+          "imageId": "R02"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        },
+        {
+          "name": "Microwave",
+          "imageId": "K38"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

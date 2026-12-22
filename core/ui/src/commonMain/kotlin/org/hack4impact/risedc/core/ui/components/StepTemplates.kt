@@ -156,6 +156,7 @@ object StepTemplates {
         "348" to 0xFFF1EAD8,
         "R38" to 0xFFE8B33C,
         "R39" to 0xFFF59A1C,
+        "K61" to 0xFFCFE8F5,
         "420" to 0xFFE0A020,
         "421" to 0xFFB5651D,
         "424" to 0xFFF3EEDD,
@@ -169,16 +170,21 @@ object StepTemplates {
         "473" to 0xFFF2C21B,
         "475" to 0xFFF5EED6,
         "Q03" to 0xFFF5EED6,
+        "R30" to 0xFFD9562B,
         "R18" to 0xFFE6B04C,
         "R20" to 0xFFC88F52,
         "S19" to 0xFF9A5A2A,
         "R37" to 0xFFC08A5A,
         "111" to 0xFF4A5FB8,
+        "R09" to 0xFFD0283A,
+        "R10" to 0xFF6A3A86,
+        "345a" to 0xFFF2A044,
     )
 
     /** Where a sticker's opening (spout, cap) is, as fractions of its size, where it isn't the default. */
     val stickerOpenings: Map<String, SlotPoint> = mapOf(
         "308" to SlotPoint(0.395f, 0.2f),
+        "K61" to SlotPoint(0.4f, 0.28f),
     )
 }
 

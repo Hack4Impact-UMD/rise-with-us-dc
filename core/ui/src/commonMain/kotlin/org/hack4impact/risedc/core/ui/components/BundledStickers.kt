@@ -691,6 +691,7 @@ object BundledStickers {
         "S42",
         "S43",
         "S44",
+        "SAFE03",
         "STEP01",
         "STEP02",
         "STEP03",

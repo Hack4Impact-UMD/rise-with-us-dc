@@ -1,0 +1,155 @@
+{
+  "id": "bundled-cheese-and-crackers",
+  "title": "Cheese and crackers",
+  "mealTypes": [
+    "SNACK"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D18",
+  "ingredients": [
+    {
+      "name": "Crackers",
+      "amount": "1 box",
+      "imageId": "R25",
+      "storeSection": "SNACKS_AND_DRINKS"
+    },
+    {
+      "name": "Cheese slices",
+      "amount": "1 pack",
+      "imageId": "R07",
+      "storeSection": "DAIRY_AND_EGGS"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Container",
+      "imageId": "K49"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Take off container lid",
+      "imageId": "STEP14",
+      "action": {
+        "verb": "LID_OFF",
+        "inputs": {
+          "FOOD": {
+            "name": "Container",
+            "imageId": "P15"
+          }
+        }
+      },
+      "utensils": [
+        {
+          "name": "Container",
+          "imageId": "K49"
+        }
+      ]
+    },
+    {
+      "instruction": "Put cracker inside",
+      "imageId": "STEP30",
+      "action": {
+        "verb": "PUT_IN",
+        "inputs": {
+          "FOOD": {
+            "name": "Crackers",
+            "imageId": "P04"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Crackers",
+          "imageId": "R25"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Container",
+          "imageId": "K49"
+        }
+      ]
+    },
+    {
+      "instruction": "Put cheese slice inside",
+      "imageId": "STEP30",
+      "action": {
+        "verb": "PUT_IN",
+        "inputs": {
+          "FOOD": {
+            "name": "Cheese slices",
+            "imageId": "P03"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Cheese slices",
+          "imageId": "R07"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Container",
+          "imageId": "K49"
+        }
+      ]
+    },
+    {
+      "instruction": "Alternate crackers and cheese until container is full",
+      "imageId": "STEP18",
+      "action": {
+        "verb": "PUT_ON_TOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Cheese slices",
+            "imageId": "P03"
+          },
+          "ONTO": {
+            "name": "Crackers",
+            "imageId": "P04"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Crackers",
+          "imageId": "R25"
+        },
+        {
+          "name": "Cheese slices",
+          "imageId": "R07"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Container",
+          "imageId": "K49"
+        }
+      ]
+    },
+    {
+      "instruction": "Put on container lid",
+      "imageId": "STEP15",
+      "action": {
+        "verb": "LID_ON",
+        "inputs": {
+          "FOOD": {
+            "name": "Container",
+            "imageId": "P15"
+          }
+        }
+      },
+      "utensils": [
+        {
+          "name": "Container",
+          "imageId": "K49"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

@@ -184,6 +184,7 @@ FOOD_LOOKS = {
     "348": dict(color="#f1ead8"),
     "R38": dict(color="#e8b33c"),  # apple juice
     "R39": dict(color="#f59a1c"),  # orange juice
+    "K61": dict(color="#cfe8f5", opening=(0.4, 0.28)),  # hot water, from the mug
     "420": dict(color="#e0a020"),  # honey
     "421": dict(color="#b5651d"),  # maple syrup
     "424": dict(color="#f3eedd"),  # corn syrup
@@ -198,12 +199,16 @@ FOOD_LOOKS = {
     "473": dict(color="#f2c21b"),  # yellow mustard
     "475": dict(color="#f5eed6"),  # mayonnaise
     "Q03": dict(color="#f5eed6"),
+    "R30": dict(color="#d9562b"),  # taco sauce
     # Dry foods that pour or sprinkle.
     "R18": dict(color="#e6b04c"),  # breakfast cereal (golden O's)
     "R20": dict(color="#c88f52"),  # granola
     "S19": dict(color="#9a5a2a"),  # ground cinnamon
     "R37": dict(color="#c08a5a"),  # cinnamon sugar
     "111": dict(color="#4a5fb8"),  # blueberries
+    "R09": dict(color="#d0283a"),  # frozen strawberries
+    "R10": dict(color="#6a3a86"),  # frozen mixed berries
+    "345a": dict(color="#f2a044"),  # shredded cheddar
 }
 
 # Sample inputs for --preview, by verb then slot: sticker ids from the manifests. A toast slice (P02) otherwise.

@@ -1,5 +1,5 @@
 # Sticker ids shown on screen that are not in GroceryCatalog (one per line; see copy-stickers.sh).
-# Dish pictures of the bundled recipes (core/data/.../recipes/BundledRecipes.kt), on the meal tiles.
+# Dish pictures of the bundled recipes (apps/recipes/.../composeResources/files/recipes), on the meal tiles.
 D01
 D05
 # Utensil pictures: every utensil (StickerCatalog.utensils), offered in Add Recipe's Add Utensils sheet
@@ -151,6 +151,8 @@ P11
 Q01
 Q03
 P15
+# A microwave with no time on it, for a recipe step whose time isn't the microwave tile's 1:00 (hotdog.json).
+SAFE03
 # Retired by P15, kept so Snap & Cook recipes saved with it still draw their step pictures.
 P13
 P14

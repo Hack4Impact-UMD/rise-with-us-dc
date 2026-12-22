@@ -1,0 +1,150 @@
+{
+  "id": "bundled-hotdog",
+  "title": "Hotdog",
+  "mealTypes": [
+    "LUNCH",
+    "DINNER"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D14",
+  "ingredients": [
+    {
+      "name": "Hot dogs",
+      "amount": "1 pack",
+      "imageId": "R08",
+      "storeSection": "MEAT_AND_SEAFOOD"
+    },
+    {
+      "name": "Hot dog buns",
+      "amount": "1 bag",
+      "imageId": "R03",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Mustard",
+      "amount": "1 bottle",
+      "imageId": "473",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Ketchup",
+      "amount": "1 bottle",
+      "imageId": "476",
+      "storeSection": "PANTRY"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Microwave",
+      "imageId": "K38"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put hotdog on plate",
+      "imageId": "STEP01",
+      "ingredients": [
+        {
+          "name": "Hot dogs",
+          "imageId": "R08"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Microwave for 30 seconds - be careful, It will be HOT!",
+      "imageId": "SAFE03",
+      "ingredients": [
+        {
+          "name": "Hot dogs",
+          "imageId": "R08"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        },
+        {
+          "name": "Microwave",
+          "imageId": "K38"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    },
+    {
+      "instruction": "Take hotdog out of microwave and put in bun",
+      "imageId": "D14",
+      "ingredients": [
+        {
+          "name": "Hot dogs",
+          "imageId": "R08"
+        },
+        {
+          "name": "Hot dog buns",
+          "imageId": "R03"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Microwave",
+          "imageId": "K38"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    },
+    {
+      "instruction": "Add condiments (optional)",
+      "imageId": "STEP03",
+      "action": {
+        "verb": "SQUEEZE",
+        "inputs": {
+          "FOOD": {
+            "name": "Ketchup",
+            "imageId": "Q01"
+          },
+          "ONTO": {
+            "name": "Hot dogs",
+            "imageId": "D14"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Mustard",
+          "imageId": "473"
+        },
+        {
+          "name": "Ketchup",
+          "imageId": "476"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}
