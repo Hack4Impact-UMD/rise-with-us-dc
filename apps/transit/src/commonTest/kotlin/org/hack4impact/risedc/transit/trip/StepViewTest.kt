@@ -103,6 +103,44 @@ class StepViewTest {
     }
 
     @Test
+    fun aRailWaitNamesTheArrivingTrainNotThePlannedOne() {
+        val soon = Arrival("OR", "Silver Spring", 3, ArrivalStatus.MINUTES)
+        val line = "Look for the Orange Line train to Silver Spring"
+        val waiting = stepView(trip, at(4, Phase.WAIT), soon)
+        assertEquals(line to LineTag.Rail(RailLine.OR), waiting.line to waiting.tag)
+        assertEquals("Wait for Train. $line. Comes in 3 minutes.", waiting.spoken)
+
+        val here = soon.copy(minutes = 0, status = ArrivalStatus.BOARDING)
+        val board = stepView(trip, at(4, Phase.BOARD), here)
+        assertEquals(line, board.line)
+        assertEquals("Get On Train. $line. Boarding now.", board.spoken)
+        // With no caption to add, what's read is still what's shown.
+        val later = stepView(trip, at(4, Phase.BOARD), soon)
+        assertEquals("Get On Train. $line", later.spoken)
+    }
+
+    @Test
+    fun aRailWaitNamesThePlannedTrainWhenTheArrivingOneHasNoName() {
+        val planned = "Look for the Orange Line train to Station 2"
+        for (phase in listOf(Phase.WAIT, Phase.BOARD)) {
+            for (destination in listOf(null, "", " ")) {
+                val next = destination?.let { Arrival("OR", it, 0, ArrivalStatus.ARRIVING) }
+                val view = stepView(trip, at(4, phase), next)
+                assertEquals(planned, view.line)
+                assertTrue(planned in view.spoken)
+            }
+        }
+    }
+
+    @Test
+    fun aBusWaitDoesNotNameTheArrivingBusesDestination() {
+        val next = Arrival("D10", "East", 0, ArrivalStatus.ARRIVING)
+        for (phase in listOf(Phase.WAIT, Phase.BOARD)) {
+            assertEquals("Look for Bus D10", stepView(trip, at(2, phase), next).line)
+        }
+    }
+
+    @Test
     fun countdownWordingAndTone() {
         val far = stepView(trip, at(3, Phase.RIDE, passed = 1))
         assertEquals(StepCircle.Riding to 0.25f, far.circle to far.ring)
