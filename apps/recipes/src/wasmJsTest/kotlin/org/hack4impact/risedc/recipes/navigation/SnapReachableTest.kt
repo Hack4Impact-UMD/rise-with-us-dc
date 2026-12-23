@@ -49,6 +49,7 @@ private val TABLET = 1000.dp
 
 /** Taps to Snap & Cook, and away from it and back, in the real nav graph. The browser has no camera, so it's faked. */
 @OptIn(ExperimentalTestApi::class)
+@Suppress("TooManyFunctions") // small helpers, and one function per screen width: a browser test runs only one UI test
 class SnapReachableTest {
     private val saved = MapSettings()
     private lateinit var snapScreen: SnapViewModel
