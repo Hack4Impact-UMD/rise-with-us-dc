@@ -10,13 +10,14 @@ import org.hack4impact.risedc.core.data.model.RecipeStep
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.model.Utensil
 import org.hack4impact.risedc.core.data.sticker.StickerCatalog
+import org.hack4impact.risedc.recipes.recipe.plainStepPicture
 import org.hack4impact.risedc.recipes.ui.PickerEntry
 
 /**
  * One typed-in step, with the step sticker chosen for it ([imageId], or null). [id] keeps a step's
- * text field stable when steps are removed.
+ * text field stable when steps are removed. [original] is the saved step it was filled from, when editing.
  */
-data class FormRow(val id: Int, val text: String = "", val imageId: String? = null)
+data class FormRow(val id: Int, val text: String = "", val imageId: String? = null, val original: RecipeStep? = null)
 
 /** Something the form needs before it can move on or save. */
 enum class FormProblem { Title, Minutes, Servings, Ingredients, Steps }
@@ -37,6 +38,8 @@ data class CustomRecipeForm(
     /** Picked from the utensil catalog (Add Utensils sheet). Optional. */
     val utensils: List<PickerEntry> = emptyList(),
     val steps: List<FormRow> = emptyList(),
+    /** The saved recipe being edited, or null for a new one. [toRecipe] keeps what the form doesn't show. */
+    val original: Recipe? = null,
 ) {
     /** Problems on the first screen (information and ingredients). Utensils are optional: some recipes need none. */
     fun infoProblems(): Set<FormProblem> = buildSet {
@@ -55,21 +58,26 @@ data class CustomRecipeForm(
      * the others (decision 0012). Blank steps are dropped and text is trimmed. Ingredients and utensils
      * come from the catalogs, so each has its sticker (and an ingredient its store section); `amount` is ""
      * because the form doesn't ask for one (as for items added to a grocery list by hand).
+     *
+     * An edited recipe keeps everything of [original]'s that wasn't changed here: its source and status, its other
+     * meal types, its items' own names and amounts, and what its steps carry (see [FormRow.toStep]).
      */
     fun toRecipe(id: String): Recipe {
         check(infoProblems().isEmpty() && stepProblems().isEmpty()) { "The form isn't complete" }
+        val keptIngredients = original?.ingredients.orEmpty().byEntry { it.toEntry() }
+        val keptUtensils = original?.utensils.orEmpty().byEntry { it.toEntry() }
         return Recipe(
             id = id,
             title = title.trim(),
-            mealTypes = listOfNotNull(mealType),
+            mealTypes = original?.mealTypes?.takeIf { it.firstOrNull() == mealType } ?: listOfNotNull(mealType),
             minutes = minutes.toInt(),
             servings = servings.toInt(),
             imageId = imageId,
-            ingredients = ingredients.map { it.toIngredient() },
-            utensils = utensils.map { Utensil(it.name, it.id) },
+            ingredients = ingredients.map { keptIngredients[it] ?: it.toIngredient() },
+            utensils = utensils.map { keptUtensils[it] ?: Utensil(it.name, it.imageId) },
             steps = steps.filledSteps(),
-            source = RecipeSource.COOKBOOK,
-            status = RecipeStatus.PUBLISHED,
+            source = original?.source ?: RecipeSource.COOKBOOK,
+            status = original?.status ?: RecipeStatus.PUBLISHED,
         )
     }
 
@@ -82,12 +90,58 @@ data class CustomRecipeForm(
 
         /** The longest number the time and serving fields take. */
         const val MAX_DIGITS = 3
+
+        /** The form filled in from a saved [recipe], to edit it. */
+        fun from(recipe: Recipe) = CustomRecipeForm(
+            title = recipe.title,
+            minutes = recipe.minutes.toString(),
+            servings = recipe.servings.toString(),
+            mealType = recipe.mealTypes.firstOrNull(),
+            imageId = recipe.imageId,
+            ingredients = recipe.ingredients.byEntry { it.toEntry() }.keys.toList(),
+            utensils = recipe.utensils.byEntry { it.toEntry() }.keys.toList(),
+            steps = recipe.steps.mapIndexed { index, step ->
+                FormRow(index, step.instruction, plainStepPicture(step), original = step)
+            },
+            original = recipe,
+        )
     }
 }
 
 /** Steps with text, trimmed, each with its picture. A picture on a step with no text is dropped too. */
-private fun List<FormRow>.filledSteps(): List<RecipeStep> =
-    filter { it.text.isNotBlank() }.map { RecipeStep(it.text.trim(), imageId = it.imageId) }
+private fun List<FormRow>.filledSteps(): List<RecipeStep> = filter { it.text.isNotBlank() }.map { it.toStep() }
+
+/**
+ * The step to save. An edited step keeps what the form doesn't show: its safety warnings and items always, its words
+ * for reading aloud unless its text changed, and its drawn action unless another picture was chosen (or removed).
+ */
+private fun FormRow.toStep(): RecipeStep {
+    val instruction = text.trim()
+    if (original == null) return RecipeStep(instruction, imageId = imageId)
+    val samePicture = imageId == plainStepPicture(original)
+    return original.copy(
+        instruction = instruction,
+        audioText = original.audioText.takeIf { instruction == original.instruction.trim() },
+        imageId = if (samePicture) original.imageId else imageId,
+        action = original.action.takeIf { samePicture },
+    )
+}
+
+private fun Ingredient.toEntry() = PickerEntry(imageId.orEmpty(), name, imageId)
+
+private fun Utensil.toEntry() = PickerEntry(imageId.orEmpty(), name, imageId)
+
+/**
+ * Saved items by the entry each shows as in the form, in order. Entries are told apart by id, so an item with no
+ * sticker, or with one an earlier item has, gets a made-up id; the same recipe always gives the same ones.
+ */
+private fun <T> List<T>.byEntry(toEntry: (T) -> PickerEntry): Map<PickerEntry, T> {
+    val taken = mutableSetOf("")
+    return withIndex().associate { (index, item) ->
+        val entry = toEntry(item)
+        (if (taken.add(entry.id)) entry else entry.copy(id = "saved-$index")) to item
+    }
+}
 
 /** The ingredients Add Ingredients offers: the Groceries catalog, in its order. */
 internal val IngredientChoices: List<PickerEntry> = GroceryCatalog.entries.map { PickerEntry(it.stickerId, it.name) }

@@ -320,7 +320,7 @@ private fun ItemCard(item: PickerEntry, removeLabel: String, onRemove: () -> Uni
     ) {
         Box(Modifier.size(FieldHeight).clip(FieldShape).background(colors.surfaceVariant), Alignment.Center) {
             StickerImage(
-                imageId = item.id,
+                imageId = item.imageId,
                 contentDescription = null,
                 modifier = Modifier.size(36.dp),
                 placeholderSize = 20.dp,

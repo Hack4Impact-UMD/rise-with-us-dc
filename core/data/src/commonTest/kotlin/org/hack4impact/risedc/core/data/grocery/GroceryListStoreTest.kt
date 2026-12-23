@@ -24,6 +24,12 @@ class GroceryListStoreTest {
     }
 
     @Test
+    fun aListSavedBeforeFinishExistedIsNotFinished() = runTest {
+        settings.putString("grocery_lists.v1", """[{"id":"a","items":[]}]""")
+        assertEquals(false, GroceryListStore(settings, RiseJson).get("a")?.finished)
+    }
+
+    @Test
     fun unknownStoreSectionFallsBackToOtherInsteadOfHidingTheList() = runTest {
         val brie = """{"name":"Brie","amount":"1","storeSection":"CHEESE"}"""
         settings.putString("grocery_lists.v1", """[{"id":"a","items":[{"name":"Milk","amount":"1"},$brie]}]""")

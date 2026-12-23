@@ -36,7 +36,7 @@ import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 
 @Composable
-fun DevScreen(onBack: () -> Unit, onOpenTrip: (tripId: String) -> Unit) {
+fun DevScreen(onBack: () -> Unit, onOpenTrip: (tripId: String) -> Unit, onOpenComponents: () -> Unit) {
     val locationProvider = koinInject<LocationProvider>()
     val stationRepository = koinInject<StationRepository>()
     val arrivals = koinInject<TransitArrivals>()
@@ -52,6 +52,10 @@ fun DevScreen(onBack: () -> Unit, onOpenTrip: (tripId: String) -> Unit) {
     Column(modifier = Modifier.safeContentPadding().verticalScroll(rememberScrollState())) {
         Button(onClick = onBack) {
             Text("Back")
+        }
+
+        Button(onClick = onOpenComponents) {
+            Text("Components")
         }
 
         Button(onClick = {

@@ -50,6 +50,9 @@ internal val PageMargin = 28.dp
 /** Widest a page's content grows on a tablet, so rows and buttons don't stretch across the screen. */
 internal val PageMaxWidth = 720.dp
 
+/** The same for pages that use the room: a second column (Groceries' numbers, Add Recipe) or more tiles in a row. */
+internal val WidePageMaxWidth = 960.dp
+
 /** Figma's buttons are 4dp-rounded rectangles, not pills. */
 internal val PageButtonShape = RoundedCornerShape(4.dp)
 
@@ -57,7 +60,8 @@ internal val PageButtonShape = RoundedCornerShape(4.dp)
  * The page layout shared by Groceries, the custom recipe screens and the Recipes list (design rule 1):
  * back button, [titleIcon] and [title]; [top] (Groceries Home's Use Last-Made List); a section heading
  * (left out when [sectionTitle] is null; the content then sets its own top gap); the content, which
- * scrolls itself; an optional full-width [primaryButton] pinned above the [navBar]. On a short screen
+ * scrolls itself; an optional full-width [primaryButton] pinned at the bottom. The [navBar] goes where
+ * [NavBarLayout] puts it, and the page grows up to [maxWidth] in the rest of the screen. On a short screen
  * (landscape phone, big font) the part above the content scrolls with it, so the content always has
  * room. [spacing] sets the gaps in the heading.
  */
@@ -73,20 +77,21 @@ internal fun PageScaffold(
     modifier: Modifier = Modifier,
     titleStyle: TextStyle = MaterialTheme.typography.headlineLarge,
     spacing: HeadingSpacing = HeadingSpacing.Groceries,
+    maxWidth: Dp = PageMaxWidth,
     top: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier.fillMaxSize().background(colors.surface)) {
+    NavBarLayout(navBar, modifier) {
         Column(
             Modifier
-                .weight(1f)
-                .fillMaxWidth()
+                .fillMaxSize()
+                .background(colors.surface)
                 .statusBarsPadding()
                 .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().weight(1f)) {
+            Column(Modifier.widthIn(max = maxWidth).fillMaxWidth().weight(1f)) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // The heading is mostly text, so it grows with the font size.
                     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -113,7 +118,6 @@ internal fun PageScaffold(
                 }
             }
         }
-        navBar()
     }
 }
 

@@ -31,6 +31,7 @@ import org.hack4impact.risedc.recipes.resources.groceries_loading
 import org.hack4impact.risedc.recipes.resources.ic_delete
 import org.hack4impact.risedc.recipes.resources.ic_edit
 import org.hack4impact.risedc.recipes.resources.ic_numbers
+import org.hack4impact.risedc.recipes.ui.pageTileWidth
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -71,6 +72,7 @@ fun EditListScreen(
             } else {
                 IngredientTileGrid(
                     items = state.items,
+                    minTileWidth = pageTileWidth(),
                     trailing = { tileModifier ->
                         AddTile(
                             contentDescription = stringResource(Res.string.groceries_add_an_item),

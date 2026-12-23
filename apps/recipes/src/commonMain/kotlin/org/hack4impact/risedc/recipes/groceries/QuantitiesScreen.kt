@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.hack4impact.risedc.core.data.model.GroceryItem
 import org.hack4impact.risedc.core.data.model.key
+import org.hack4impact.risedc.core.ui.components.IngredientTileGrid
 import org.hack4impact.risedc.core.ui.components.StickerImage
 import org.hack4impact.risedc.recipes.resources.Res
 import org.hack4impact.risedc.recipes.resources.groceries_delete_item
@@ -80,10 +81,7 @@ fun QuantitiesScreen(
         },
         navBar = navBar,
     ) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(GroceriesContentPadding),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(GroceriesContentPadding)) {
             if (!state.loading && state.items.isEmpty()) {
                 Text(
                     stringResource(Res.string.groceries_list_empty),
@@ -91,9 +89,14 @@ fun QuantitiesScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            state.items.forEach { item ->
+            // One column, or two where both fit (a tablet on its side).
+            IngredientTileGrid(state.items, spacing = 20.dp, minTileWidth = QuantityCardMinWidth) {
+                    item,
+                    cardModifier,
+                ->
                 QuantityRow(
                     item = item,
+                    modifier = cardModifier,
                     onDecrease = { viewModel.decrease(item.key) },
                     onIncrease = { viewModel.increase(item.key) },
                     onDelete = { viewModel.requestDelete(item.key) },
@@ -116,10 +119,16 @@ fun QuantitiesScreen(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun QuantityRow(item: GroceryItem, onDecrease: () -> Unit, onIncrease: () -> Unit, onDelete: () -> Unit) {
+private fun QuantityRow(
+    item: GroceryItem,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .heightIn(min = 120.dp)
@@ -204,5 +213,8 @@ private fun StepButton(
         }
     }
 }
+
+/** The picture, the stepper and the trash button side by side. */
+private val QuantityCardMinWidth = 360.dp
 
 private const val DISABLED_ALPHA = 0.38f

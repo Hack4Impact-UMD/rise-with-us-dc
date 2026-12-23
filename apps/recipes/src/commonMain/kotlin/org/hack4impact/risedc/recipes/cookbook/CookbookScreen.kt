@@ -47,14 +47,22 @@ import org.hack4impact.risedc.recipes.resources.cookbook_current_recipes
 import org.hack4impact.risedc.recipes.resources.cookbook_delete
 import org.hack4impact.risedc.recipes.resources.cookbook_delete_confirm
 import org.hack4impact.risedc.recipes.resources.cookbook_delete_title
+import org.hack4impact.risedc.recipes.resources.cookbook_edit
 import org.hack4impact.risedc.recipes.resources.cookbook_empty
 import org.hack4impact.risedc.recipes.resources.cookbook_options
+import org.hack4impact.risedc.recipes.resources.cookbook_preview
 import org.hack4impact.risedc.recipes.resources.cookbook_title
 import org.hack4impact.risedc.recipes.resources.ic_delete
+import org.hack4impact.risedc.recipes.resources.ic_edit
 import org.hack4impact.risedc.recipes.resources.ic_edit_box
+import org.hack4impact.risedc.recipes.resources.ic_list_box
 import org.hack4impact.risedc.recipes.resources.ic_more_vert
 import org.hack4impact.risedc.recipes.ui.DeleteConfirm
 import org.hack4impact.risedc.recipes.ui.PageScaffold
+import org.hack4impact.risedc.recipes.ui.WidePageMaxWidth
+import org.hack4impact.risedc.recipes.ui.pageTileWidth
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.hack4impact.risedc.core.ui.resources.Res as CoreRes
@@ -65,7 +73,7 @@ import org.hack4impact.risedc.core.ui.resources.ic_plus_circle as corePlusCircle
  * Recipe" button (Afacad SemiBold 20, white), "Current Recipes" (no icon), then the custom recipes as
  * Ingredient Box tiles: every saved recipe, handwritten or saved from Snap & Cook. Tapping a tile opens the recipe in
  * the existing recipe flow. Each tile's three dots (designer note 497:2178; Figma has no frame of the menu, gap G10)
- * open a menu with Delete, which asks first. Edit isn't built yet (the custom-recipes open question).
+ * open a menu with Edit, Preview, and Delete, which asks first.
  */
 @Composable
 fun CookbookScreen(
@@ -73,6 +81,8 @@ fun CookbookScreen(
     onBack: () -> Unit,
     onAddNew: () -> Unit,
     onOpen: (recipeId: String) -> Unit,
+    onEdit: (recipeId: String) -> Unit,
+    onPreview: (recipeId: String) -> Unit,
     onRequestDelete: (Recipe) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
@@ -105,6 +115,7 @@ fun CookbookScreen(
         primaryButton = null,
         navBar = navBar,
         spacing = AddRecipeHeadingSpacing,
+        maxWidth = WidePageMaxWidth,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(AddRecipeContentPadding)) {
             if (!state.loading && state.recipes.isEmpty()) {
@@ -114,7 +125,7 @@ fun CookbookScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            IngredientTileGrid(state.recipes) { recipe, tileModifier ->
+            IngredientTileGrid(state.recipes, minTileWidth = pageTileWidth()) { recipe, tileModifier ->
                 // The tile and its three dots are siblings, not one button inside another, so a screen reader
                 // reaches both.
                 Box(tileModifier) {
@@ -127,7 +138,12 @@ fun CookbookScreen(
                             .clickable(role = Role.Button) { onOpen(recipe.id) },
                     )
                     Box(Modifier.align(Alignment.TopEnd)) {
-                        RecipeOptions(recipe.title, onDelete = { onRequestDelete(recipe) })
+                        RecipeOptions(
+                            title = recipe.title,
+                            onEdit = { onEdit(recipe.id) },
+                            onPreview = { onPreview(recipe.id) },
+                            onDelete = { onRequestDelete(recipe) },
+                        )
                     }
                 }
             }
@@ -147,9 +163,9 @@ fun CookbookScreen(
     }
 }
 
-/** A tile's three dots: a 48dp button read as "Options for <title>", opening a menu with Delete. */
+/** A tile's three dots: a 48dp button read as "Options for <title>", opening a menu with Edit, Preview and Delete. */
 @Composable
-private fun RecipeOptions(title: String, onDelete: () -> Unit) {
+private fun RecipeOptions(title: String, onEdit: () -> Unit, onPreview: () -> Unit, onDelete: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(Res.string.cookbook_options, title)
     Box {
@@ -170,15 +186,21 @@ private fun RecipeOptions(title: String, onDelete: () -> Unit) {
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(Res.string.cookbook_delete), style = MaterialTheme.typography.bodyLarge) },
+            @Composable
+            fun Option(label: StringResource, icon: DrawableResource, onClick: () -> Unit) = DropdownMenuItem(
+                text = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
                 onClick = {
                     open = false
-                    onDelete()
+                    onClick()
                 },
-                leadingIcon = { Icon(painterResource(Res.drawable.ic_delete), contentDescription = null) },
+                leadingIcon = {
+                    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
+                },
                 modifier = Modifier.heightIn(min = 48.dp),
             )
+            Option(Res.string.cookbook_edit, Res.drawable.ic_edit, onEdit)
+            Option(Res.string.cookbook_preview, Res.drawable.ic_list_box, onPreview)
+            Option(Res.string.cookbook_delete, Res.drawable.ic_delete, onDelete)
         }
     }
 }
