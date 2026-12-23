@@ -19,6 +19,12 @@ kotlin {
             // In-memory Settings for ViewModel tests against the real stores.
             implementation(libs.multiplatform.settings)
             implementation(libs.multiplatform.settings.test)
+            // WMATA's answers, for a trip followed with the real arrivals code.
+            implementation(libs.ktor.client.mock)
+        }
+        wasmJsTest.dependencies {
+            // Taps through the real nav graph in the browser (no device or emulator needed).
+            implementation(libs.compose.uiTest)
         }
         getByName("androidHostTest").dependencies {
             // Real Android file handling for the place photo store's tests.

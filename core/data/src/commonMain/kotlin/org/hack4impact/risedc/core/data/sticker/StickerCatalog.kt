@@ -699,7 +699,6 @@ object StickerCatalog {
         Sticker("STEP08", "Step: Peel"),
         Sticker("STEP09", "Step: Mix"),
         Sticker("STEP10", "Step: Blend"),
-        Sticker("STEP11", "Step: Microwave"),
         Sticker("STEP12", "Step: Toast"),
         Sticker("STEP13", "Step: Open"),
         Sticker("STEP14", "Step: Take off lid"),
@@ -721,5 +720,15 @@ object StickerCatalog {
         Sticker("STEP30", "Step: Put in"),
         Sticker("STEP31", "Step: Pour (dry)"),
         Sticker("STEP32", "Step: Peel by hand (banana, orange)"),
+        Sticker("STEP33", "Step: Cut in half (bagel)"),
+        Sticker("STEP34", "Step: Open the microwave"),
+        Sticker("STEP35", "Step: Put in the microwave"),
+        Sticker("STEP36", "Step: Microwave"),
+        Sticker("STEP37", "Step: Take out of the microwave"),
+        Sticker("STEP38", "Step: Put the top slice on"),
+        Sticker("STEP39", "Step: Pour into the blender"),
+        Sticker("STEP40", "Step: Put pieces in the blender"),
+        Sticker("STEP41", "Step: Put in the blender"),
+        Sticker("STEP42", "Step: Scoop into the blender"),
     ).associateBy { it.id }
 }

@@ -13,6 +13,10 @@ kotlin {
             implementation(libs.multiplatform.settings)
             implementation(libs.multiplatform.settings.test)
         }
+        wasmJsTest.dependencies {
+            // Taps through the real nav graph in the browser (no device or emulator needed).
+            implementation(libs.compose.uiTest)
+        }
     }
 }
 

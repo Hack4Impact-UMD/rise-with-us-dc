@@ -1,5 +1,5 @@
 # Sticker ids shown on screen that are not in GroceryCatalog (one per line; see copy-stickers.sh).
-# Dish pictures of the bundled recipes (core/data/.../recipes/BundledRecipes.kt), on the meal tiles.
+# Dish pictures of the bundled recipes (apps/recipes/.../composeResources/files/recipes), on the meal tiles.
 D01
 D05
 # Utensil pictures: every utensil (StickerCatalog.utensils), offered in Add Recipe's Add Utensils sheet
@@ -91,7 +91,6 @@ STEP07
 STEP08
 STEP09
 STEP10
-STEP11
 STEP12
 STEP13
 STEP14
@@ -151,6 +150,10 @@ P11
 Q01
 Q03
 P15
+# Retired by STEP36, which shows no time, kept so recipes saved with it still show it.
+STEP11
+# A microwave badge; kept for the same reason.
+SAFE03
 # Retired by P15, kept so Snap & Cook recipes saved with it still draw their step pictures.
 P13
 P14
@@ -159,3 +162,36 @@ P17
 P18
 # Retired by 141 (redrawn), kept so recipes and lists saved with it still show it.
 108
+# Food part way through the cookbook's recipes, and their step tiles (wiki folder 26-cookbook-steps).
+P19
+P20
+P21
+P22
+P23
+P24
+P25
+P26
+P27
+P28
+P29
+P30
+P31
+P32
+P33
+P34
+P35
+P36
+P37
+P38
+P39
+P40
+STEP33
+STEP34
+STEP35
+STEP36
+STEP37
+STEP38
+STEP39
+STEP40
+STEP41
+STEP42

@@ -16,5 +16,5 @@ class TransitApplication : Application() {
     }
 }
 
-/** A debug build: staff mode and the Dev page are on until there is a real staff gate (task 19). */
+/** A debug build: the only kind that shows the Dev page. */
 val Context.isDebugBuild: Boolean get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0

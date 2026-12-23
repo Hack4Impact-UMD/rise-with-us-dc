@@ -1,0 +1,224 @@
+{
+  "id": "bundled-sandwich-veggie-cheese",
+  "title": "Sandwich: Veggie & Cheese",
+  "mealTypes": [
+    "LUNCH"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D08",
+  "ingredients": [
+    {
+      "name": "Bread",
+      "amount": "1 loaf",
+      "imageId": "R01",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Tomatoes",
+      "amount": "1 tomato",
+      "imageId": "25",
+      "storeSection": "PRODUCE"
+    },
+    {
+      "name": "Lettuce",
+      "amount": "1 head",
+      "imageId": "46",
+      "storeSection": "PRODUCE"
+    },
+    {
+      "name": "Cheese slices",
+      "amount": "1 pack",
+      "imageId": "R07",
+      "storeSection": "DAIRY_AND_EGGS"
+    },
+    {
+      "name": "Mayonnaise",
+      "amount": "1 jar",
+      "imageId": "475",
+      "storeSection": "PANTRY"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife",
+      "imageId": "K01"
+    },
+    {
+      "name": "Cutting board",
+      "imageId": "K04"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put bread on your plate",
+      "imageId": "STEP01",
+      "action": {
+        "verb": "PUT_ON_PLATE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Cut veggies",
+      "imageId": "STEP07",
+      "action": {
+        "verb": "CUT",
+        "inputs": {
+          "FOOD": {
+            "name": "Tomatoes",
+            "imageId": "25"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Tomatoes",
+          "imageId": "25"
+        },
+        {
+          "name": "Lettuce",
+          "imageId": "46"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Knife",
+          "imageId": "K01"
+        },
+        {
+          "name": "Cutting board",
+          "imageId": "K04"
+        }
+      ],
+      "safety": [
+        "SHARP"
+      ]
+    },
+    {
+      "instruction": "Put veggies and cheese on bread",
+      "imageId": "STEP18",
+      "action": {
+        "verb": "PUT_ON_TOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Cheese slices",
+            "imageId": "P03"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Tomatoes",
+          "imageId": "25"
+        },
+        {
+          "name": "Lettuce",
+          "imageId": "46"
+        },
+        {
+          "name": "Cheese slices",
+          "imageId": "R07"
+        },
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Put ranch or mayo on bread (optional)",
+      "imageId": "STEP03",
+      "action": {
+        "verb": "SQUEEZE",
+        "inputs": {
+          "FOOD": {
+            "name": "Mayonnaise",
+            "imageId": "Q03"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Mayonnaise",
+          "imageId": "475"
+        },
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Put the second piece of bread on top and enjoy!",
+      "imageId": "STEP38",
+      "action": {
+        "verb": "PUT_TOP_SLICE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P24"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P27"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

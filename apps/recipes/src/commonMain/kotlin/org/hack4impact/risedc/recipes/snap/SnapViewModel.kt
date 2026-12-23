@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeStatus
+import org.hack4impact.risedc.core.data.recipes.RecipePreferencesStore
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.snap.FailureReason
 import org.hack4impact.risedc.core.data.snap.SnapAndCook
@@ -19,8 +20,11 @@ import org.hack4impact.risedc.core.data.snap.SnapDebugLog
 import org.hack4impact.risedc.core.data.snap.SnapResult
 import org.hack4impact.risedc.core.ui.camera.CapturedPhoto
 
-/** The Snap screen's five states (plan §3). */
+/** The Snap screen's five states (plan §3), and [Loading] before them. */
 sealed interface SnapState {
+    /** Reading whether Snap & Cook is on in Settings: a moment, and nothing can be tapped but Back. */
+    data object Loading : SnapState
+
     /** Take Photo. */
     data object Ready : SnapState
 
@@ -48,12 +52,13 @@ sealed interface SnapState {
  * @param hasCamera core/ui's `hasCamera`, passed with `parametersOf` so tests can choose.
  * @param debugLog debug builds only: its text goes into [SnapState.Error.details].
  */
-// One screen with five states and their transitions (plan §3); splitting it would split the state machine.
+// One screen with its states and their transitions (plan §3); splitting it would split the state machine.
 @Suppress("TooManyFunctions")
 class SnapViewModel(
     private val snap: SnapAndCook,
     private val generated: GeneratedRecipes,
     private val store: RecipeStore,
+    preferences: RecipePreferencesStore,
     hasCamera: Boolean,
     private val debugLog: SnapDebugLog? = null,
 ) : ViewModel() {
@@ -61,7 +66,7 @@ class SnapViewModel(
         when {
             !snap.isAvailable -> SnapState.Error(SnapError.Off)
             !hasCamera -> SnapState.Error(SnapError.NoCamera)
-            else -> SnapState.Ready
+            else -> SnapState.Loading
         },
     )
     val state: StateFlow<SnapState> = _state.asStateFlow()
@@ -81,6 +86,16 @@ class SnapViewModel(
     private var request: Job? = null
     private var saving = false
 
+    /**
+     * Leaves Loading for Take Photo or TurnedOff. Read once: Settings opens only from Home, which closes Snap. A
+     * build without Snap & Cook, or a device without a camera, keeps saying so.
+     */
+    private val loading: Job = viewModelScope.launch {
+        if (_state.value != SnapState.Loading) return@launch
+        val turnedOn = preferences.getPreferences().snapAndCook
+        _state.value = if (turnedOn) SnapState.Ready else SnapState.Error(SnapError.TurnedOff)
+    }
+
     init {
         // Finish on one of this session's recipes marks it finished while Snap waits underneath.
         viewModelScope.launch { generated.entries.collect { askToSaveIfFinished() } }
@@ -93,6 +108,14 @@ class SnapViewModel(
      */
     fun onPhoto(captured: CapturedPhoto) {
         val current = _state.value
+        if (current == SnapState.Loading) {
+            // Android can close the app while the camera is open, and then hands the photo to a new ViewModel.
+            viewModelScope.launch {
+                loading.join()
+                onPhoto(captured)
+            }
+            return
+        }
         if (!canTakePhoto(current)) {
             viewModelScope.launch { captured.discard() }
             return
@@ -115,6 +138,13 @@ class SnapViewModel(
 
     /** The camera didn't open, or its photo couldn't be read. */
     fun onCameraFailed() {
+        if (_state.value == SnapState.Loading) {
+            viewModelScope.launch {
+                loading.join()
+                onCameraFailed()
+            }
+            return
+        }
         if (!canTakePhoto(_state.value)) return
         photo = null
         _state.value = SnapState.Error(SnapError.CameraFailed)
@@ -154,7 +184,7 @@ class SnapViewModel(
 
     /** Back, from the screen's button or the system. False means leave Snap. */
     fun back(): Boolean = when (val current = _state.value) {
-        SnapState.Ready -> false
+        SnapState.Loading, SnapState.Ready -> false
         SnapState.Working -> {
             // A call already sent still counts against the day's budget.
             request?.cancel()
@@ -194,7 +224,7 @@ class SnapViewModel(
     private fun canTakePhoto(state: SnapState) = when (state) {
         SnapState.Ready, is SnapState.Results -> true
         is SnapState.Error -> !state.error.isFinal
-        SnapState.Working, is SnapState.AskSave -> false
+        SnapState.Loading, SnapState.Working, is SnapState.AskSave -> false
     }
 
     private fun send(bytes: ByteArray) {

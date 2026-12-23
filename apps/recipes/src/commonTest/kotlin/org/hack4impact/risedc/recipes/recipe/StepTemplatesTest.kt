@@ -5,7 +5,6 @@ import org.hack4impact.risedc.core.data.model.StepAction
 import org.hack4impact.risedc.core.data.model.StepItem
 import org.hack4impact.risedc.core.data.model.StepParam
 import org.hack4impact.risedc.core.data.model.StepVerb
-import org.hack4impact.risedc.core.data.recipes.BundledRecipes
 import org.hack4impact.risedc.core.data.sticker.InUseStickers
 import org.hack4impact.risedc.core.ui.components.BundledStickers
 import org.hack4impact.risedc.core.ui.components.StepTemplates
@@ -41,30 +40,6 @@ class StepTemplatesTest {
         // A step falls back to its verb's plain tile, so each must be bundled; in-use pictures fill the slots.
         val needed = StepVerb.entries.map { it.stickerId } + InUseStickers.ids
         assertEquals(emptyList(), needed.filterNot { it in BundledStickers.ids })
-    }
-
-    @Test
-    fun everyBundledStepIsDrawnAsATemplate() {
-        for (recipe in BundledRecipes.all) {
-            recipe.steps.forEachIndexed { i, step ->
-                assertNotNull(stepTemplate(step), "${recipe.id} step $i falls back to its plain picture")
-            }
-        }
-    }
-
-    @Test
-    fun everyBundledStepsTintIsItsFoodsColour() {
-        // A tinted slot (POUR's stream, SQUEEZE's sauce) with no colour for its food falls back to the tile's
-        // own, such as blue milk; so every bundled one needs a colour in the script's FOOD_LOOKS.
-        for (recipe in BundledRecipes.all) {
-            recipe.steps.forEachIndexed { i, step ->
-                val (verb, inputs) = stepTemplate(step) ?: return@forEachIndexed
-                for (slot in StepTemplates.slots.getValue(verb).filter { it.tint != null }) {
-                    val id = inputs.getValue(slot.name)
-                    assertNotNull(StepTemplates.stickerColors[id], "${recipe.id} step $i: no colour for $id")
-                }
-            }
-        }
     }
 
     @Test

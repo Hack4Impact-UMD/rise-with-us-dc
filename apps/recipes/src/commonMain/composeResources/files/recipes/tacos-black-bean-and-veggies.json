@@ -1,0 +1,236 @@
+{
+  "id": "bundled-tacos-black-bean-and-veggies",
+  "title": "Tacos: Black bean and veggies",
+  "mealTypes": [
+    "LUNCH",
+    "DINNER"
+  ],
+  "minutes": 10,
+  "servings": 2,
+  "imageId": "D12",
+  "ingredients": [
+    {
+      "name": "Taco shells",
+      "amount": "1 box",
+      "imageId": "R05",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Tomatoes",
+      "amount": "1 tomato",
+      "imageId": "25",
+      "storeSection": "PRODUCE"
+    },
+    {
+      "name": "Lettuce",
+      "amount": "1 head",
+      "imageId": "46",
+      "storeSection": "PRODUCE"
+    },
+    {
+      "name": "Shredded cheese",
+      "amount": "1 bag",
+      "imageId": "345a",
+      "storeSection": "DAIRY_AND_EGGS"
+    },
+    {
+      "name": "Black beans",
+      "amount": "1 can",
+      "imageId": "287",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Taco sauce",
+      "amount": "1 bottle",
+      "imageId": "R30",
+      "storeSection": "PANTRY"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife",
+      "imageId": "K01"
+    },
+    {
+      "name": "Cutting board",
+      "imageId": "K04"
+    },
+    {
+      "name": "Microwave",
+      "imageId": "K38"
+    },
+    {
+      "name": "Bowl",
+      "imageId": "K42"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put taco shells on plate",
+      "imageId": "STEP01",
+      "action": {
+        "verb": "PUT_ON_PLATE",
+        "inputs": {
+          "FOOD": {
+            "name": "Taco shells",
+            "imageId": "P29"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Taco shells",
+          "imageId": "R05"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Pour beans in a bowl and microwave for 1 minute",
+      "imageId": "STEP35",
+      "action": {
+        "verb": "MICROWAVE_PUT_IN",
+        "inputs": {
+          "FOOD": {
+            "name": "Black beans",
+            "imageId": "P23"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Black beans",
+          "imageId": "287"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Bowl",
+          "imageId": "K42"
+        },
+        {
+          "name": "Microwave",
+          "imageId": "K38"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    },
+    {
+      "instruction": "Cut veggies",
+      "imageId": "STEP07",
+      "action": {
+        "verb": "CUT",
+        "inputs": {
+          "FOOD": {
+            "name": "Tomatoes",
+            "imageId": "25"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Tomatoes",
+          "imageId": "25"
+        },
+        {
+          "name": "Lettuce",
+          "imageId": "46"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Knife",
+          "imageId": "K01"
+        },
+        {
+          "name": "Cutting board",
+          "imageId": "K04"
+        }
+      ],
+      "safety": [
+        "SHARP"
+      ]
+    },
+    {
+      "instruction": "Put beans, cheese, and veggies in taco shells",
+      "imageId": "D12",
+      "ingredients": [
+        {
+          "name": "Black beans",
+          "imageId": "287"
+        },
+        {
+          "name": "Shredded cheese",
+          "imageId": "345a"
+        },
+        {
+          "name": "Tomatoes",
+          "imageId": "25"
+        },
+        {
+          "name": "Lettuce",
+          "imageId": "46"
+        },
+        {
+          "name": "Taco shells",
+          "imageId": "R05"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Bowl",
+          "imageId": "K42"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    },
+    {
+      "instruction": "Pour taco sauce on taco",
+      "imageId": "STEP05",
+      "action": {
+        "verb": "POUR",
+        "inputs": {
+          "FOOD": {
+            "name": "Taco sauce",
+            "imageId": "R30"
+          },
+          "INTO": {
+            "name": "Taco shells",
+            "imageId": "D12"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Taco sauce",
+          "imageId": "R30"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

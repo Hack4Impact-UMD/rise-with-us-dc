@@ -1,9 +1,15 @@
 package org.hack4impact.risedc.transit.trip
 
 import com.russhwolf.settings.MapSettings
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -12,13 +18,17 @@ import org.hack4impact.risedc.core.common.location.LocationResult
 import org.hack4impact.risedc.core.data.model.BusStop
 import org.hack4impact.risedc.core.data.model.LatLng
 import org.hack4impact.risedc.core.data.model.Maneuver
+import org.hack4impact.risedc.core.data.model.RailLine
+import org.hack4impact.risedc.core.data.model.Station
 import org.hack4impact.risedc.core.data.model.Trip
 import org.hack4impact.risedc.core.data.model.TripSource
 import org.hack4impact.risedc.core.data.model.TripStep
+import org.hack4impact.risedc.core.data.network.KeyApi
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.Arrival
 import org.hack4impact.risedc.core.data.transit.ArrivalStatus
 import org.hack4impact.risedc.core.data.transit.ArrivalsResult
+import org.hack4impact.risedc.core.data.transit.TransitArrivals
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.progress.Phase
@@ -51,7 +61,7 @@ class TripSessionTest {
     private val checkpoints = TripCheckpointStore(MapSettings(), RiseJson)
 
     private fun TestScope.session(arrivals: ArrivalsResult? = null) =
-        TripSession(location, checkpoints, { arrivals }, { testScheduler.currentTime }, backgroundScope)
+        TripSession(location, checkpoints, { _, _ -> arrivals }, { testScheduler.currentTime }, backgroundScope)
 
     /** Two agreeing fixes at [at], 2 s apart. */
     private fun TestScope.arriveAt(at: LatLng) = repeat(2) {
@@ -93,7 +103,7 @@ class TripSessionTest {
         val ending = object : LocationProvider by location {
             override fun locationUpdates() = flowOf(LocationResult.PermissionDenied)
         }
-        val session = TripSession(ending, checkpoints, { null }, { testScheduler.currentTime }, backgroundScope)
+        val session = TripSession(ending, checkpoints, { _, _ -> null }, { testScheduler.currentTime }, backgroundScope)
         session.start(trip, checkpoint = null)
         runCurrent()
         assertEquals(LocationResult.PermissionDenied, session.active.value?.locationProblem)
@@ -151,10 +161,176 @@ class TripSessionTest {
         assertEquals(1, session.active.value?.nextArrival?.minutes)
     }
 
+    /** The real arrivals, over a WMATA answer with a bus the wrong way now and the right one in [rightIn] minutes. */
+    private fun TestScope.liveSession(rightIn: Int): TripSession {
+        val body = """{"Predictions":[
+            {"RouteID":"D10","DirectionText":"East to Congress Heights","DirectionNum":"0","Minutes":0},
+            {"RouteID":"D10","DirectionText":"West to Foggy Bottom","DirectionNum":"1","Minutes":$rightIn}]}"""
+        val engine = MockEngine.create {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { respond(body) }
+        }
+        val arrivals = TransitArrivals(KeyApi(HttpClient(engine), "https://api.test") { "token" })
+        return TripSession(location, checkpoints, arrivals::forStep, { testScheduler.currentTime }, backgroundScope)
+    }
+
+    @Test
+    fun aTrainThatEndsBeforeTheExitDoesNotTurnWaitIntoGetOn() = runTest {
+        val body = """{"Trains":[
+            {"Line":"RD","DestinationCode":"B08","DestinationName":"Silver Spring","Min":"BRD"},
+            {"Line":"RD","DestinationCode":"B09","DestinationName":"Forest Glen","Min":"6"}]}"""
+        val engine = MockEngine.create {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { respond(body) }
+        }
+        val arrivals = TransitArrivals(KeyApi(HttpClient(engine), "https://api.test") { "token" })
+        val session =
+            TripSession(location, checkpoints, arrivals::forStep, { testScheduler.currentTime }, backgroundScope)
+        val forestGlen = Station("B09", "Forest Glen", 39.015413, -77.042953)
+        // The planned train goes on to Glenmont, but any that reaches Forest Glen will do.
+        val wait = TripStep.WaitRail(metroCenter, RailLine.RD, toward = Station("B11", "Glenmont"))
+        val ride = TripStep.RideRail(listOf(metroCenter, forestGlen), forestGlen)
+
+        session.start(busTrip.copy(steps = listOf(wait, ride)), checkpoint = null)
+        advanceTimeBy(1_000)
+
+        assertEquals(Phase.WAIT, session.active.value?.progress?.phase)
+        assertEquals("Forest Glen", session.active.value?.nextArrival?.destination)
+    }
+
+    private val metroCenter = Station("A01", "Metro Center", 38.898303, -77.028099)
+    private val unionStation = Station("B03", "Union Station", 38.897723, -77.006745)
+    private val railTrip = busTrip.copy(
+        steps = listOf(
+            TripStep.WaitRail(metroCenter, RailLine.RD, toward = Station("B11", "Glenmont")),
+            TripStep.RideRail(listOf(metroCenter, unionStation), unionStation),
+        ),
+    )
+
+    private fun ActiveTrip.view() = stepView(trip, progress, nextArrival)
+
+    @Test
+    fun theArrivingTrainIsNamedFromWaitThroughGetOn() = runTest {
+        val soon = Arrival("RD", "Silver Spring", 2, ArrivalStatus.MINUTES)
+        var next = soon
+        val session = TripSession(location, checkpoints, { _, _ ->
+            ArrivalsResult.Arrivals(listOf(next), Instant.fromEpochSeconds(0), stale = false)
+        }, { testScheduler.currentTime }, backgroundScope)
+        val seen = mutableListOf<Pair<String, String>>()
+        // Every state the screen could draw, so a name that flickers as the phase changes is caught.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.active.collect { active -> active?.view()?.let { seen += it.heading to it.line } }
+        }
+        session.start(railTrip, checkpoint = null)
+        runCurrent()
+        next = soon.copy(minutes = 0, status = ArrivalStatus.BOARDING)
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertEquals(
+            listOf(
+                "Wait for Train" to "Look for the Red Line train to Glenmont",
+                "Wait for Train" to "Look for the Red Line train to Silver Spring",
+                "Get On Train" to "Look for the Red Line train to Silver Spring",
+            ),
+            seen.distinct(),
+        )
+    }
+
+    @Test
+    fun getOnKeepsTheTrainsNameUntilAnotherIsArriving() = runTest {
+        val boarding = Arrival("RD", "Silver Spring", 0, ArrivalStatus.BOARDING)
+        var next: Arrival? = boarding
+        val session = TripSession(location, checkpoints, { _, _ ->
+            next?.let { ArrivalsResult.Arrivals(listOf(it), Instant.fromEpochSeconds(0), stale = false) }
+        }, { testScheduler.currentTime }, backgroundScope)
+        fun shown() = session.active.value!!.view().let { Triple(it.heading, it.line, it.caption) }
+        fun refresh(to: Arrival?) {
+            next = to
+            advanceTimeBy(31_000)
+            runCurrent()
+        }
+        val silverSpring = "Look for the Red Line train to Silver Spring"
+        session.start(railTrip, checkpoint = null)
+        runCurrent()
+        assertEquals(Triple("Get On Train", silverSpring, "Boarding now"), shown())
+
+        // A later train, no answer, and the app leaving the screen and coming back.
+        refresh(Arrival("RD", "Glenmont", 8, ArrivalStatus.MINUTES))
+        assertEquals(Triple("Get On Train", silverSpring, null), shown())
+        refresh(null)
+        assertEquals(Triple("Get On Train", silverSpring, null), shown())
+        session.setInForeground(false)
+        runCurrent()
+        session.setInForeground(true)
+        runCurrent()
+        assertEquals(Triple("Get On Train", silverSpring, null), shown())
+
+        refresh(Arrival("RD", "Glenmont", 0, ArrivalStatus.ARRIVING))
+        val glenmont = "Look for the Red Line train to Glenmont"
+        assertEquals(Triple("Get On Train", glenmont, "Arriving now"), shown())
+    }
+
+    @Test
+    fun aPracticeRunNamesThePlannedTrain() = runTest {
+        val session = session()
+        val seen = mutableSetOf<Pair<String, String>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.active.collect { active ->
+                active?.takeIf { it.nextArrival != null && it.progress.phase in listOf(Phase.WAIT, Phase.BOARD) }
+                    ?.view()?.let { seen += it.heading to it.line }
+            }
+        }
+        // The practice track starts from a walk.
+        val walk = TripStep.Walk(Maneuver.DEPART, 1, end = metroCenter.position)
+        session.startPractice(railTrip.copy(steps = listOf(walk) + railTrip.steps), speed = 1)
+        advanceTimeBy(300_000)
+        val line = "Look for the Red Line train to Glenmont"
+        assertEquals(setOf("Wait for Train" to line, "Get On Train" to line), seen)
+    }
+
+    private fun busTripTo(headsign: String?) =
+        busTrip.copy(steps = listOf(TripStep.WaitBus(stop, "D10", headsign), busTrip.steps.last()))
+
+    @Test
+    fun aBusGoingTheOtherWayDoesNotTurnWaitIntoGetOn() = runTest {
+        val session = liveSession(rightIn = 8)
+        session.start(busTripTo("Foggy Bottom"), checkpoint = null)
+        advanceTimeBy(1_000)
+        assertEquals(Phase.WAIT, session.active.value?.progress?.phase)
+        // The time shown is the right bus's.
+        assertEquals("West to Foggy Bottom", session.active.value?.nextArrival?.destination)
+        assertEquals(8, session.active.value?.nextArrival?.minutes)
+        session.stop()
+
+        val here = liveSession(rightIn = 1)
+        here.start(busTripTo("Foggy Bottom"), checkpoint = null)
+        advanceTimeBy(1_000)
+        assertEquals(Phase.BOARD, here.active.value?.progress?.phase)
+    }
+
+    @Test
+    fun withNoKnownDirectionNoBusIsAnnouncedButTheRideStillStarts() = runTest {
+        // An older saved trip, and a headsign WMATA words in a way the app can't match.
+        for (headsign in listOf(null, "Somewhere Else")) {
+            val session = liveSession(rightIn = 1)
+            session.start(busTripTo(headsign), checkpoint = null)
+            advanceTimeBy(1_000)
+            assertEquals(Phase.WAIT, session.active.value?.progress?.phase)
+            assertNull(session.active.value?.nextArrival)
+            // The bus pulls away with the person on it: about 17 m/s east.
+            for (step in 0..6) {
+                location.updates.tryEmit(LocationResult.Success(38.9, -77.03 + step * 0.0004, 5.0, 0))
+                advanceTimeBy(2_000)
+            }
+            assertEquals(Phase.RIDE, session.active.value?.progress?.phase, "$headsign")
+            session.stop()
+        }
+    }
+
     @Test
     fun arrivalsAreNotAskedForInTheBackground() = runTest {
         var calls = 0
-        val session = TripSession(location, checkpoints, {
+        val session = TripSession(location, checkpoints, { _, _ ->
             calls++
             bus(minutes = 5)
         }, { 0L }, backgroundScope)
@@ -187,7 +363,7 @@ class TripSessionTest {
         fun TestScope.forgetting() = TripSession(
             location,
             checkpoints,
-            { null },
+            { _, _ -> null },
             { testScheduler.currentTime },
             backgroundScope,
             forget = { forgotten += it.id },
@@ -246,7 +422,7 @@ class TripSessionTest {
             ),
             TripSource.AD_HOC,
         )
-        val session = TripSession(location, checkpoints, {
+        val session = TripSession(location, checkpoints, { _, _ ->
             asked++
             null
         }, { testScheduler.currentTime }, backgroundScope)

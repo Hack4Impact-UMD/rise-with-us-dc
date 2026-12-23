@@ -140,6 +140,8 @@ class GroceryDraftViewModelTest : MainDispatcherTest() {
         val vm = draft()
         vm.makeList()
         vm.makeList()
+        // The list is in the store a moment before the ViewModel hears that it was saved.
+        vm.state.first { it.savedListId != null }
         val saved = store.observeAll().first()
         assertEquals(1, saved.size)
         assertEquals(saved.single().id, vm.state.value.savedListId)

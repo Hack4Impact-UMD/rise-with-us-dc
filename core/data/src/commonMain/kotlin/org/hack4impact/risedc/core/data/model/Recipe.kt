@@ -46,6 +46,7 @@ data class Utensil(val name: String, val imageId: String? = null)
 /**
  * [imageId] is the closest step-action sticker id, or null. It's the step's picture when [action] is null or
  * can't be drawn (an input without a bundled sticker), so set it to [StepVerb.stickerId] alongside an action.
+ * Where no tile fits, a cookbook step without an action may show the recipe's dish or one of the step's items.
  * [action] says what the step does as a call, such as spread(food = jelly, onto = bread), so the screen can
  * draw the recipe's own food in the action's picture.
  * [ingredients] and [utensils] are the recipe's items this step uses, with their names
@@ -67,9 +68,12 @@ data class RecipeStep(
 @Serializable
 data class CookingProgress(val recipeId: String, val stepIndex: Int = 0, val updatedAtMillis: Long = 0L)
 
-/** Saved recipe experience preferences. */
+/**
+ * The Recipes settings saved on this device. [snapAndCook] only turns Snap & Cook off: it can't turn it on in a build
+ * where it isn't available (`SnapAndCook.isAvailable`).
+ */
 @Serializable
-data class CookingPreferences(val readStepsAloud: Boolean = true)
+data class CookingPreferences(val readStepsAloud: Boolean = true, val snapAndCook: Boolean = true)
 
 /** An ingredient or utensil used in a step: its on-screen name and its sticker id, or null. */
 @Serializable
@@ -111,7 +115,12 @@ enum class StepParam { FOOD, ONTO, INTO }
  * its template draws. A tool or appliance the tile already shows, such as the knife or the toaster, isn't an
  * input. Each has a template in core/ui (scripts/step-templates.py) with a slot per param.
  */
-enum class StepVerb(val stickerId: String, val params: List<StepParam>) {
+enum class StepVerb(
+    val stickerId: String,
+    val params: List<StepParam>,
+    /** Its picture only fits certain stickers (the flat bread slice, the open blender), so Snap can't use it. */
+    val cookbookOnly: Boolean = false,
+) {
     PUT_ON_PLATE("STEP01", listOf(StepParam.FOOD)),
     SPREAD("STEP02", listOf(StepParam.FOOD, StepParam.ONTO)),
     SQUEEZE("STEP03", listOf(StepParam.FOOD, StepParam.ONTO)),
@@ -122,7 +131,7 @@ enum class StepVerb(val stickerId: String, val params: List<StepParam>) {
     PEEL("STEP08", listOf(StepParam.FOOD)),
     MIX("STEP09", listOf(StepParam.FOOD)),
     BLEND("STEP10", listOf(StepParam.FOOD)),
-    MICROWAVE("STEP11", listOf(StepParam.FOOD)),
+    MICROWAVE("STEP36", listOf(StepParam.FOOD)),
     TOAST("STEP12", listOf(StepParam.FOOD)),
     OPEN("STEP13", listOf(StepParam.FOOD)),
     LID_OFF("STEP14", listOf(StepParam.FOOD)),
@@ -148,6 +157,19 @@ enum class StepVerb(val stickerId: String, val params: List<StepParam>) {
 
     /** Peeling fruit with the fingers, like a banana or an orange; [PEEL]'s picture shows a peeler. */
     PEEL_BY_HAND("STEP32", listOf(StepParam.FOOD)),
+
+    /** Food going into the open microwave; [MICROWAVE]'s picture has the door shut. */
+    MICROWAVE_PUT_IN("STEP35", listOf(StepParam.FOOD), cookbookOnly = true),
+    MICROWAVE_TAKE_OUT("STEP37", listOf(StepParam.FOOD), cookbookOnly = true),
+
+    /** The second bread slice going on an open sandwich. */
+    PUT_TOP_SLICE("STEP38", listOf(StepParam.FOOD, StepParam.ONTO), cookbookOnly = true),
+    POUR_INTO_BLENDER("STEP39", listOf(StepParam.FOOD, StepParam.INTO), cookbookOnly = true),
+
+    /** Loose pieces falling from their bag; [ADD_TO_BLENDER] is one whole item. */
+    DROP_INTO_BLENDER("STEP40", listOf(StepParam.FOOD, StepParam.INTO), cookbookOnly = true),
+    ADD_TO_BLENDER("STEP41", listOf(StepParam.FOOD, StepParam.INTO), cookbookOnly = true),
+    SCOOP_INTO_BLENDER("STEP42", listOf(StepParam.FOOD, StepParam.INTO), cookbookOnly = true),
 }
 
 @Serializable

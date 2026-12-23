@@ -66,7 +66,7 @@ object StepTemplates {
             TemplateSlot("food", SlotRect(88f, 36f, 80f, 80f)),
         ),
         "MICROWAVE" to listOf(
-            TemplateSlot("food", SlotRect(66f, 52f, 84f, 84f)),
+            TemplateSlot("food", SlotRect(62f, 58f, 86f, 86f)),
         ),
         "TOAST" to listOf(
             TemplateSlot("food", SlotRect(80f, 28f, 80f, 80f)),
@@ -140,6 +140,44 @@ object StepTemplates {
         "PEEL_BY_HAND" to listOf(
             TemplateSlot("food", SlotRect(44f, 28f, 150f, 150f)),
         ),
+        "MICROWAVE_PUT_IN" to listOf(
+            TemplateSlot("food", SlotRect(75f, 72f, 108f, 108f)),
+        ),
+        "MICROWAVE_TAKE_OUT" to listOf(
+            TemplateSlot("food", SlotRect(85f, 57f, 88f, 88f)),
+        ),
+        "PUT_TOP_SLICE" to listOf(
+            TemplateSlot("onto", SlotRect(57f, 44f, 142f, 142f)),
+            TemplateSlot("food", SlotRect(57f, 26f, 142f, 142f)),
+        ),
+        "POUR_INTO_BLENDER" to listOf(
+            TemplateSlot("into", SlotRect(72f, 74f, 112f, 112f)),
+            TemplateSlot(
+                "food",
+                SlotRect(36.09f, 14.42f, 96f, 96f),
+                rotation = 106f,
+                openingAt = SlotPoint(121f, 73f),
+                tint = 0xFFE8C47E,
+            ),
+        ),
+        "DROP_INTO_BLENDER" to listOf(
+            TemplateSlot("into", SlotRect(72f, 74f, 112f, 112f)),
+            TemplateSlot(
+                "food",
+                SlotRect(78.8f, 29.67f, 76f, 76f),
+                rotation = 150f,
+                openingAt = SlotPoint(132f, 94f),
+                tint = 0xFFE6A878,
+            ),
+        ),
+        "ADD_TO_BLENDER" to listOf(
+            TemplateSlot("into", SlotRect(72f, 74f, 112f, 112f)),
+            TemplateSlot("food", SlotRect(88f, 26f, 80f, 80f)),
+        ),
+        "SCOOP_INTO_BLENDER" to listOf(
+            TemplateSlot("into", SlotRect(72f, 74f, 112f, 112f)),
+            TemplateSlot("food", SlotRect(93f, 26f, 84f, 84f)),
+        ),
     )
 
     /** Where a sticker's opening is when [stickerOpenings] doesn't say: the top middle. */
@@ -155,7 +193,9 @@ object StepTemplates {
         "347" to 0xFFEFE4CC,
         "348" to 0xFFF1EAD8,
         "R38" to 0xFFE8B33C,
+        "P38" to 0xFFE8B33C,
         "R39" to 0xFFF59A1C,
+        "K61" to 0xFFCFE8F5,
         "420" to 0xFFE0A020,
         "421" to 0xFFB5651D,
         "424" to 0xFFF3EEDD,
@@ -169,16 +209,22 @@ object StepTemplates {
         "473" to 0xFFF2C21B,
         "475" to 0xFFF5EED6,
         "Q03" to 0xFFF5EED6,
+        "R30" to 0xFFD9562B,
         "R18" to 0xFFE6B04C,
         "R20" to 0xFFC88F52,
         "S19" to 0xFF9A5A2A,
         "R37" to 0xFFC08A5A,
         "111" to 0xFF4A5FB8,
+        "R09" to 0xFFD0283A,
+        "R10" to 0xFF6A3A86,
+        "345a" to 0xFFF2A044,
     )
 
     /** Where a sticker's opening (spout, cap) is, as fractions of its size, where it isn't the default. */
     val stickerOpenings: Map<String, SlotPoint> = mapOf(
         "308" to SlotPoint(0.395f, 0.2f),
+        "P38" to SlotPoint(0.5f, 0.155f),
+        "K61" to SlotPoint(0.4f, 0.28f),
     )
 }
 

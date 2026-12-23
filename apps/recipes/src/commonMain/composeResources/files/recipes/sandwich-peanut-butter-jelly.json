@@ -1,0 +1,172 @@
+{
+  "id": "bundled-sandwich-peanut-butter-jelly",
+  "title": "Sandwich: Peanut Butter & Jelly",
+  "mealTypes": [
+    "LUNCH"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D10",
+  "ingredients": [
+    {
+      "name": "Bread",
+      "amount": "1 loaf",
+      "imageId": "R01",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Peanut butter",
+      "amount": "1 jar",
+      "imageId": "479",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Jelly",
+      "amount": "1 jar",
+      "imageId": "J02",
+      "storeSection": "PANTRY"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife",
+      "imageId": "K46"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put one slice of bread on your plate",
+      "imageId": "STEP01",
+      "action": {
+        "verb": "PUT_ON_PLATE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Spread peanut butter on the bread",
+      "imageId": "STEP02",
+      "action": {
+        "verb": "SPREAD",
+        "inputs": {
+          "FOOD": {
+            "name": "Peanut butter",
+            "imageId": "479"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Peanut butter",
+          "imageId": "479"
+        },
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Knife",
+          "imageId": "K46"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Squeeze or spread jelly on the bread",
+      "imageId": "STEP02",
+      "action": {
+        "verb": "SPREAD",
+        "inputs": {
+          "FOOD": {
+            "name": "Jelly",
+            "imageId": "J02"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Jelly",
+          "imageId": "J02"
+        },
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Knife",
+          "imageId": "K46"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Put the second piece of bread on top and enjoy!",
+      "imageId": "STEP38",
+      "action": {
+        "verb": "PUT_TOP_SLICE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P24"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P25"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}
