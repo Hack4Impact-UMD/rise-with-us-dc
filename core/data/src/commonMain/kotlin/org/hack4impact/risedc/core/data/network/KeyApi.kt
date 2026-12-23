@@ -9,8 +9,14 @@ import io.ktor.client.request.post
 import io.ktor.client.statement.HttpResponse
 import kotlinx.io.IOException
 
-/** This build or device couldn't get an App Check token, so the key API can't be asked. */
-internal class NoAppCheckTokenException : IOException("No App Check token, so the key API can't be called.")
+/**
+ * This build can't have an App Check token: none is set up, or Firebase refused it. So the key API can't be asked,
+ * and trying again won't help until that's fixed. Being offline is a plain [IOException] instead.
+ */
+internal class NoAppCheckTokenException(
+    message: String = "No App Check token, so the key API can't be called.",
+    cause: Throwable? = null,
+) : IOException(message, cause)
 
 /**
  * The small API that holds the Gemini and WMATA keys (functions/, decision 0017). Adds the App Check token to each
@@ -46,7 +52,11 @@ class KeyApi(private val http: HttpClient, private val baseUrl: String, private 
         }
     }
 
-    private suspend fun requireToken() = appCheck.token() ?: throw NoAppCheckTokenException()
+    /**
+     * The token every request needs. The providers keep it until it's about to expire, so asking for it ahead of a
+     * request costs nothing extra. Throws [NoAppCheckTokenException], or another [IOException] when offline.
+     */
+    internal suspend fun requireToken(): String = appCheck.token() ?: throw NoAppCheckTokenException()
 
     internal companion object {
         const val TOKEN_HEADER = "X-Firebase-AppCheck"

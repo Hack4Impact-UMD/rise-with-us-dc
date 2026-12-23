@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.IOException
 import org.hack4impact.risedc.core.data.network.KeyApi
+import org.hack4impact.risedc.core.data.network.NoAppCheckTokenException
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.transit.isNonIoNetworkFailure
 import kotlin.time.Duration.Companion.seconds
@@ -54,20 +55,33 @@ internal class KeyApiSnapAndCook(
 
     private suspend fun ask(photo: ByteArray): SnapResult {
         val prepared = prepare(photo)
-        return when {
-            prepared == null -> {
-                log?.note("The photo isn't a JPEG or PNG the app can read; nothing was sent.")
-                SnapResult.BadPhoto
-            }
-            // Reserved before sending, so a failed call still counts.
-            !budget.reserve() -> SnapResult.LimitReached
-            else -> send(prepared)
+        if (prepared == null) {
+            log?.note("The photo isn't a JPEG or PNG the app can read; nothing was sent.")
+            return SnapResult.BadPhoto
         }
+        return send(prepared)
     }
 
     // Broad because a wasmJs fetch failure is a plain Error, and any unreadable reply is INVALID_REPLY.
     @Suppress("TooGenericExceptionCaught")
     private suspend fun send(photo: PreparedPhoto): SnapResult = try {
+        // Before reserving: without a token nothing is sent, so it mustn't use up one of the day's tries.
+        api.requireToken()
+        // Reserved before sending, so a failed call still counts.
+        if (budget.reserve()) post(photo) else SnapResult.LimitReached
+    } catch (e: CancellationException) {
+        throw e // The deadline relies on cancellation reaching it.
+    } catch (e: NoAppCheckTokenException) {
+        // The same as the API's 401: this build isn't accepted. The person may well be online.
+        log?.note("Nothing was sent: ${e.message}")
+        SnapResult.Failed(FailureReason.SERVICE_UNAVAILABLE)
+    } catch (e: Throwable) {
+        log?.note("The request failed:\n${e.stackTraceToString()}")
+        val offline = e is IOException || e.isNonIoNetworkFailure()
+        SnapResult.Failed(if (offline) FailureReason.NETWORK else FailureReason.INVALID_REPLY)
+    }
+
+    private suspend fun post(photo: PreparedPhoto): SnapResult {
         val response = api.post("/snap") {
             expectSuccess = false
             contentType(ContentType.parse(photo.mimeType))
@@ -76,7 +90,7 @@ internal class KeyApiSnapAndCook(
         // Read as text so a debug build can show exactly what came back.
         val raw = response.bodyAsText()
         log?.note("HTTP ${response.status}\n$raw")
-        when {
+        return when {
             response.status.isSuccess() -> RiseJson.decodeFromString<SnapReply>(raw).toResult()
             response.status == HttpStatusCode.TooManyRequests -> SnapResult.Failed(FailureReason.RATE_LIMITED)
             // The API is down, or didn't accept this build's App Check token.
@@ -84,12 +98,6 @@ internal class KeyApiSnapAndCook(
                 response.status == HttpStatusCode.Unauthorized -> SnapResult.Failed(FailureReason.SERVICE_UNAVAILABLE)
             else -> SnapResult.Failed(FailureReason.REQUEST)
         }
-    } catch (e: CancellationException) {
-        throw e // The deadline relies on cancellation reaching it.
-    } catch (e: Throwable) {
-        log?.note("The request failed:\n${e.stackTraceToString()}")
-        val offline = e is IOException || e.isNonIoNetworkFailure()
-        SnapResult.Failed(if (offline) FailureReason.NETWORK else FailureReason.INVALID_REPLY)
     }
 
     private fun SnapReply.toResult(): SnapResult = when (result) {

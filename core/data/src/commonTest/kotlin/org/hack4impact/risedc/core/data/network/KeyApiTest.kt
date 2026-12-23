@@ -22,7 +22,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** A [KeyApi] over [http] whose App Check always gives [token]. */
-internal fun testApi(http: HttpClient, token: String? = "token") = KeyApi(http, "https://api.test") { token }
+internal fun testApi(http: HttpClient, token: String? = "token") = testApi(http) { token }
+
+internal fun testApi(http: HttpClient, appCheck: AppCheckTokens) = KeyApi(http, "https://api.test", appCheck)
 
 class KeyApiTest {
     private val firebase = ApiEnvironment.DEV.firebase(RiseApp.TRANSIT, ClientPlatform.ANDROID)
@@ -62,10 +64,19 @@ class KeyApiTest {
     }
 
     @Test
-    fun aRefusedDebugTokenIsLikeBeingOffline() = runTest {
-        val engine = MockEngine { respond("{}", HttpStatusCode.Forbidden, jsonHeaders) }
-        val error = assertFailsWith<IOException> { DebugAppCheck(client(engine), firebase, "secret").token() }
+    fun aRefusedDebugTokenIsNotTheSameAsBeingOffline() = runTest {
+        val refused = MockEngine { respond("{}", HttpStatusCode.Forbidden, jsonHeaders) }
+        val error = assertFailsWith<NoAppCheckTokenException> {
+            DebugAppCheck(client(refused), firebase, "secret").token()
+        }
         assertFalse("secret" in error.stackTraceToString())
+
+        val down = MockEngine { respond("{}", HttpStatusCode.ServiceUnavailable, jsonHeaders) }
+        val offline = MockEngine { throw IOException("offline") }
+        for (engine in listOf(down, offline)) {
+            val failure = assertFailsWith<IOException> { DebugAppCheck(client(engine), firebase, "secret").token() }
+            assertFalse(failure is NoAppCheckTokenException)
+        }
     }
 
     @Test
