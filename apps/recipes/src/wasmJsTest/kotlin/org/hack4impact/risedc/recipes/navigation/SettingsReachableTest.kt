@@ -19,6 +19,7 @@ import org.hack4impact.risedc.core.data.di.keyApiModule
 import org.hack4impact.risedc.core.data.network.RiseApp
 import org.hack4impact.risedc.recipes.RecipesApp
 import org.hack4impact.risedc.recipes.recipesModule
+import org.hack4impact.risedc.recipes.snap.SnapAccess
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import kotlin.test.AfterTest
@@ -29,12 +30,16 @@ import kotlin.test.Test
 class SettingsReachableTest {
     private val saved = MapSettings()
 
-    private fun start(debugBuild: Boolean) {
+    /** The browser has no camera, so [fakeCamera] adds one; without it the app's own binding is used. */
+    private fun start(debugBuild: Boolean, fakeCamera: Boolean = false) {
         initKoin(
             dataModule,
             keyApiModule(RiseApp.RECIPES, debugBuild = true),
             recipesModule(debugBuild, useKeyApi = false),
-            module { single<Settings> { saved } },
+            module {
+                single<Settings> { saved }
+                if (fakeCamera) single { SnapAccess(get(), hasCamera = true) }
+            },
         )
     }
 
@@ -62,8 +67,18 @@ class SettingsReachableTest {
 
     @Test
     fun whereSnapAndCookIsAvailableItHasASwitch() = runComposeUiTest {
-        start(debugBuild = true)
+        start(debugBuild = true, fakeCamera = true)
         openSettings()
         waitFor(isToggleable() and isOn() and hasText("Snap & Cook"))
+        onNode(isToggleable() and hasText("Snap & Cook")).performClick()
+        waitFor(isToggleable() and isOff() and hasText("Snap & Cook"))
+    }
+
+    @Test
+    fun withoutACameraSettingsLeavesSnapAndCookOut() = runComposeUiTest {
+        start(debugBuild = true)
+        openSettings()
+        onNodeWithText("Snap & Cook").assertDoesNotExist()
+        onNodeWithText("Recipes from photos aren’t ready yet.").assertDoesNotExist()
     }
 }

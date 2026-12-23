@@ -6,7 +6,8 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- Nothing while Snap and Cook is off in release builds. Turning it on sends photos to Google: declare them here. -->
+	<!-- Nothing while Snap and Cook is off in release builds. Turning it on sends photos to Google: declare them here.
+	     It also makes Recipes use App Check: check again whether a device or other ID must be declared. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>

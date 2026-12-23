@@ -15,7 +15,7 @@
 - There are no ads, and no analytics or crash reporting tools.
 - Recipes, grocery lists, places and photos of places are saved on the device. We have no server that stores them.
 - To plan a trip, the Transit app sends where the trip starts, which is often where the person is, and where it ends to a route planning service.
-- What is typed in the Transit app's search box is sent to a search service, as it is typed.
+- What is typed in the Transit app's search box, or as the address when adding or editing a location, is sent to a search service, as it is typed.
 - Any internet service an app talks to also sees the device's IP address, as with any website.
 
 ## What stays on the device
@@ -26,7 +26,7 @@
 
 - A planned trip includes positions and streets near where the person started. It is deleted when the trip ends. If the app was closed during a trip, it is kept so the person can keep going, and deleted the next time the app starts more than 12 hours later.
 - Photos of places are made smaller and lose their hidden details, such as where they were taken. They are not sent anywhere by the app.
-- While a trip is followed, the app reads the device's location about every 2 seconds to know when to show the next step. Those readings are not saved, and the app doesn't send them to us. On Android the map moves with the person, so the map service is asked for the areas along the way.
+- While a trip is followed, the app reads the device's location about every 2 seconds to know when to show the next step. Those readings are not saved, and the app doesn't send them to us. The map moves with the person. On Android, the map service is asked for the areas along the way. On iPhone and iPad, Apple Maps handles the map, under Apple's own terms.
 
 Steps are read aloud by the device's own voices. The app picks voices that work without the internet.
 
@@ -44,11 +44,11 @@ Steps are read aloud by the device's own voices. The app picks voices that work 
 | When | What | To |
 | --- | --- | --- |
 | A place is opened or a trip is planned | The position of the start and of the end, and the time | Transitous (transitous.org) |
-| Someone types in the search box, even to find a place they saved | The text, about half a second after they stop typing | Photon (photon.komoot.io), run by komoot |
+| Someone types in the search box, even to find a place they saved, or types the address when adding or editing a location | The text, about half a second after they stop typing | Photon (photon.komoot.io), run by komoot |
 | The map is shown on Android | Which area of the map to load. It is around the person and the place | OpenFreeMap (openfreemap.org) |
 | The map is shown on iPhone or iPad | Handled by Apple Maps, under Apple's own terms | Apple |
 | Metro and bus arrival times are shown | The codes of the station or bus stop | Our server, which asks WMATA |
-| A trip is planned | A request for the list of stations, with nothing about the person | Our server, which asks WMATA |
+| A place is opened or a trip is planned | A request for the list of stations, with nothing about the person | Our server, which asks WMATA |
 
 What those services say about it, read on 2026-12-23:
 
@@ -109,7 +109,7 @@ Based on the same code, for the Android and iOS versions as they are now, with S
 | Data | RISE Recipes | RISE DC Transit | Google Play: Data safety | App Store: privacy labels |
 | --- | --- | --- | --- | --- |
 | Precise location | No | Yes: the start of a trip goes to Transitous. On Android the map area goes to OpenFreeMap | Collected, for app functionality, not optional for planning a trip. Shared: TODO, see below | Collected, for app functionality. Linked to the person: yes, see below. Not used for tracking |
-| Searches in the app | No | Text typed in the search box goes to Photon | Collected, for app functionality, optional | TODO: depends on whether Photon keeps it |
+| Searches in the app | No | Text typed in the search box, or as the address when adding or editing a location, goes to Photon | Collected, for app functionality, optional | TODO: depends on whether Photon keeps it |
 | Photos | No, until Snap & Cook is on | No, they stay on the device | Not collected | Not collected |
 | Names, contacts, health, money, messages | No | No | Not collected | Not collected |
 | Device or other IDs | No | Not read by our code. App Check sends proof about the device or app | TODO: check Firebase's guidance for App Check | TODO: the same |
@@ -120,7 +120,7 @@ Based on the same code, for the Android and iOS versions as they are now, with S
 - **Shared (Google Play):** Transitous, Photon and OpenFreeMap aren't working for us under a contract. Google leaves out some transfers that the person asks for. TODO: decide whether planning a trip counts.
 - **Linked to the person (App Store):** the app sends no name or ID, but Transitous's logs hold the IP address next to the position. Apple counts data as linked unless steps are taken to prevent it, so the draft answer is yes. TODO: confirm.
 - **Asking for deletion (Google Play):** there is no account and no way in the app to ask the outside services to delete anything. TODO.
-- **When Snap & Cook is switched on:** Recipes must then answer yes for photos in both stores, and `iosApp/Recipes/iosApp/PrivacyInfo.xcprivacy` must list them.
+- **When Snap & Cook is switched on:** Recipes must then answer yes for photos in both stores, and `iosApp/Recipes/iosApp/PrivacyInfo.xcprivacy` must list them. Recipes would then also use App Check, to send photos to our server, so its "Device or other IDs" answer and that file must be looked at again. TODO: check Firebase's guidance for App Check, as for Transit.
 - The iOS answers must match `iosApp/<App>/iosApp/PrivacyInfo.xcprivacy`.
 
 Sources, read on 2026-12-23: [Transitous](https://transitous.org/privacy/), [OpenFreeMap](https://openfreemap.org/privacy/), [Gemini API terms](https://aistudio.google.com/docs/terms), [Firebase](https://firebase.google.com/support/privacy), [Apple's definitions](https://developer.apple.com/app-store/app-privacy-details/), [Google Play's definitions](https://support.google.com/googleplay/android-developer/answer/10787469).

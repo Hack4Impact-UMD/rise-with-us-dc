@@ -45,7 +45,7 @@ Debug builds call `rise-dc-dev` with an App Check debug token. In the Firebase c
 - **iOS:** `APPCHECK_DEBUG_TOKEN` in your own Xcode scheme's environment (Run > Arguments). Don't share the scheme.
 - **Web on localhost:** `localStorage.setItem("APPCHECK_DEBUG_TOKEN", "...")` in the browser's console, then reload. Optional: without one, reCAPTCHA is used, which works on localhost too.
 
-Without one, Transit has no live arrivals (except on web) and Recipes uses its fake Snap & Cook. Where there is no camera (web, the iOS simulator), Recipes hides Snap & Cook.
+Without one, Transit has no live arrivals (except on web) and Recipes uses its fake Snap & Cook. Where there is no camera (web, the iOS simulator), a debug build of Recipes leaves Snap & Cook out, including its row in Settings. Release builds don't have Snap & Cook yet, so on every device its row in Settings says it isn't ready.
 
 ## Set up a project (once per environment)
 

@@ -10,23 +10,41 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.data.recipes.RecipePreferencesStore
-import org.hack4impact.risedc.core.data.snap.SnapAndCook
+import org.hack4impact.risedc.recipes.snap.SnapAccess
+import org.hack4impact.risedc.recipes.snap.SnapAvailability
 
-/** [snapAndCook] is null where Snap & Cook isn't available in this build: there is nothing to switch. */
-data class SettingsState(val readStepsAloud: Boolean, val snapAndCook: Boolean?)
+data class SettingsState(val readStepsAloud: Boolean, val snapAndCook: SnapSetting)
+
+/** What Settings shows for Snap & Cook. */
+sealed interface SnapSetting {
+    /** A switch, [on] or off. */
+    data class Switch(val on: Boolean) : SnapSetting
+
+    /** This build doesn't have it yet: the row says so, and there is nothing to switch. */
+    data object NotReady : SnapSetting
+
+    /** There is no camera, so nothing leads to it: no row at all. */
+    data object Hidden : SnapSetting
+}
 
 /** The Recipes settings, saved as soon as a switch is tapped. */
-class SettingsViewModel(private val preferences: RecipePreferencesStore, private val snap: SnapAndCook) : ViewModel() {
+class SettingsViewModel(private val preferences: RecipePreferencesStore, private val snap: SnapAccess) : ViewModel() {
     /** Null until the saved settings are read, so a switch never shows the wrong side first. */
     val state: StateFlow<SettingsState?> = preferences.observePreferences()
-        .map { SettingsState(it.readStepsAloud, it.snapAndCook.takeIf { snap.isAvailable }) }
+        .map { SettingsState(it.readStepsAloud, snapSetting(on = it.snapAndCook)) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun setReadStepsAloud(enabled: Boolean) = save { preferences.setReadStepsAloud(enabled) }
 
-    /** Does nothing where Snap & Cook isn't available. */
+    /** Does nothing where there is no switch. */
     fun setSnapAndCook(enabled: Boolean) {
-        if (snap.isAvailable) save { preferences.setSnapAndCook(enabled) }
+        if (snap.offered) save { preferences.setSnapAndCook(enabled) }
+    }
+
+    private fun snapSetting(on: Boolean): SnapSetting = when (snap.availability) {
+        SnapAvailability.Offered -> SnapSetting.Switch(on)
+        SnapAvailability.NotReady -> SnapSetting.NotReady
+        SnapAvailability.NoCamera -> SnapSetting.Hidden
     }
 
     /** Finishes the write even if Back is tapped straight after the switch. */

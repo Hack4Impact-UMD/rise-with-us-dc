@@ -40,6 +40,9 @@ actual val hasCamera: Boolean
 // Launching can throw anything (no camera app, a storage or provider error): all of it is "couldn't open".
 @Suppress("TooGenericExceptionCaught")
 actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)? {
+    // Asked once, so the answer can't change between recompositions and skip the remembers below.
+    val available = remember { hasCamera }
+    if (!available) return null
     val currentOnPhoto by rememberUpdatedState(onPhoto)
     val currentOnError by rememberUpdatedState(onError)
     val scope = rememberCoroutineScope()
@@ -49,7 +52,7 @@ actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit):
         pending?.let { file -> scope.launch { file.deleteQuietly() } }
         pending = null
     }
-    // Cancelling gives null: nothing changes. A failure (no camera, denied) says so instead of doing nothing.
+    // Cancelling gives null: nothing changes. A failure (denied, say) says so instead of doing nothing.
     val camera = rememberCameraPickerLauncher(
         onError = {
             dropPending()

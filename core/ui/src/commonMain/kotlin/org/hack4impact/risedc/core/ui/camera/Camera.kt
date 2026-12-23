@@ -17,7 +17,8 @@ expect val hasCamera: Boolean
 
 /**
  * Opens the system camera, calling [onPhoto] with the picture taken (a temporary file in the app's camera folder)
- * or [onError] if it couldn't open; cancelling calls neither. Null where there is no camera (the browser).
+ * or [onError] if it couldn't open; cancelling calls neither. Null where there is no camera ([hasCamera] is
+ * false: the browser, the iOS simulator).
  */
 @Composable
 expect fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)?
