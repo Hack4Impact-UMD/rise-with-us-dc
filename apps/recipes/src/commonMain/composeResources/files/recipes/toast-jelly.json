@@ -1,0 +1,132 @@
+{
+  "id": "bundled-toast-jelly",
+  "title": "Toast: Jelly",
+  "mealTypes": [
+    "BREAKFAST"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D01",
+  "ingredients": [
+    {
+      "name": "Bread",
+      "amount": "1 loaf",
+      "imageId": "R01",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Jelly",
+      "amount": "1 jar",
+      "imageId": "J02",
+      "storeSection": "PANTRY"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife",
+      "imageId": "K46"
+    },
+    {
+      "name": "Toaster",
+      "imageId": "K26"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put both slices of bread in the toaster",
+      "imageId": "STEP12",
+      "action": {
+        "verb": "TOAST",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Toaster",
+          "imageId": "K26"
+        }
+      ]
+    },
+    {
+      "instruction": "Take toast out and put on plate - be careful, It will be HOT!",
+      "imageId": "STEP01",
+      "action": {
+        "verb": "PUT_ON_PLATE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P02"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Toaster",
+          "imageId": "K26"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    },
+    {
+      "instruction": "Spread jelly on the toast",
+      "imageId": "STEP02",
+      "action": {
+        "verb": "SPREAD",
+        "inputs": {
+          "FOOD": {
+            "name": "Jelly",
+            "imageId": "J02"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P02"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Jelly",
+          "imageId": "J02"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Knife",
+          "imageId": "K46"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

@@ -37,7 +37,7 @@ fun PracticeTripSection(onOpen: (tripId: String) -> Unit) {
         val loaded = trip
         when {
             loaded == null -> Text("Loading practice trip…")
-            loaded.isFailure -> Text("Practice trip didn't load: ${loaded.exceptionOrNull()?.message}")
+            loaded.isFailure -> Text("Practice trip didn't load: ${loaded.exceptionOrNull()?.reason()}")
             else -> {
                 val practice = loaded.getOrThrow()
                 Text("Practice trip: Freedom Plaza to ${practice.name}")

@@ -17,6 +17,7 @@ import org.hack4impact.risedc.core.data.recipes.lookup
 import org.hack4impact.risedc.core.data.recipes.publishedMeals
 import org.hack4impact.risedc.core.data.recipes.savedRecipes
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.clock
+import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.noBundledRecipes
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.recipe
 import org.hack4impact.risedc.recipes.groceries.GroceryDraftViewModel
 import org.hack4impact.risedc.recipes.groceries.MainDispatcherTest
@@ -30,7 +31,7 @@ class CookbookViewModelTest : MainDispatcherTest() {
     private val store = RecipeStore(settings, RiseJson)
     private val progress = CookingProgressStore(settings, RiseJson)
 
-    private fun viewModel(source: SavedRecipeSource = store.savedRecipes()) =
+    private fun viewModel(source: SavedRecipeSource = store.savedRecipes(noBundledRecipes)) =
         CookbookViewModel(source, store, progress).clearedAfterTest()
 
     @Test
@@ -71,7 +72,7 @@ class CookbookViewModelTest : MainDispatcherTest() {
         vm.confirmDelete()
         assertEquals(listOf("kept"), vm.state.first { it.recipes.size == 1 }.recipes.map(Recipe::id))
         assertNull(store.get("snapped"))
-        assertEquals(listOf("kept"), store.publishedMeals(bundled = emptyList()).observeMeals().first().map { it.id })
+        assertEquals(listOf("kept"), store.publishedMeals(noBundledRecipes).observeMeals().first().map { it.id })
         assertNull(progress.getProgress())
     }
 
@@ -103,7 +104,7 @@ class CookbookViewModelTest : MainDispatcherTest() {
         // Use Last-Made List copies the saved list's items; it never looks the recipe up again.
         val draft = GroceryDraftViewModel(
             RecipesRoute.GroceryDraft(fromListId = "list"),
-            store.lookup(),
+            store.lookup(noBundledRecipes),
             lists,
             clock,
             newId = { "new" },

@@ -322,7 +322,7 @@ private fun RouteSummaryResult.toRouteState(): RouteState = when (this) {
     is RouteSummaryResult.Unavailable -> RouteState.Unavailable
 }
 
-/** Bundled places are read-only; Saved ones can be removed and Unsaved (typed) ones saved, in staff mode. */
+/** Bundled places are read-only; Saved ones can be removed and Unsaved (typed) ones saved, by anyone. */
 enum class PlaceKind { Bundled, Saved, Unsaved }
 
 sealed interface LocationState {
@@ -380,7 +380,7 @@ data class HomeState(
     val here: LatLng? get() = (location as? LocationState.Found)?.at
 }
 
-/** Staff mode's address matches for the typed text. */
+/** The address matches for the typed text. */
 sealed interface AddressSearch {
     data object Idle : AddressSearch
 

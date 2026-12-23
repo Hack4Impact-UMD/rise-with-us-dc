@@ -48,6 +48,8 @@ object InUseStickers {
     private val spoonfuls: Map<String, String> = mapOf(
         "321" to "P05", // Plain Greek yogurt
         "322" to "P05", // Plain regular yogurt
+        "R29" to "P36", // Pizza sauce
+        "479" to "P37", // Peanut butter
     )
 
     /**
@@ -64,9 +66,23 @@ object InUseStickers {
         "108" to "P18",
     )
 
+    /**
+     * Food part way through a bundled recipe (its JSON names these): the bagel's halves, the blender filling up, the
+     * open sandwich. Snap & Cook doesn't know what a step's earlier ones made, so it doesn't use them.
+     */
+    private val inCookbookSteps: Set<String> = setOf(
+        "P19", "P20", "P21", // Bagel: whole, halves, halves with sauce
+        "P22", "P23", "P40", // Hot dog on a plate, black beans in a bowl, hot dog
+        "P24", "P25", "P26", "P27", // Flat bread slice; open sandwiches: jelly, meat, veggie
+        "P28", "P29", "P30", // Taco shells: on a plate, without one, with beans
+        "P31", "P32", "P33", "P34", "P35", // Blender: empty, strawberries, and banana, and berries, and yogurt
+        "P38", "P39", // Apple juice opened, peeled banana
+    )
+
     /** Every in-use sticker id, so they can be bundled. */
     val ids: Set<String> =
-        byStoreSticker.values.toSet() + spoonfuls.values + wholes.values + peeledByHand.values + TOAST_SLICE + BERRIES
+        byStoreSticker.values.toSet() + spoonfuls.values + wholes.values + peeledByHand.values + TOAST_SLICE +
+            BERRIES + inCookbookSteps
 
     /** The in-use picture for an ingredient's [storeStickerId], or the same id when it has none. */
     fun forStep(storeStickerId: String?): String? = storeStickerId?.let { byStoreSticker[it] ?: it }

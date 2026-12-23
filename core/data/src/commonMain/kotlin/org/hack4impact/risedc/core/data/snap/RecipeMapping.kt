@@ -84,7 +84,7 @@ private val packageVerbs = setOf(StepVerb.OPEN, StepVerb.RIP_OPEN, StepVerb.POUR
  * tagged HOT or SHARP: a picture mustn't show a hazard the step's warnings don't.
  */
 private fun GeneratedStep.pictureVerb(): StepVerb? {
-    val verb = StepVerb.entries.find { it.name.equals(this.verb.trim(), ignoreCase = true) } ?: return null
+    val verb = SnapCatalog.VERBS.find { it.name.equals(this.verb.trim(), ignoreCase = true) } ?: return null
     val unflagged = (verb in heatVerbs && "HOT" !in safety) || (verb in sharpVerbs && "SHARP" !in safety)
     return verb.takeUnless { unflagged }
 }

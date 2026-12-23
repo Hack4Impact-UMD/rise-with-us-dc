@@ -88,7 +88,13 @@ internal class TripConversion(stations: List<Station>, private val now: Instant)
             leg.isWmata() && leg.mode in BUS_MODES && leg.allStops().all { !it.stopCode.isNullOrBlank() } -> {
                 val stops = leg.allStops().map { it.busStop(wmata = true) }
                 listOf(
-                    TripStep.WaitBus(stops.first(), leg.line(), minutes = wait, meters = 0),
+                    TripStep.WaitBus(
+                        stops.first(),
+                        leg.line(),
+                        headsign = leg.headsign?.takeIf { it.isNotBlank() },
+                        minutes = wait,
+                        meters = 0,
+                    ),
                     TripStep.RideBus(stops, stops.last(), minutes = minutes, meters = meters),
                 )
             }

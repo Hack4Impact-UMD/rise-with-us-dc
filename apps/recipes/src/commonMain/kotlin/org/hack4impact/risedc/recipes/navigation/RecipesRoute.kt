@@ -3,12 +3,12 @@ package org.hack4impact.risedc.recipes.navigation
 import kotlinx.serialization.Serializable
 
 /**
- * Every screen in the Recipes app (spec: Screens). Participant flow:
+ * Every screen in the Recipes app (spec: Screens). All of them are open to everyone; there is no staff mode:
  *   Home → Library → GetReady → Cook(step 0..n); Finish on the last step closes the recipe
  *   Home → Snap → GetReady → Cook → Snap (Snap & Cook: Finish returns to Snap, which asks to save the recipe)
  *   Home → GroceriesHome → GroceryDraft[GroceryEdit → GroceryQuantities] → ShoppingList
  *   Home → Cookbook → CustomRecipeDraft[CustomRecipeInfo → CustomRecipeSteps]; Cookbook → GetReady
- * Staff: StaffHome → StaffEditor / ApprovalQueue / StaffSettings
+ *   Home → Settings
  */
 sealed interface RecipesRoute {
     @Serializable
@@ -77,16 +77,7 @@ sealed interface RecipesRoute {
     @Serializable
     data class ShoppingList(val listId: String) : RecipesRoute
 
+    /** Read steps aloud, and Snap & Cook, on or off for this device. */
     @Serializable
-    data object StaffHome : RecipesRoute
-
-    /** [recipeId] null = new recipe. */
-    @Serializable
-    data class StaffEditor(val recipeId: String? = null) : RecipesRoute
-
-    @Serializable
-    data object ApprovalQueue : RecipesRoute
-
-    @Serializable
-    data object StaffSettings : RecipesRoute
+    data object Settings : RecipesRoute
 }

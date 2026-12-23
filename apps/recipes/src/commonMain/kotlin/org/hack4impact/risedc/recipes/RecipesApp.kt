@@ -6,6 +6,7 @@ import org.hack4impact.risedc.core.data.di.dataModule
 import org.hack4impact.risedc.core.data.di.debugSnapAndCook
 import org.hack4impact.risedc.core.data.di.keyApiModule
 import org.hack4impact.risedc.core.data.network.RiseApp
+import org.hack4impact.risedc.core.data.recipes.BundledRecipeSource
 import org.hack4impact.risedc.core.data.recipes.MealSource
 import org.hack4impact.risedc.core.data.recipes.RecipeLookup
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
@@ -18,12 +19,14 @@ import org.hack4impact.risedc.core.data.snap.SnapDebugLog
 import org.hack4impact.risedc.core.ui.theme.RiseTheme
 import org.hack4impact.risedc.recipes.cookbook.CookbookViewModel
 import org.hack4impact.risedc.recipes.cookbook.CustomRecipeViewModel
+import org.hack4impact.risedc.recipes.cookbook.bundledCookbook
 import org.hack4impact.risedc.recipes.groceries.GroceriesHomeViewModel
 import org.hack4impact.risedc.recipes.groceries.GroceryDraftViewModel
 import org.hack4impact.risedc.recipes.groceries.ShoppingListViewModel
 import org.hack4impact.risedc.recipes.library.LibraryViewModel
 import org.hack4impact.risedc.recipes.navigation.RecipesNavHost
 import org.hack4impact.risedc.recipes.recipe.RecipeViewModel
+import org.hack4impact.risedc.recipes.settings.SettingsViewModel
 import org.hack4impact.risedc.recipes.snap.FakeSnapAndCook
 import org.hack4impact.risedc.recipes.snap.GeneratedRecipes
 import org.hack4impact.risedc.recipes.snap.SnapViewModel
@@ -53,17 +56,18 @@ fun RecipesApp() {
  */
 @OptIn(ExperimentalUuidApi::class)
 fun recipesModule(debugBuild: Boolean, useKeyApi: Boolean) = module {
-    // Bundled cookbook recipes (placeholders until task 17) plus the saved ones.
-    single<MealSource> { get<RecipeStore>().publishedMeals() }
+    // The bundled cookbook recipes (JSON files, read once), then the saved ones.
+    single<BundledRecipeSource> { bundledCookbook() }
+    single<MealSource> { get<RecipeStore>().publishedMeals(get()) }
     // Snap & Cook's unsaved recipes, in memory; the recipe pages find them by id before the bundled and saved ones.
     single { GeneratedRecipes() }
-    single<RecipeLookup> { get<RecipeStore>().lookup().withGenerated(get()) }
+    single<RecipeLookup> { get<RecipeStore>().lookup(get()).withGenerated(get()) }
     single<Clock> { Clock.System }
     viewModel { GroceriesHomeViewModel(get(), get()) }
     viewModel { p -> GroceryDraftViewModel(p.get(), get(), get(), get(), newId = { Uuid.random().toString() }) }
     viewModel { p -> ShoppingListViewModel(p.get(), get()) }
     // Custom recipes (decision 0012) and saved Snap & Cook recipes: Edit Cookbook lists and deletes them.
-    single<SavedRecipeSource> { get<RecipeStore>().savedRecipes() }
+    single<SavedRecipeSource> { get<RecipeStore>().savedRecipes(get()) }
     viewModel { CookbookViewModel(get(), get(), get()) }
     viewModel { CustomRecipeViewModel(get(), newId = { Uuid.random().toString() }) }
     // The Recipes list, and a recipe's checklist and steps (task 17).
@@ -76,9 +80,10 @@ fun recipesModule(debugBuild: Boolean, useKeyApi: Boolean) = module {
         single { SnapDebugLog() }
         single<SnapAndCook> { debugSnapAndCook(get()) }
     } else if (debugBuild) {
-        single<SnapAndCook> { FakeSnapAndCook() }
+        single<SnapAndCook> { FakeSnapAndCook(get()) }
     }
-    viewModel { (hasCamera: Boolean) -> SnapViewModel(get(), get(), get(), hasCamera, debugLog = getOrNull()) }
+    viewModel { (hasCamera: Boolean) -> SnapViewModel(get(), get(), get(), get(), hasCamera, debugLog = getOrNull()) }
+    viewModel { SettingsViewModel(get(), get()) }
 }
 
 /**

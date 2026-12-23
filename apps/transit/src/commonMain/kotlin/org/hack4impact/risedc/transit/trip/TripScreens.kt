@@ -75,8 +75,22 @@ import org.hack4impact.risedc.transit.resources.ic_train
 import org.hack4impact.risedc.transit.resources.ic_turn_left
 import org.hack4impact.risedc.transit.resources.ic_turn_right
 import org.hack4impact.risedc.transit.resources.ic_walk
+import org.hack4impact.risedc.transit.resources.trip_ask_staff
+import org.hack4impact.risedc.transit.resources.trip_cant_follow
+import org.hack4impact.risedc.transit.resources.trip_finding_position
+import org.hack4impact.risedc.transit.resources.trip_location_allow
+import org.hack4impact.risedc.transit.resources.trip_location_approximate
+import org.hack4impact.risedc.transit.resources.trip_location_broken
+import org.hack4impact.risedc.transit.resources.trip_location_off
+import org.hack4impact.risedc.transit.resources.trip_location_services_off
+import org.hack4impact.risedc.transit.resources.trip_location_settings
+import org.hack4impact.risedc.transit.resources.trip_practice_pause
+import org.hack4impact.risedc.transit.resources.trip_practice_resume
+import org.hack4impact.risedc.transit.resources.trip_practice_speed
+import org.hack4impact.risedc.transit.resources.trip_try_again
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
 private val RING_SIZE = 220.dp
@@ -136,8 +150,8 @@ fun TripStepScreen(
 
     when {
         current.cantFollow -> TripMessage(
-            "This trip can't be followed yet.",
-            "Ask staff for help.",
+            stringResource(Res.string.trip_cant_follow),
+            stringResource(Res.string.trip_ask_staff),
             onLeave = session::stop,
             onHelp = onHelp,
         )
@@ -190,7 +204,7 @@ private fun StepContent(
         onClose = { setConfirmingClose(true) },
         onCancelClose = { setConfirmingClose(false) },
         onLeave = session::stop,
-        status = if (view.findingPosition) "Finding where you are…" else null,
+        status = if (view.findingPosition) stringResource(Res.string.trip_finding_position) else null,
         modifier = Modifier.keepScreenOn(),
         backdrop = { inset ->
             MapBackdrop(progress.here, active.trip.steps[progress.stepIndex].endsAt(), inset, Modifier.fillMaxSize())
@@ -339,14 +353,15 @@ private fun PracticeControlsRow(controls: PracticeControls, onChange: (PracticeC
         FlowRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val padding = PaddingValues(horizontal = 12.dp)
             OutlinedButton({ onChange(controls.copy(paused = !controls.paused)) }, contentPadding = padding) {
-                Text(if (controls.paused) "Resume" else "Pause")
+                val label = if (controls.paused) Res.string.trip_practice_resume else Res.string.trip_practice_pause
+                Text(stringResource(label))
             }
             PRACTICE_SPEEDS.forEach { speed ->
                 OutlinedButton(
                     { onChange(controls.copy(speed = speed)) },
                     enabled = controls.speed != speed,
                     contentPadding = padding,
-                ) { Text("$speed×") }
+                ) { Text(stringResource(Res.string.trip_practice_speed, speed)) }
             }
         }
     }
@@ -356,22 +371,27 @@ private fun PracticeControlsRow(controls: PracticeControls, onChange: (PracticeC
 private fun LocationProblem(problem: LocationResult, onRetry: () -> Unit, onLeave: () -> Unit, onHelp: () -> Unit) {
     val permission = rememberLocationPermission()
     // A phone that won't ask again needs Settings, then Allow location.
-    val allow = "Allow location" to { permission.request { onRetry() } }
-    val settings = "Or turn it on in Settings."
+    val allow = stringResource(Res.string.trip_location_allow) to { permission.request { onRetry() } }
+    val settings = stringResource(Res.string.trip_location_settings)
     when (problem) {
         LocationResult.PermissionDenied ->
-            TripMessage("Turn on location to follow this trip.", settings, onLeave, allow, onHelp = onHelp)
+            TripMessage(stringResource(Res.string.trip_location_off), settings, onLeave, allow, onHelp = onHelp)
         LocationResult.ApproximateOnly ->
-            TripMessage("Turn on precise location to follow this trip.", settings, onLeave, allow, onHelp = onHelp)
+            TripMessage(stringResource(Res.string.trip_location_approximate), settings, onLeave, allow, onHelp = onHelp)
         is LocationResult.Unavailable if problem.reason == LocationResult.Unavailable.Reason.ServicesDisabled ->
             TripMessage(
-                "Turn on location in Settings to follow this trip.",
+                stringResource(Res.string.trip_location_services_off),
                 null,
                 onLeave,
-                "Try again" to onRetry,
+                stringResource(Res.string.trip_try_again) to onRetry,
                 onHelp = onHelp,
             )
-        else -> TripMessage("Location isn't working on this device.", "Ask staff for help.", onLeave, onHelp = onHelp)
+        else -> TripMessage(
+            stringResource(Res.string.trip_location_broken),
+            stringResource(Res.string.trip_ask_staff),
+            onLeave,
+            onHelp = onHelp,
+        )
     }
 }
 

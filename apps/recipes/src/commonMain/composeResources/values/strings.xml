@@ -185,6 +185,15 @@
     <string name="snap_err_broken">Something went wrong.</string>
     <string name="snap_err_limit">No more photos today.</string>
     <string name="snap_err_off">Recipes from photos aren’t ready yet.</string>
+    <string name="snap_err_turned_off">Snap &amp; Cook is turned off. You can turn it on in Settings.</string>
     <string name="snap_err_no_camera">No camera found.</string>
     <string name="snap_err_camera">The camera didn’t open.</string>
+
+    <!-- Settings (no Figma frame; the header follows Transit's Settings, 431:2436) -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_read_aloud">Read steps aloud</string>
+    <string name="settings_read_aloud_about">Hear each cooking step when it opens.</string>
+    <string name="settings_snap">Snap &amp; Cook</string>
+    <string name="settings_snap_about">Make recipes from a photo of your food.</string>
+    <string name="settings_snap_unavailable">Recipes from photos aren’t ready yet.</string>
 </resources>

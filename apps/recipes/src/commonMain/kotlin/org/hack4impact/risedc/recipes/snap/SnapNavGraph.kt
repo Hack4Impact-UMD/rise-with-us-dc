@@ -21,7 +21,7 @@ import org.koin.core.parameter.parametersOf
 /**
  * Snap & Cook ([RecipesRoute.Snap]): one route with five states (plan §3). Back-stack rules:
  * - Back (the button and the system's) goes through [SnapViewModel.back]: from Working, an error or Results it
- *   stays on Snap; from Ready or a final error it leaves.
+ *   stays on Snap; from Loading, Ready or a final error it leaves.
  * - A card opens the recipe ([RecipesRoute.GetReady]) above Snap; Finish pops back to Snap, which then asks
  *   whether to save it.
  * - Go to Recipes opens the Recipes list as a tab, which drops Snap and its unsaved recipes.

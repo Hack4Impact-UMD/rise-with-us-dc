@@ -1,0 +1,190 @@
+{
+  "id": "bundled-pizza-bagel-veggie",
+  "title": "Pizza Bagel: Veggie",
+  "mealTypes": [
+    "LUNCH",
+    "DINNER"
+  ],
+  "minutes": 10,
+  "servings": 1,
+  "imageId": "D17",
+  "ingredients": [
+    {
+      "name": "Bagels",
+      "amount": "1 bag",
+      "imageId": "R02",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Pizza sauce",
+      "amount": "1 jar",
+      "imageId": "R29",
+      "storeSection": "PANTRY"
+    },
+    {
+      "name": "Shredded cheese",
+      "amount": "1 bag",
+      "imageId": "345a",
+      "storeSection": "DAIRY_AND_EGGS"
+    },
+    {
+      "name": "Mushrooms",
+      "amount": "1 pack",
+      "imageId": "82",
+      "storeSection": "PRODUCE"
+    },
+    {
+      "name": "Bell pepper",
+      "amount": "1 pepper",
+      "imageId": "29",
+      "storeSection": "PRODUCE"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife (sharp)",
+      "imageId": "K01"
+    },
+    {
+      "name": "Spoon",
+      "imageId": "K45"
+    },
+    {
+      "name": "Microwave",
+      "imageId": "K38"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Cut bagel - be careful!",
+      "imageId": "STEP33",
+      "ingredients": [
+        {
+          "name": "Bagels",
+          "imageId": "R02"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Knife (sharp)",
+          "imageId": "K01"
+        }
+      ],
+      "safety": [
+        "SHARP"
+      ]
+    },
+    {
+      "instruction": "Scoop pizza sauce on bagel",
+      "imageId": "STEP04",
+      "action": {
+        "verb": "SCOOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Pizza sauce",
+            "imageId": "P36"
+          },
+          "INTO": {
+            "name": "Bagels",
+            "imageId": "P20"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Pizza sauce",
+          "imageId": "R29"
+        },
+        {
+          "name": "Bagels",
+          "imageId": "R02"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Spoon",
+          "imageId": "K45"
+        }
+      ]
+    },
+    {
+      "instruction": "Sprinkle cheese on bagel",
+      "imageId": "STEP06",
+      "action": {
+        "verb": "SPRINKLE",
+        "inputs": {
+          "FOOD": {
+            "name": "Shredded cheese",
+            "imageId": "345a"
+          },
+          "ONTO": {
+            "name": "Bagels",
+            "imageId": "P21"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Shredded cheese",
+          "imageId": "345a"
+        },
+        {
+          "name": "Bagels",
+          "imageId": "R02"
+        }
+      ]
+    },
+    {
+      "instruction": "Add Veggies",
+      "imageId": "D17",
+      "ingredients": [
+        {
+          "name": "Mushrooms",
+          "imageId": "82"
+        },
+        {
+          "name": "Bell pepper",
+          "imageId": "29"
+        }
+      ]
+    },
+    {
+      "instruction": "Microwave for 1 minute - be careful, It will be HOT!",
+      "imageId": "STEP35",
+      "action": {
+        "verb": "MICROWAVE_PUT_IN",
+        "inputs": {
+          "FOOD": {
+            "name": "Bagels",
+            "imageId": "D17"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bagels",
+          "imageId": "R02"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        },
+        {
+          "name": "Microwave",
+          "imageId": "K38"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

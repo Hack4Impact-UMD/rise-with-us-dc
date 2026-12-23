@@ -29,6 +29,22 @@ class RecipePreferencesStoreTest {
     }
 
     @Test
+    fun snapAndCookSurvivesRelaunchAndLeavesReadAloudAlone() = runTest {
+        assertTrue(newStore().getPreferences().snapAndCook)
+        newStore().setReadStepsAloud(false)
+        newStore().setSnapAndCook(false)
+        assertFalse(newStore().getPreferences().snapAndCook)
+        assertFalse(newStore().getPreferences().readStepsAloud)
+    }
+
+    @Test
+    fun preferencesSavedBeforeTheSnapAndCookSettingStillLoad() = runTest {
+        settings.putString("recipe_preferences.v1", """{"readStepsAloud":false}""")
+        assertFalse(newStore().getPreferences().readStepsAloud)
+        assertTrue(newStore().getPreferences().snapAndCook)
+    }
+
+    @Test
     fun corruptPreferencesFallBackToDefault() = runTest {
         settings.putString("recipe_preferences.v1", "not json")
         assertTrue(newStore().getPreferences().readStepsAloud)

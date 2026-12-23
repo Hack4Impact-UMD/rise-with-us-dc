@@ -14,5 +14,5 @@ fun MainViewController(appCheck: NativeAppCheck): UIViewController {
     initTransitKoin(debugBuild = Platform.isDebugBinary, debugToken = debugTokenFromScheme()) {
         modules(iosLocationModule(), nativeAppCheckModule(appCheck.asTokens()))
     }
-    return ComposeUIViewController { TransitApp(staffMode = Platform.isDebugBinary) }
+    return ComposeUIViewController { TransitApp(showDevPage = Platform.isDebugBinary) }
 }

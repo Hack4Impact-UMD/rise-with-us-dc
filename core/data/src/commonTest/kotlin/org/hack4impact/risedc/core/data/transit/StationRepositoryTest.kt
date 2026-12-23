@@ -8,6 +8,7 @@ import org.hack4impact.risedc.core.data.network.RiseJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
@@ -32,7 +33,8 @@ class StationRepositoryTest {
     private fun repository(source: StationSource, bundled: List<Station> = listOf(this.bundled)) =
         StationRepository(source, settings, RiseJson, bundled, time)
 
-    private suspend fun StationRepository.nearestCode() = nearest(38.9, -77.0).station.code
+    private suspend fun StationRepository.nearestCode() =
+        assertIs<NearestStationResult.Found>(nearest(38.9, -77.0)).nearest.station.code
 
     @Test
     fun aFetchedListIsSavedAndKeptForTheAppRun() = runTest {
@@ -67,8 +69,7 @@ class StationRepositoryTest {
     fun withNothingAvailableTheLookupFailsAndTheNextOneRetries() = runTest {
         val source = FakeSource(unavailable)
         val stations = repository(source, bundled = emptyList())
-        assertFailsWith<StationsUnavailableException> { stations.nearestCode() }
-        assertFailsWith<StationsUnavailableException> { stations.nearestCode() }
+        repeat(2) { assertEquals(NearestStationResult.Unavailable("offline"), stations.nearest(38.9, -77.0)) }
         assertEquals(2, source.calls)
     }
 
@@ -94,9 +95,12 @@ class StationRepositoryTest {
     }
 
     @Test
-    fun rejectsInvalidCoordinates() = runTest {
-        val stations = repository(FakeSource(ok))
-        assertFailsWith<IllegalArgumentException> { stations.nearest(91.0, 0.0) }
-        assertFailsWith<IllegalArgumentException> { stations.nearest(0.0, Double.NaN) }
+    fun invalidCoordinatesAreAResultNotACrash() = runTest {
+        val source = FakeSource(ok)
+        val stations = repository(source)
+        listOf(91.0 to 0.0, 0.0 to 180.1, 0.0 to Double.NaN).forEach { (lat, lng) ->
+            assertEquals(NearestStationResult.InvalidCoordinates, stations.nearest(lat, lng))
+        }
+        assertEquals(0, source.calls)
     }
 }

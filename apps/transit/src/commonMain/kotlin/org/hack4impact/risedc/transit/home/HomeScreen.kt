@@ -88,12 +88,14 @@ import org.hack4impact.risedc.core.ui.components.PictureCard
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
 import org.hack4impact.risedc.core.ui.resources.ic_search
+import org.hack4impact.risedc.core.ui.resources.ic_settings
 import org.hack4impact.risedc.core.ui.resources.rise_logo
 import org.hack4impact.risedc.transit.location.rememberLocationPermission
 import org.hack4impact.risedc.transit.map.MapBackdrop
 import org.hack4impact.risedc.transit.photos.rememberPhoto
 import org.hack4impact.risedc.transit.resources.Res
 import org.hack4impact.risedc.transit.resources.home_back_to_places
+import org.hack4impact.risedc.transit.resources.home_dev_page
 import org.hack4impact.risedc.transit.resources.home_keep_going
 import org.hack4impact.risedc.transit.resources.home_locating
 import org.hack4impact.risedc.transit.resources.home_location_button
@@ -112,10 +114,10 @@ import org.hack4impact.risedc.transit.resources.home_route_loading
 import org.hack4impact.risedc.transit.resources.home_route_unavailable
 import org.hack4impact.risedc.transit.resources.home_save
 import org.hack4impact.risedc.transit.resources.home_search_or_address
-import org.hack4impact.risedc.transit.resources.home_staff_tools
 import org.hack4impact.risedc.transit.resources.home_start
 import org.hack4impact.risedc.transit.resources.home_try_again
 import org.hack4impact.risedc.transit.resources.ic_navigation
+import org.hack4impact.risedc.transit.resources.settings_title
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -129,7 +131,7 @@ private val HeaderBottomGap = 8.dp
 private val DragHandleTargetWidth = 96.dp
 internal val RoundedShape = RoundedCornerShape(8.dp)
 
-/** Home's callbacks. Staff mode only adds the RISE logo's way into the staff screens. */
+/** Home's callbacks. */
 class HomeActions(
     val onQueryChange: (String) -> Unit,
     val onSelect: (Place?) -> Unit,
@@ -152,8 +154,9 @@ class HomeActions(
     /** true shows the in-sheet confirmation, false cancels it. */
     val onAskToRemove: (Boolean) -> Unit,
     val onRemove: (Place) -> Unit,
-    /** the staff screens (and Dev), opened from the RISE logo. */
-    val onOpenStaff: () -> Unit,
+    val onOpenSettings: () -> Unit,
+    /** The Dev page, opened from the RISE logo; null (the logo is just a logo) outside debug builds. */
+    val onOpenDev: (() -> Unit)?,
     /** Resumes a trip the app was closed during; null when there is none. */
     val onKeepGoing: (() -> Unit)?,
 )
@@ -165,13 +168,11 @@ class HomeActions(
  * screen. Picking a place expands it. Tapping the handle, or TalkBack's expand and collapse actions on it, do the
  * same as dragging.
  *
- * @param staffMode makes the RISE logo open the staff screens. Address search, Save / Remove and photos are for
- *   everyone: adding places isn't restricted.
- *   On in debug builds only, until there is a staff gate (task 19, "Needs a decision first").
+ * Everything here is for everyone: address search, Save / Remove, photos and Settings (after the places).
  */
 @OptIn(ExperimentalMaterial3Api::class) // BottomSheetScaffold and its state
 @Composable
-fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
+fun HomeScreen(state: HomeState, actions: HomeActions) {
     // System back on the place sheet returns to the list, like the Back control, instead of leaving the app.
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
@@ -263,19 +264,26 @@ fun HomeScreen(state: HomeState, staffMode: Boolean, actions: HomeActions) {
                     },
                     modifier = Modifier.fillMaxSize(),
                 )
-                RiseLogo(staffMode, actions.onOpenStaff, Modifier.align(Alignment.TopEnd))
+                RiseLogo(actions.onOpenDev, Modifier.align(Alignment.TopEnd))
             }
         }
     }
 }
 
-/** The RISE logo. In staff mode it is the way into the staff screens and Dev; otherwise just the logo. */
+/** The RISE logo. In debug builds it opens the Dev page; otherwise ([onOpenDev] null) it is just the logo. */
 @Composable
-private fun RiseLogo(staffMode: Boolean, onOpenStaff: () -> Unit, modifier: Modifier = Modifier) {
-    val staffLabel = stringResource(Res.string.home_staff_tools)
+private fun RiseLogo(onOpenDev: (() -> Unit)?, modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(CoreRes.drawable.rise_logo),
-        contentDescription = if (staffMode) staffLabel else stringResource(Res.string.home_rise_logo),
+        contentDescription = stringResource(
+            if (onOpenDev !=
+                null
+            ) {
+                Res.string.home_dev_page
+            } else {
+                Res.string.home_rise_logo
+            },
+        ),
         modifier = modifier
             .statusBarsPadding()
             .padding(16.dp)
@@ -283,8 +291,8 @@ private fun RiseLogo(staffMode: Boolean, onOpenStaff: () -> Unit, modifier: Modi
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.surface)
             .then(
-                if (staffMode) {
-                    Modifier.clickable(role = Role.Button, onClick = onOpenStaff)
+                if (onOpenDev != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onOpenDev)
                 } else {
                     Modifier
                 },
@@ -340,6 +348,16 @@ private fun ColumnScope.PlaceList(state: HomeState, actions: HomeActions, askFor
             )
         }
         addressItems(state.addresses, actions)
+        // Last, like the Settings button under the cards on the Recipes home. Figma has no way in from here yet.
+        item(key = "settings") {
+            RiseButton(
+                text = stringResource(Res.string.settings_title),
+                onClick = actions.onOpenSettings,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedShape,
+                leadingIcon = painterResource(CoreRes.drawable.ic_settings),
+            )
+        }
     }
 }
 
@@ -510,7 +528,7 @@ private fun summaryLine(state: HomeState): RouteText = when (state.location) {
 @Composable
 private fun words(text: StringResource): RouteText = stringResource(text).let { RouteText(it, it) }
 
-/** Staff mode: the two answers where Start was, under the question (design rule 3: no popups). */
+/** Remove: the two answers where Start was, under the question (design rule 3: no popups). */
 @Composable
 private fun RemoveConfirmation(place: Place, actions: HomeActions) {
     RiseButton(
