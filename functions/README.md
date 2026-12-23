@@ -60,6 +60,8 @@ For `rise-dc-dev`, then again for `rise-dc-prod`:
 6. Create the runtime account `api-runtime`, with Firestore User on the project and Secret Accessor on the two secrets. Replace the default compute account's Editor role with Cloud Build Builder, and remove Editor from the App Engine default account.
 7. Deploy: `npx firebase-tools@16.0.1 deploy --only functions,firestore:rules --project <project>`.
 
+Snap & Cook asks `gemini-helium` in every project (`snap/gemini.ts`). The dev key is on Gemini's free tier, where Google may use what is sent: only test photos go to dev, never photos taken at RISE.
+
 The Snap & Cook policy for each project is in `snap/policy.ts`. `rise-dc-prod` has none until the project lead confirms it (Ticket 4).
 
 ## CI deploys

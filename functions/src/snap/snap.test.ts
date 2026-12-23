@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { GeminiClient, GeminiReply } from "./gemini";
-import { decode, GEMINI_MODEL, generateRequest, httpGeminiClient, modelFor } from "./gemini";
+import { decode, generateRequest, httpGeminiClient } from "./gemini";
 import { MAX_PHOTO_BYTES, readPhoto, snap, type SnapDeps } from "./snap";
 import type { GeneratedRecipe, SafetyPolicy } from "./types";
 
@@ -113,12 +113,6 @@ describe("gemini", () => {
     assert.doesNotMatch(body, /api.?key/i);
   });
 
-  it("uses the free-tier model on dev only", () => {
-    assert.equal(modelFor("rise-dc-dev"), "gemini-3.5-flash");
-    assert.equal(modelFor("rise-dc-prod"), GEMINI_MODEL);
-    assert.equal(modelFor(undefined), GEMINI_MODEL);
-  });
-
   it("decodes Gemini's terminal states", () => {
     assert.deepEqual(decode({}), { ok: false, reason: "BLOCKED", retryable: false });
     assert.deepEqual(decode({ candidates: [{ finishReason: "MAX_TOKENS" }] }), {
@@ -139,7 +133,15 @@ describe("gemini", () => {
 });
 
 describe("httpGeminiClient", () => {
-  const ask = (signal = new AbortController().signal) => httpGeminiClient("key", "model")(jpeg!, policy, signal);
+  const ask = (signal = new AbortController().signal) => httpGeminiClient("key")(jpeg!, policy, signal);
+
+  it("asks Gemini Helium, with the key in a header and not in the URL", async (t) => {
+    const mock = t.mock.method(globalThis, "fetch", async () => new Response("{}"));
+    await ask();
+    const [url, init] = mock.mock.calls[0].arguments as [string, RequestInit];
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent");
+    assert.equal((init.headers as Record<string, string>)["x-goog-api-key"], "key");
+  });
 
   it("sorts HTTP errors and unreadable replies into reasons, and says which to retry", async (t) => {
     const cases: [number, string, string, boolean][] = [
