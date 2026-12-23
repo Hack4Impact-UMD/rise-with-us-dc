@@ -306,14 +306,6 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun aBuildWithNoKeyAsksForStaffInsteadOfOfferingTryAgain() = runTest {
-        val vm = home(routes = CountingPlanner(RouteSummaryResult.Unavailable(Reason.NoKey)))
-        vm.locate()
-        vm.select(unionStation)
-        assertEquals(RouteState.CantPlan, vm.state.first { it.route == RouteState.CantPlan }.route)
-    }
-
-    @Test
     fun locationThatIsUnavailableCountsAsOff() = runTest {
         val vm = home(location = FixedLocation(LocationResult.Unavailable(LocationResult.Unavailable.Reason.NoFix)))
         vm.locate()

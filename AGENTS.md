@@ -19,7 +19,7 @@ build-logic/             convention plugins: risedc.kmp.library, .compose, .kmp.
 functions/               the small key API (decision 0017): Gemini and WMATA behind App Check; see functions/README.md
 ```
 
-Navigation: each app has a `navigation/<App>Route.kt` (type-safe `@Serializable` routes, one per spec screen) and a `<App>NavHost.kt`. Every destination starts as a `PlaceholderScreen`; replace it with the real screen.
+Navigation: each app has a `navigation/<App>Route.kt` (type-safe `@Serializable` routes, one per spec screen) and a `<App>NavHost.kt`. Only Transit's My Trips, Places and Trip Builder are still a `PlaceholderScreen` (Ticket 9), and nothing links to them.
 
 DI: Koin. Each app has a `<app>Module` in `<App>App.kt`; every entry point calls `init<App>Koin()`.
 

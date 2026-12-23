@@ -317,8 +317,6 @@ private suspend fun RoutePlanner.summaryOrUnavailable(here: LatLng, place: Place
 private fun RouteSummaryResult.toRouteState(): RouteState = when (this) {
     is RouteSummaryResult.Ready -> RouteState.Ready(routeText(minutes, distanceMeters))
     RouteSummaryResult.NoRoute, RouteSummaryResult.OutsideServiceArea -> RouteState.CantPlan
-    // A build with no key (web) can never get an answer, so Try again would be a dead end.
-    RouteSummaryResult.Unavailable(Reason.NoKey) -> RouteState.CantPlan
     is RouteSummaryResult.Unavailable -> RouteState.Unavailable
 }
 

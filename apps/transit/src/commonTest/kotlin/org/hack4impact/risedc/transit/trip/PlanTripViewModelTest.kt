@@ -103,7 +103,6 @@ class PlanTripViewModelTest {
         val cases = mapOf(
             Reason.NoRoute to PlanProblem.NoRoute,
             Reason.NoNetwork to PlanProblem.NoNetwork,
-            Reason.NoKey to PlanProblem.CantPlan,
             Reason.BadResponse to PlanProblem.CantPlan,
             Reason.CantFollow to PlanProblem.CantFollow,
         )
