@@ -1,10 +1,11 @@
 package org.hack4impact.risedc.core.data.transit
 
-import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.header
+import io.ktor.client.plugins.expectSuccess
+import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.URLBuilder
+import io.ktor.http.Headers
+import io.ktor.http.HttpHeaders
+import io.ktor.http.fromHttpToGmtDate
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -16,8 +17,11 @@ import kotlinx.serialization.Serializable
 import org.hack4impact.risedc.core.data.model.BusStop
 import org.hack4impact.risedc.core.data.model.RailLine
 import org.hack4impact.risedc.core.data.model.Station
+import org.hack4impact.risedc.core.data.network.KeyApi
+import org.hack4impact.risedc.core.data.network.NoAppCheckTokenException
 import org.hack4impact.risedc.core.data.network.RiseJson
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -31,16 +35,16 @@ data class Arrival(val lineOrRoute: String, val destination: String, val minutes
 
 enum class ArrivalStatus { ARRIVING, BOARDING, MINUTES }
 
-class TransitArrivals(
-    private val client: HttpClient,
-    private val apiKey: String,
-    private val clock: Clock = Clock.System,
-) {
+/** One WMATA question for the key API, and what its answer is cached under. */
+private data class WmataQuery(val path: String, val parameters: Map<String, String> = emptyMap())
+
+/** Live WMATA arrivals, through the key API (functions/), which passes WMATA's own JSON along. */
+class TransitArrivals(private val api: KeyApi, private val clock: Clock = Clock.System) {
 
     private val lock = Mutex()
-    private val cache = mutableMapOf<String, CacheEntry>()
+    private val cache = mutableMapOf<WmataQuery, CacheEntry>()
     private val lineOrder = mutableMapOf<String, List<String>>()
-    private val inFlight = mutableMapOf<String, Mutex>()
+    private val inFlight = mutableMapOf<WmataQuery, Mutex>()
 
     suspend fun railArrivals(station: Station, line: RailLine, toward: Station): ArrivalsResult {
         val lineCode = line.name
@@ -55,9 +59,9 @@ class TransitArrivals(
         }
         if (problem != null || order == null) return ArrivalsResult.Unavailable(problem.orEmpty())
 
-        // GetPrediction takes comma-separated codes: ask for both codes of a transfer station in one call.
-        val url = "$BASE_URL/StationPrediction.svc/json/GetPrediction/${codesFor(order[here]).joinToString(",")}"
-        return when (val result = fetch(url, RailResponse.serializer())) {
+        // The API takes comma-separated codes: ask for both codes of a transfer station in one call.
+        val query = WmataQuery("/transit/arrivals/rail", mapOf("station" to codesFor(order[here]).joinToString(",")))
+        return when (val result = fetch(query, RailResponse.serializer())) {
             is Fetched.Failed -> ArrivalsResult.Unavailable(result.reason)
             is Fetched.Ok -> {
                 val towardEnd = there > here
@@ -85,10 +89,8 @@ class TransitArrivals(
      * only one direction; with null, both directions of the route are returned.
      */
     suspend fun busArrivals(stop: BusStop, route: String, directionNum: String? = null): ArrivalsResult {
-        val url = URLBuilder("$BASE_URL/NextBusService.svc/json/jPredictions")
-            .apply { parameters.append("StopID", stop.id) }
-            .buildString()
-        return when (val result = fetch(url, BusResponse.serializer())) {
+        val query = WmataQuery("/transit/arrivals/bus", mapOf("stop" to stop.id))
+        return when (val result = fetch(query, BusResponse.serializer())) {
             is Fetched.Failed -> ArrivalsResult.Unavailable(result.reason)
             is Fetched.Ok -> {
                 val buses = result.value.predictions
@@ -127,62 +129,94 @@ class TransitArrivals(
     }
 
     /**
-     * Fetches and decodes [url]. Only bodies that decode are cached. A fresh cache hit is served for
+     * Fetches and decodes [query]. Only bodies that decode are cached. A fresh cache hit is served for
      * [FRESH_FOR]; on failure a cached copy up to [STALE_LIMIT] old is served marked stale.
      */
-    private suspend fun <T> fetch(url: String, deserializer: DeserializationStrategy<T>): Fetched<T> {
-        if (apiKey.isBlank()) return Fetched.Failed(NO_KEY)
-        // Calls for the same URL take turns, so callers arriving together share the first one's answer.
-        val urlLock = lock.withLock { inFlight.getOrPut(url) { Mutex() } }
-        return urlLock.withLock { fetchLocked(url, deserializer) }
+    private suspend fun <T> fetch(query: WmataQuery, deserializer: DeserializationStrategy<T>): Fetched<T> {
+        // Calls for the same query take turns, so callers arriving together share the first one's answer.
+        val queryLock = lock.withLock { inFlight.getOrPut(query) { Mutex() } }
+        return queryLock.withLock { fetchLocked(query, deserializer) }
     }
 
-    private suspend fun <T> fetchLocked(url: String, deserializer: DeserializationStrategy<T>): Fetched<T> {
+    private suspend fun <T> fetchLocked(query: WmataQuery, deserializer: DeserializationStrategy<T>): Fetched<T> {
         val now = clock.now()
-        val cached = lock.withLock { cache[url] }?.let { entry ->
+        val cached = lock.withLock { cache[query] }?.let { entry ->
             Fetched.Ok(RiseJson.decodeFromString(deserializer, entry.body), entry.fetchedAt, stale = false)
         }
         val age = cached?.let { now - it.fetchedAt }
         return when {
             cached != null && age != null && age < FRESH_FOR -> cached
             else -> {
-                val result = request(url, deserializer, now)
+                val result = request(query, deserializer, now)
                 val usable = cached?.takeIf { age != null && age < STALE_LIMIT }
                 if (result is Fetched.Failed && usable != null) usable.copy(stale = true) else result
             }
         }
     }
 
-    private suspend fun <T> request(url: String, deserializer: DeserializationStrategy<T>, now: Instant): Fetched<T> =
-        try {
-            val body = withTimeoutOrNull(TIMEOUT) {
-                val response = client.get(url) { header("api_key", apiKey) }
-                if (response.status.isSuccess()) response.bodyAsText() else null
+    private suspend fun <T> request(
+        query: WmataQuery,
+        deserializer: DeserializationStrategy<T>,
+        now: Instant,
+    ): Fetched<T> = try {
+        val answer = withTimeoutOrNull(TIMEOUT) {
+            val response = api.get(query.path) {
+                expectSuccess = false
+                query.parameters.forEach { (name, value) -> parameter(name, value) }
             }
-            if (body != null) {
-                val value = RiseJson.decodeFromString(deserializer, body)
-                lock.withLock {
-                    cache.entries.removeAll { now - it.value.fetchedAt > STALE_LIMIT }
-                    cache[url] = CacheEntry(body, now)
-                }
-                Fetched.Ok(value, now, stale = false)
+            if (response.status.isSuccess()) {
+                CacheEntry(response.bodyAsText(), fetchedAt(response.headers, now))
             } else {
-                Fetched.Failed(UNREACHABLE)
+                null
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: IllegalArgumentException) { // includes SerializationException
-            Fetched.Failed(BAD_RESPONSE)
-        } catch (_: Throwable) { // Ktor's web engine fails a fetch with a plain Error, not an IOException
+        }
+        if (answer != null) {
+            val value = RiseJson.decodeFromString(deserializer, answer.body)
+            lock.withLock {
+                cache.entries.removeAll { now - it.value.fetchedAt > STALE_LIMIT }
+                cache[query] = answer
+            }
+            Fetched.Ok(value, answer.fetchedAt, stale = now - answer.fetchedAt >= SERVER_STALE)
+        } else {
             Fetched.Failed(UNREACHABLE)
         }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: NoAppCheckTokenException) {
+        Fetched.Failed(NO_TOKEN)
+    } catch (_: IllegalArgumentException) { // includes SerializationException
+        Fetched.Failed(BAD_RESPONSE)
+    } catch (_: Throwable) { // Ktor's web engine fails a fetch with a plain Error, not an IOException
+        Fetched.Failed(UNREACHABLE)
+    }
+
+    /**
+     * When the API got this copy from WMATA, by this device's clock: its cache is shared by every device, so the copy
+     * may already be a little old. The age comes from the server's own two times, so a wrong clock here doesn't matter.
+     * Lines and paths may be days old, which doesn't matter either: those count as fetched now.
+     */
+    private fun fetchedAt(headers: Headers, now: Instant): Instant {
+        val fetched = headers[FETCHED_AT_HEADER]?.let(Instant::parseOrNull)
+        val answered = headers[HttpHeaders.Date]?.let(::httpDate)
+        if (fetched == null || answered == null) return now
+        // Date has whole seconds, so a new copy can look up to a second younger than nothing.
+        return (answered - fetched).takeIf { it in Duration.ZERO..STALE_LIMIT }?.let { now - it } ?: now
+    }
+
+    private fun httpDate(value: String): Instant? = try {
+        Instant.fromEpochMilliseconds(value.fromHttpToGmtDate().timestamp)
+    } catch (_: IllegalStateException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     // lineOrder is read and written under `lock`, but the loading in between is not: fetch() takes the
     // same non-reentrant lock. Two concurrent first loads of one line may both fetch; the result is the same.
     private suspend fun stationOrder(lineCode: String): List<String>? {
         lock.withLock { lineOrder[lineCode] }?.let { return it }
 
-        val lines = fetch("$BASE_URL/Rail.svc/json/jLines", LinesResponse.serializer())
+        val lines = fetch(WmataQuery("/transit/lines"), LinesResponse.serializer())
         val line = (lines as? Fetched.Ok)?.value?.lines?.firstOrNull { it.lineCode == lineCode }
         val order = line?.let { loadPath(it) }
         if (order != null) lock.withLock { lineOrder[lineCode] = order }
@@ -190,24 +224,24 @@ class TransitArrivals(
     }
 
     private suspend fun loadPath(line: LineInfo): List<String>? {
-        val pathUrl = URLBuilder("$BASE_URL/Rail.svc/json/jPath")
-            .apply {
-                parameters.append("FromStationCode", line.startStationCode)
-                parameters.append("ToStationCode", line.endStationCode)
-            }
-            .buildString()
-        val path = (fetch(pathUrl, PathResponse.serializer()) as? Fetched.Ok)?.value?.path
+        val query = WmataQuery("/transit/path", mapOf("from" to line.startStationCode, "to" to line.endStationCode))
+        val path = (fetch(query, PathResponse.serializer()) as? Fetched.Ok)?.value?.path
         return path?.sortedBy { it.seqNum }?.map { it.stationCode }?.takeIf { it.isNotEmpty() }
     }
 
     private companion object {
-        const val BASE_URL = "https://api.wmata.com"
         const val UNREACHABLE = "Couldn't reach WMATA"
         const val BAD_RESPONSE = "Bad response from WMATA"
-        const val NO_KEY = "No WMATA key in this build"
+        const val NO_TOKEN = "This build can't use the arrivals service"
+        const val FETCHED_AT_HEADER = "X-Fetched-At"
         val FRESH_FOR = 20.seconds
         val STALE_LIMIT = 2.minutes
-        val TIMEOUT = 5.seconds
+
+        /** The API serves an older copy than this only when WMATA itself is failing. */
+        val SERVER_STALE = 40.seconds
+
+        /** Longer than the API waits for WMATA (5 s), with room for an App Check token and a cold start. */
+        val TIMEOUT = 10.seconds
 
         val TRANSFER_CODES = mapOf(
             "A01" to "C01",

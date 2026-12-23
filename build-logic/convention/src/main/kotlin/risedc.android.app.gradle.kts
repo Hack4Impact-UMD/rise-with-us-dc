@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 // The thin Android application wrapper that lives inside an app folder (apps/<app>/androidApp).
 // AGP 9 keeps com.android.application separate from KMP modules, so the screens live in the parent.
@@ -10,6 +11,13 @@ plugins {
 
 val libs = the<org.gradle.accessors.dm.LibrariesForLibs>()
 val appModule = checkNotNull(project.parent) { "risedc.android.app must be applied inside apps/<app>/" }
+
+// Debug builds only: an App Check debug token registered for this app on rise-dc-dev (functions/README.md), from
+// local.properties (never committed) or the environment. Release builds get an empty string.
+val localProperties = Properties()
+    .apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load) }
+val debugToken: String =
+    localProperties.getProperty("APPCHECK_DEBUG_TOKEN") ?: System.getenv("APPCHECK_DEBUG_TOKEN") ?: ""
 
 kotlin {
     compilerOptions {
@@ -34,7 +42,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            buildConfigField("String", "APPCHECK_DEBUG_TOKEN", "\"$debugToken\"")
+        }
         release {
+            buildConfigField("String", "APPCHECK_DEBUG_TOKEN", "\"\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -48,6 +60,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

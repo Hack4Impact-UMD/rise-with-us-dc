@@ -3,18 +3,22 @@ package org.hack4impact.risedc.core.data.transit
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.JsonConvertException
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 import org.hack4impact.risedc.core.data.model.RailLine.RD
 import org.hack4impact.risedc.core.data.model.Station
+import org.hack4impact.risedc.core.data.network.KeyApi
 import org.hack4impact.risedc.core.data.network.RiseJson
+import org.hack4impact.risedc.core.data.network.testApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -29,11 +33,13 @@ class HttpStationSourceTest {
     }
 
     @Test
-    fun gatewayErrorsMeanUnavailable() = runTest {
+    fun anyRefusalMeansUnavailableSoTheBundledListIsUsed() = runTest {
         val statuses = listOf(
+            HttpStatusCode.Unauthorized,
+            HttpStatusCode.NotFound,
+            HttpStatusCode.TooManyRequests,
+            HttpStatusCode.InternalServerError,
             HttpStatusCode.BadGateway,
-            HttpStatusCode.ServiceUnavailable,
-            HttpStatusCode.GatewayTimeout,
         )
         for (status in statuses) {
             assertFailsWith<StationsUnavailableException>("$status") { fetch(respondWith(status)) }
@@ -41,8 +47,10 @@ class HttpStationSourceTest {
     }
 
     @Test
-    fun aPlainServerErrorIsABug() = runTest {
-        assertFailsWith<ServerResponseException> { fetch(respondWith(HttpStatusCode.InternalServerError)) }
+    fun anAppCheckTokenThatNeverComesMeansUnavailable() = runTest {
+        val api =
+            KeyApi(HttpClient(MockEngine { error("Unexpected request") }), "https://api.test") { awaitCancellation() }
+        assertFailsWith<StationsUnavailableException> { HttpStationSource(api).fetchStations() }
     }
 
     @Test
@@ -69,7 +77,8 @@ internal suspend fun fetch(engine: MockEngine): List<Station> {
         expectSuccess = true
     }
     return try {
-        HttpStationSource(http).fetchStations()
+        // Real time: the mock engine runs on its own thread, so runTest's clock would skip to the timeout.
+        withContext(Dispatchers.Default) { HttpStationSource(testApi(http)).fetchStations() }
     } finally {
         http.close()
     }

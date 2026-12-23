@@ -9,9 +9,11 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.first
 import org.hack4impact.risedc.core.common.di.initKoin
 import org.hack4impact.risedc.core.data.di.dataModule
+import org.hack4impact.risedc.core.data.di.keyApiModule
 import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.model.TripStep
+import org.hack4impact.risedc.core.data.network.RiseApp
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
@@ -125,6 +127,13 @@ private fun photoInUse(trips: TripStore, places: PlaceStore): suspend (PhotoRef)
         places.observeAll().first().any { it.photo == ref }
 }
 
-/** @param debugBuild see [transitModule]; pass the same value as [TransitApp]'s staffMode. */
-fun initTransitKoin(debugBuild: Boolean = false, config: KoinAppDeclaration = {}) =
-    initKoin(dataModule, transitModule(debugBuild), config = config)
+/**
+ * @param debugBuild see [transitModule]; pass the same value as [TransitApp]'s staffMode.
+ * @param debugToken debug builds only: an App Check debug token for the dev key API. Without one, no live arrivals.
+ */
+fun initTransitKoin(debugBuild: Boolean = false, debugToken: String = "", config: KoinAppDeclaration = {}) = initKoin(
+    dataModule,
+    keyApiModule(RiseApp.TRANSIT, debugBuild, debugToken),
+    transitModule(debugBuild),
+    config = config,
+)

@@ -2,7 +2,7 @@
  * functions/src/snap/types.ts
  *
  * The recipe JSON Gemini writes (must match RESPONSE_SCHEMA in prompt.ts) and what
- * /snap sends back. Mirrors GeneratedReply and friends in core/data, which decode it.
+ * /snap sends back. SnapReply.kt in core/data decodes it.
  */
 
 export type GeneratedIngredient = {

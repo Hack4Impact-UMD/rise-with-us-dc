@@ -9,7 +9,7 @@ import org.koin.android.ext.koin.androidContext
 class TransitApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        initTransitKoin(debugBuild = isDebugBuild) {
+        initTransitKoin(debugBuild = isDebugBuild, debugToken = BuildConfig.APPCHECK_DEBUG_TOKEN) {
             androidContext(this@TransitApplication)
             modules(androidLocationModule())
         }

@@ -4,7 +4,7 @@
  * POST /snap: a photo in, up to two safe recipes out. Everything that guards the
  * Gemini key and the participants runs here, where a modified app can't skip it:
  * the photo checks, the fixed prompt, the safety policy, the validator and the
- * daily budget. Ported from GeminiSnapAndCook in core/data.
+ * daily budget.
  */
 
 import type { GeminiClient, Photo } from "./gemini";

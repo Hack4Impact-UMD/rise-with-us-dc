@@ -19,11 +19,11 @@ class SnapCatalogExportTest {
     fun serverCatalogMatchesTheApp() {
         val file = File("../../functions/src/snap/catalog.generated.json")
         val expected = json.encodeToString(
-            SnapCatalog(
+            ExportedCatalog(
                 mealTypes = MealType.entries.map { it.name },
                 storeSections = StoreSection.entries.map { it.name },
                 stepVerbs = StepVerb.entries.map { it.name },
-                stickerList = SnapPrompt.STICKER_LIST,
+                stickerList = SnapCatalog.STICKER_LIST,
             ),
         ) + "\n"
         if (System.getenv("UPDATE_SNAP_CATALOG") == "1") file.writeText(expected)
@@ -35,7 +35,7 @@ class SnapCatalogExportTest {
     }
 
     @Serializable
-    private data class SnapCatalog(
+    private data class ExportedCatalog(
         val generatedBy: String = "core/data SnapCatalogExportTest. Do not edit.",
         val mealTypes: List<String>,
         val storeSections: List<String>,
