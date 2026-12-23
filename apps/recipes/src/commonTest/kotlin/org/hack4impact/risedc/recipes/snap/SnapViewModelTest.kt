@@ -248,6 +248,18 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
+    fun aFinalErrorAfterEarlierRecipesGoesBackToThem() = runTest {
+        val vm = showing("a", "b")
+        val first = vm.state.value
+        snap.next = SnapResult.LimitReached
+        vm.onPhoto(otherPhoto)
+        assertEquals(SnapState.Error(SnapError.DailyLimit), vm.state.value)
+        assertTrue(vm.back())
+        assertEquals(first, vm.state.value)
+        assertEquals(setOf("a", "b"), generated.entries.value.keys)
+    }
+
+    @Test
     fun debugBuildsShowWhatWentWrongAndReleaseBuildsDont() = runTest {
         val broken = object : SnapAndCook {
             override val isAvailable = true

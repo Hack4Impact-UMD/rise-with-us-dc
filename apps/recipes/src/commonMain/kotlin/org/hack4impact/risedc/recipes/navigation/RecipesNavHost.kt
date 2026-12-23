@@ -14,6 +14,7 @@ import org.hack4impact.risedc.recipes.home.HomeScreen
 import org.hack4impact.risedc.recipes.library.libraryScreen
 import org.hack4impact.risedc.recipes.recipe.recipeGraph
 import org.hack4impact.risedc.recipes.settings.settingsScreen
+import org.hack4impact.risedc.recipes.snap.SnapAccess
 import org.hack4impact.risedc.recipes.snap.snapScreen
 import org.koin.compose.koinInject
 
@@ -42,6 +43,7 @@ fun RecipesNavHost(navController: NavHostController = rememberNavController()) {
                 onGroceriesClick = { navController.navigate(RecipesRoute.GroceriesHome) },
                 onAddRecipeClick = { navController.navigate(RecipesRoute.Cookbook) },
                 onSettingsClick = { navController.navigate(RecipesRoute.Settings) },
+                showCreateRecipe = koinInject<SnapAccess>().offered,
             )
         }
         cookbookGraph(navController)

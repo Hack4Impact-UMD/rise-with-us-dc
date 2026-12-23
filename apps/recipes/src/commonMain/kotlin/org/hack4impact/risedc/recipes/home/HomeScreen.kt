@@ -71,6 +71,8 @@ fun HomeScreen(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    /** False where Snap & Cook can't work: the Create Recipe card is left out. */
+    showCreateRecipe: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val logo = painterResource(Res.drawable.rise_logo)
@@ -98,6 +100,7 @@ fun HomeScreen(
                     onGroceriesClick = onGroceriesClick,
                     onAddRecipeClick = onAddRecipeClick,
                     onSettingsClick = onSettingsClick,
+                    showCreateRecipe = showCreateRecipe,
                     minHeight = maxHeight,
                 )
             } else {
@@ -115,6 +118,7 @@ fun HomeScreen(
                     onGroceriesClick = onGroceriesClick,
                     onAddRecipeClick = onAddRecipeClick,
                     onSettingsClick = onSettingsClick,
+                    showCreateRecipe = showCreateRecipe,
                     bandWidth = bandWidth,
                     minHeight = maxHeight,
                 )
@@ -138,6 +142,7 @@ private fun HomePhoneLayout(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    showCreateRecipe: Boolean,
     minHeight: Dp,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -162,14 +167,16 @@ private fun HomePhoneLayout(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            PictureCard(
-                label = "Create Recipe",
-                painter = pictures.createRecipe,
-                onClick = onCreateRecipeClick,
-                modifier = Modifier.fillMaxWidth(),
-                size = PictureCardSize.Compact,
-                imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
-            )
+            if (showCreateRecipe) {
+                PictureCard(
+                    label = "Create Recipe",
+                    painter = pictures.createRecipe,
+                    onClick = onCreateRecipeClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    size = PictureCardSize.Compact,
+                    imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
+                )
+            }
             PictureCard(
                 label = "Recipes",
                 painter = pictures.recipes,
@@ -221,6 +228,7 @@ private fun HomeTabletLayout(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    showCreateRecipe: Boolean,
     bandWidth: Dp,
     minHeight: Dp,
 ) {
@@ -292,18 +300,20 @@ private fun HomeTabletLayout(
                     .padding(horizontal = 32.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             ) {
-                PictureCard(
-                    label = "Create Recipe",
-                    painter = pictures.createRecipe,
-                    onClick = onCreateRecipeClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    size = PictureCardSize.Large,
-                    imageAspectRatio = if (stackBottomCards) {
-                        CARD_PICTURE_ASPECT_RATIO
-                    } else {
-                        TABLET_HERO_CARD_ASPECT_RATIO
-                    },
-                )
+                if (showCreateRecipe) {
+                    PictureCard(
+                        label = "Create Recipe",
+                        painter = pictures.createRecipe,
+                        onClick = onCreateRecipeClick,
+                        modifier = Modifier.fillMaxWidth(),
+                        size = PictureCardSize.Large,
+                        imageAspectRatio = if (stackBottomCards) {
+                            CARD_PICTURE_ASPECT_RATIO
+                        } else {
+                            TABLET_HERO_CARD_ASPECT_RATIO
+                        },
+                    )
+                }
 
                 if (stackBottomCards) {
                     PictureCard(

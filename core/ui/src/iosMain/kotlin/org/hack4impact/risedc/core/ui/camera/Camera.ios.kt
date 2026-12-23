@@ -21,6 +21,8 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import platform.UIKit.UIImagePickerController
+import platform.UIKit.UIImagePickerControllerSourceType
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -28,7 +30,10 @@ import kotlin.uuid.Uuid
 
 private const val QUALITY = 85
 
-actual val hasCamera: Boolean = true
+actual val hasCamera: Boolean
+    get() = UIImagePickerController.isSourceTypeAvailable(
+        UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypeCamera,
+    )
 
 @OptIn(ExperimentalUuidApi::class)
 @Composable

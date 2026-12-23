@@ -195,7 +195,8 @@ class SnapViewModel(
         }
         is SnapState.Error -> {
             photo = null
-            if (current.error.isFinal) {
+            // Even after a final error, recipes from an earlier photo are still there to go back to.
+            if (current.error.isFinal && previous == null) {
                 false
             } else {
                 showPreviousOrReady()

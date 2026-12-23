@@ -9,8 +9,9 @@ import io.github.vinceglb.filekit.PlatformFile
 const val MAX_PHOTO_SIDE = 1024
 
 /**
- * True where the app can open the system camera (Android and iOS); false in the browser. A phone whose camera
- * can't open still says true: [rememberCamera]'s onError reports that when it's tried.
+ * True where the app can open the system camera: Android, and an iPhone or iPad that has one (the simulator doesn't);
+ * false in the browser. A camera that can't open still says true: [rememberCamera]'s onError reports that when it's
+ * tried.
  */
 expect val hasCamera: Boolean
 
