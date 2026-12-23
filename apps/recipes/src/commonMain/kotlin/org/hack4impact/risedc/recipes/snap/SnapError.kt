@@ -58,7 +58,7 @@ enum class SnapError(val action: Action) {
     /** The photo is kept for Try Again; every other error drops it. */
     val keepsPhoto: Boolean get() = action == Action.TryAgain
 
-    /** No photo can be taken now: the button and Back both leave Snap, unless it has earlier recipes to show. */
+    /** No photo can be taken now: the button leaves Snap, and so does Back unless there are earlier recipes to show. */
     val isFinal: Boolean get() = action == Action.GoToRecipes
 
     companion object {

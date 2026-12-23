@@ -8,6 +8,8 @@
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
+		<!-- TODO before release: search text goes to Photon. Add search history if Photon keeps it
+		     (docs/privacy-policy-draft.md). -->
 		<!-- A route's start, often where the person is, goes to Transitous, which keeps its logs (web address and IP
 		     address) for up to 2 days. -->
 		<dict>

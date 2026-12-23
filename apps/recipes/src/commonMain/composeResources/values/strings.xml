@@ -4,7 +4,7 @@
     <string name="nav_recipes">Recipes</string>
     <string name="nav_groceries">Groceries</string>
 
-    <!-- Home. Its cards and buttons use the title of the screen each one opens. -->
+    <!-- Home. Its cards and buttons reuse other screens' titles (snap_title, recipes_title, add_recipe_title...). -->
     <string name="home_app_name">RISE Recipes</string>
 
     <!-- Shared -->

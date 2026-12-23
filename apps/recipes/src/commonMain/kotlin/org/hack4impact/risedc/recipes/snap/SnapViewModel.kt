@@ -216,6 +216,11 @@ class SnapViewModel(
         }
     }
 
+    /** Leaving Snap from a final error is done with its message: coming back shows the earlier recipes, if any. */
+    fun dismissFinalError() {
+        if ((_state.value as? SnapState.Error)?.error?.isFinal == true) back()
+    }
+
     override fun onCleared() {
         photo = null
         generated.remove(sessionIds)

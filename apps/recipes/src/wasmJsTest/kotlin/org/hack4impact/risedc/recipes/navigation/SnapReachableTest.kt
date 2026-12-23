@@ -203,6 +203,19 @@ class SnapReachableTest {
     }
 
     @Test
+    fun aTabFromTheLastErrorKeepsTheEarlierRecipes() = runComposeUiTest {
+        start()
+        show()
+        openSnapWithRecipes()
+        snapScreen.onPhoto(FakePhoto)
+        waitFor(hasText("No more photos today."))
+        tap(tab("Recipes"))
+        onRecipesList()
+        tap(tab(CAMERA))
+        waitFor(hasText("Meal one"))
+    }
+
+    @Test
     fun withNothingToLoseATabClosesSnap() = runComposeUiTest {
         start()
         show()

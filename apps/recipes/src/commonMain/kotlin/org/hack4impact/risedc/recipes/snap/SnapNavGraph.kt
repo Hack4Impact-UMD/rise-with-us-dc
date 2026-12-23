@@ -30,7 +30,6 @@ import org.koin.core.parameter.parametersOf
  * - Every tap that navigates goes through [ifResumed], so a double tap can't navigate twice.
  */
 fun NavGraphBuilder.snapScreen(navController: NavController) {
-    val navBar = navController.navBarFor(RecipesTab.Snap)
     composable<RecipesRoute.Snap> { entry ->
         val viewModel = koinViewModel<SnapViewModel> { parametersOf(hasCamera) }
         val state by viewModel.state.collectAsStateWithLifecycle()
@@ -38,6 +37,7 @@ fun NavGraphBuilder.snapScreen(navController: NavController) {
         val generated = koinInject<GeneratedRecipes>()
         val back = { entry.ifResumed { if (!viewModel.back()) navController.popBackStack() } }
         NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None)) { back() }
+        val navBar = navController.navBarFor(RecipesTab.Snap, onLeave = viewModel::dismissFinalError)
         SnapScreen(
             state = state,
             actions = SnapActions(
@@ -49,8 +49,7 @@ fun NavGraphBuilder.snapScreen(navController: NavController) {
                 onGoToRecipes = {
                     entry.ifResumed {
                         navController.navigateToTab(RecipesRoute.Library, keepSnap = generated.hasUnsaved)
-                        // The message is done with: coming back shows the earlier recipes, if there are any.
-                        viewModel.back()
+                        viewModel.dismissFinalError()
                     }
                 },
                 onBack = back,

@@ -15,6 +15,7 @@
 - There are no ads, and no analytics or crash reporting tools.
 - Recipes, grocery lists, places and photos of places are saved on the device. We have no server that stores them.
 - To plan a trip, the Transit app sends where the trip starts, which is often where the person is, and where it ends to a route planning service.
+- What is typed in the Transit app's search box is sent to a search service, as it is typed.
 - Any internet service an app talks to also sees the device's IP address, as with any website.
 
 ## What stays on the device
@@ -23,9 +24,9 @@
 
 **RISE DC Transit** saves places (name, address, position and photo), the trip being followed, which step it is on, and a copy of the list of Metro stations.
 
-- A planned trip can include a street near where the person started. It is deleted when the trip ends. If the app was closed during a trip, it is kept so the person can keep going, and deleted the next time the app starts more than 12 hours later.
+- A planned trip includes positions and streets near where the person started. It is deleted when the trip ends. If the app was closed during a trip, it is kept so the person can keep going, and deleted the next time the app starts more than 12 hours later.
 - Photos of places are made smaller and lose their hidden details, such as where they were taken. They are not sent anywhere by the app.
-- While a trip is followed, the app reads the device's location about every 2 seconds to know when to show the next step. Those readings are not saved, and the app doesn't send them to us.
+- While a trip is followed, the app reads the device's location about every 2 seconds to know when to show the next step. Those readings are not saved, and the app doesn't send them to us. On Android the map moves with the person, so the map service is asked for the areas along the way.
 
 Steps are read aloud by the device's own voices. The app picks voices that work without the internet.
 
@@ -33,7 +34,7 @@ Steps are read aloud by the device's own voices. The app picks voices that work 
 
 | | Android | iPhone and iPad |
 | --- | --- | --- |
-| RISE Recipes | Saved data can be part of the device's Google backup | Saved data can be part of an iCloud or computer backup |
+| RISE Recipes | Saved data can be part of the device's Google backup, and can move to a new device | Saved data can be part of an iCloud or computer backup |
 | RISE DC Transit | Left out of backups and of transfers to a new device | Places and trips can be part of an iCloud or computer backup. Photos of places are left out |
 
 > Whether Recipes should be backed up on Android is still undecided. The iPhone column follows from where the app saves data (user defaults) and hasn't been tested on a device.
@@ -43,10 +44,11 @@ Steps are read aloud by the device's own voices. The app picks voices that work 
 | When | What | To |
 | --- | --- | --- |
 | A place is opened or a trip is planned | The position of the start and of the end, and the time | Transitous (transitous.org) |
-| Someone types an address to find a place | The text typed | Photon (photon.komoot.io), run by komoot |
+| Someone types in the search box, even to find a place they saved | The text, about half a second after they stop typing | Photon (photon.komoot.io), run by komoot |
 | The map is shown on Android | Which area of the map to load. It is around the person and the place | OpenFreeMap (openfreemap.org) |
 | The map is shown on iPhone or iPad | Handled by Apple Maps, under Apple's own terms | Apple |
 | Metro and bus arrival times are shown | The codes of the station or bus stop | Our server, which asks WMATA |
+| A trip is planned | A request for the list of stations, with nothing about the person | Our server, which asks WMATA |
 
 What those services say about it, read on 2026-12-23:
 
@@ -60,7 +62,7 @@ The web version doesn't use the device's location or show a map, and doesn't kee
 
 In the version for the public, nothing about the person: Snap & Cook is switched off.
 
-> The next part is only true once Snap & Cook is switched on (Ticket 4). Take it out if the apps are released without it.
+> The next part is only true once Snap & Cook is switched on (Ticket 4). If the apps are released without it, take it out, along with what "Our server" says about Gemini and Snap & Cook, and Recipes' camera under "Permissions".
 
 With Snap & Cook, the photo someone takes of their food is made smaller, loses its hidden details, and is sent to our server. Our server sends it to Google's Gemini service, which suggests recipes. Our server doesn't save the photo. Google says that for paid use it doesn't use the photo to improve its products, and that it keeps what is sent and the reply for a limited time to detect misuse.
 
@@ -82,13 +84,13 @@ Our server runs on Google Cloud (Firebase) in the United States. It exists so th
 ## Permissions
 
 - **Location** (Transit): to plan a trip from where the person is, and to follow it. Only while the app is in use.
-- **Camera** (Transit: photos of places. Recipes: Snap & Cook).
+- **Camera** (iPhone and iPad): for photos of places in Transit, and for Snap & Cook in Recipes. On Android the apps open the phone's own camera app, so they don't ask for this.
 
 The apps work with these turned off, but the parts that need them don't.
 
 ## Seeing and deleting data
 
-Recipes, lists and places can be changed and deleted in the apps. Removing an app removes what it saved on the device. Backups are managed in the device's own settings. TODO: how to ask about data held by the services above, and who answers.
+Recipes, lists and places can be changed and deleted in the apps. Removing an app removes what it saved on the device. For the web version, clear the site's data in the browser. Backups are managed in the device's own settings. TODO: how to ask about data held by the services above, and who answers.
 
 ## Children
 
@@ -107,7 +109,7 @@ Based on the same code, for the Android and iOS versions as they are now, with S
 | Data | RISE Recipes | RISE DC Transit | Google Play: Data safety | App Store: privacy labels |
 | --- | --- | --- | --- | --- |
 | Precise location | No | Yes: the start of a trip goes to Transitous. On Android the map area goes to OpenFreeMap | Collected, for app functionality, not optional for planning a trip. Shared: TODO, see below | Collected, for app functionality. Linked to the person: yes, see below. Not used for tracking |
-| Searches in the app | No | Address text goes to Photon | Collected, for app functionality, optional | TODO: depends on whether Photon keeps it |
+| Searches in the app | No | Text typed in the search box goes to Photon | Collected, for app functionality, optional | TODO: depends on whether Photon keeps it |
 | Photos | No, until Snap & Cook is on | No, they stay on the device | Not collected | Not collected |
 | Names, contacts, health, money, messages | No | No | Not collected | Not collected |
 | Device or other IDs | No | Not read by our code. App Check sends proof about the device or app | TODO: check Firebase's guidance for App Check | TODO: the same |

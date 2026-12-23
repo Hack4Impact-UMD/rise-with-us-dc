@@ -18,13 +18,16 @@ internal fun NavController.backFrom(entry: NavBackStackEntry): () -> Unit = { en
 
 /**
  * The nav bar for a graph's screens, with [selected] highlighted (null: none, as on Settings). No camera where Snap &
- * Cook can't work ([SnapAccess]).
+ * Cook can't work ([SnapAccess]). [onLeave] runs when a tab other than [selected] is tapped.
  */
-internal fun NavController.navBarFor(selected: RecipesTab?): @Composable () -> Unit = {
+internal fun NavController.navBarFor(selected: RecipesTab?, onLeave: () -> Unit = {}): @Composable () -> Unit = {
     val generated = koinInject<GeneratedRecipes>()
     RecipesNavBar(
         selected = selected,
-        onTab = { onRecipesTab(it, keepSnap = generated.hasUnsaved) },
+        onTab = { tab ->
+            onRecipesTab(tab, keepSnap = generated.hasUnsaved)
+            if (tab != selected) onLeave()
+        },
         showSnap = koinInject<SnapAccess>().offered,
     )
 }
