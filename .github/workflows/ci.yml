@@ -15,7 +15,11 @@ permissions:
 
 jobs:
   kotlin:
-    runs-on: ubuntu-latest
+    # Self-hosted M4 Mac mini, like iOS. Fork PRs must never run on it, so they get a GitHub-hosted runner.
+    # Don't skip this job for forks instead: "kotlin" is a required check, and a skipped job counts as passed.
+    runs-on: >-
+      ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+      && fromJSON('["self-hosted", "macOS", "ARM64"]') || 'ubuntu-latest' }}
     outputs:
       testflight: ${{ steps.paths.outputs.testflight }}
     steps:
@@ -28,10 +32,15 @@ jobs:
           distribution: zulu
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
+      # GitHub-hosted runners set this themselves.
+      - name: Point Gradle at the Mac mini's Android SDK
+        if: runner.os == 'macOS'
+        run: echo "ANDROID_HOME=$HOME/Library/Android/sdk" >> "$GITHUB_ENV"
       - name: Lint
         run: ./gradlew ktlintCheck detekt
       - name: Test (Android host + wasm)
-        run: ./gradlew allTests
+        # On macOS allTests also runs the iOS simulator tests; leave them out so both runners check the same things.
+        run: ./gradlew allTests -x iosSimulatorArm64Test
       - name: Build Android + web
         run: >-
           ./gradlew
