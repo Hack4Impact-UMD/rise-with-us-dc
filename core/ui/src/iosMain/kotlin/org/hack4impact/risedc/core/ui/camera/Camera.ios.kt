@@ -21,6 +21,8 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import platform.UIKit.UIImagePickerController
+import platform.UIKit.UIImagePickerControllerSourceType
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -28,13 +30,19 @@ import kotlin.uuid.Uuid
 
 private const val QUALITY = 85
 
-actual val hasCamera: Boolean = true
+actual val hasCamera: Boolean
+    get() = UIImagePickerController.isSourceTypeAvailable(
+        UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypeCamera,
+    )
 
 @OptIn(ExperimentalUuidApi::class)
 @Composable
 // Launching can throw anything (no camera app, a storage or provider error): all of it is "couldn't open".
 @Suppress("TooGenericExceptionCaught")
 actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)? {
+    // Asked once, so the answer can't change between recompositions and skip the remembers below.
+    val available = remember { hasCamera }
+    if (!available) return null
     val currentOnPhoto by rememberUpdatedState(onPhoto)
     val currentOnError by rememberUpdatedState(onError)
     val scope = rememberCoroutineScope()
@@ -44,7 +52,7 @@ actual fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit):
         pending?.let { file -> scope.launch { file.deleteQuietly() } }
         pending = null
     }
-    // Cancelling gives null: nothing changes. A failure (no camera, denied) says so instead of doing nothing.
+    // Cancelling gives null: nothing changes. A failure (denied, say) says so instead of doing nothing.
     val camera = rememberCameraPickerLauncher(
         onError = {
             dropPending()

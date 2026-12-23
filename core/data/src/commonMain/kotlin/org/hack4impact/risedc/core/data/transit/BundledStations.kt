@@ -22,7 +22,7 @@ private fun station(
 
 /**
  * Last-resort station list for a first launch with no network and no saved copy.
- * Copied from the backend's GET /transit/stations response (WMATA jStations). `transfer` is WMATA's
+ * Copied from the key API's GET /transit/stations response (WMATA jStations). `transfer` is WMATA's
  * StationTogether1. Refresh it from the same endpoint if WMATA adds or renames stations.
  */
 internal object BundledStations {

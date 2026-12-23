@@ -13,10 +13,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.toRoute
-import org.hack4impact.risedc.recipes.navigation.RecipesNavBar
 import org.hack4impact.risedc.recipes.navigation.RecipesRoute
 import org.hack4impact.risedc.recipes.navigation.RecipesTab
-import org.hack4impact.risedc.recipes.navigation.onRecipesTab
+import org.hack4impact.risedc.recipes.navigation.navBarFor
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -31,9 +30,7 @@ import org.koin.core.parameter.parametersOf
  */
 fun NavGraphBuilder.groceriesGraph(navController: NavController) {
     fun back(entry: NavBackStackEntry): () -> Unit = { entry.ifResumed { navController.popBackStack() } }
-    val navBar: @Composable () -> Unit = {
-        RecipesNavBar(selected = RecipesTab.Groceries, onTab = navController::onRecipesTab)
-    }
+    val navBar = navController.navBarFor(RecipesTab.Groceries)
 
     composable<RecipesRoute.GroceriesHome> { entry ->
         val viewModel = koinViewModel<GroceriesHomeViewModel>()

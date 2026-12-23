@@ -19,7 +19,7 @@ sealed interface RouteSummaryResult {
 
     /** The planner couldn't answer right now; worth trying again later. */
     data class Unavailable(val reason: Reason) : RouteSummaryResult {
-        enum class Reason { Offline, Timeout, QuotaExceeded, NoKey, Error }
+        enum class Reason { Offline, Timeout, QuotaExceeded, Error }
     }
 }
 
