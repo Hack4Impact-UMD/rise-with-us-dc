@@ -30,7 +30,19 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import org.hack4impact.risedc.core.ui.components.RiseButton
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
 import org.hack4impact.risedc.core.ui.resources.ic_help
+import org.hack4impact.risedc.transit.resources.Res
+import org.hack4impact.risedc.transit.resources.trip_done
+import org.hack4impact.risedc.transit.resources.trip_help
+import org.hack4impact.risedc.transit.resources.trip_help_ask_staff_member
+import org.hack4impact.risedc.transit.resources.trip_help_back
+import org.hack4impact.risedc.transit.resources.trip_help_back_to_trip
+import org.hack4impact.risedc.transit.resources.trip_help_show_screen
+import org.hack4impact.risedc.transit.resources.trip_help_show_screen_keeps_going
+import org.hack4impact.risedc.transit.resources.trip_help_start_part_again
+import org.hack4impact.risedc.transit.resources.trip_leave
+import org.hack4impact.risedc.transit.resources.trip_made_it
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.hack4impact.risedc.core.ui.resources.Res as CoreRes
 
@@ -41,14 +53,20 @@ internal fun TripMessage(
     detail: String?,
     onLeave: () -> Unit,
     action: Pair<String, () -> Unit>? = null,
-    leaveLabel: String = "Leave trip",
+    leaveLabel: String = stringResource(Res.string.trip_leave),
     onHelp: (() -> Unit)? = null,
 ) {
     MessageScreen(title, detail) {
         action?.let { (label, onClick) -> RiseButton(label, onClick) }
         RiseButton(leaveLabel, onLeave, style = RiseButtonStyle.Secondary)
         // Help in the same place as on the steps: after the screen's own buttons.
-        onHelp?.let { RiseButton("Help", it, leadingIcon = painterResource(CoreRes.drawable.ic_help)) }
+        onHelp?.let {
+            RiseButton(
+                stringResource(Res.string.trip_help),
+                it,
+                leadingIcon = painterResource(CoreRes.drawable.ic_help),
+            )
+        }
     }
 }
 
@@ -91,7 +109,9 @@ fun YouMadeItScreen(onDone: () -> Unit) {
         onDone()
     }
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None)) { done() }
-    MessageScreen("You made it!", active?.trip?.name) { RiseButton("Done", done) }
+    MessageScreen(stringResource(Res.string.trip_made_it), active?.trip?.name) {
+        RiseButton(stringResource(Res.string.trip_done), done)
+    }
 }
 
 /**
@@ -103,18 +123,22 @@ fun TripHelpScreen(onBack: () -> Unit) {
     val session = koinInject<TripSession>()
     val active by session.active.collectAsState()
     if (active == null) {
-        MessageScreen("Ask a staff member for help.", "Show them this screen.", Modifier.keepScreenOn()) {
-            RiseButton("Back", onBack)
+        MessageScreen(
+            stringResource(Res.string.trip_help_ask_staff_member),
+            stringResource(Res.string.trip_help_show_screen),
+            Modifier.keepScreenOn(),
+        ) {
+            RiseButton(stringResource(Res.string.trip_help_back), onBack)
         }
         return
     }
     MessageScreen(
-        "Ask a staff member for help.",
-        "Show them this screen. Your trip keeps going.",
+        stringResource(Res.string.trip_help_ask_staff_member),
+        stringResource(Res.string.trip_help_show_screen_keeps_going),
         Modifier.keepScreenOn(),
     ) {
-        RiseButton("Back to my trip", onBack)
-        RiseButton("Start this part again", {
+        RiseButton(stringResource(Res.string.trip_help_back_to_trip), onBack)
+        RiseButton(stringResource(Res.string.trip_help_start_part_again), {
             session.startPartAgain()
             onBack()
         }, style = RiseButtonStyle.Secondary)

@@ -1,4 +1,3 @@
-// Ported from SnapAndCookTest in core/data: the same cases, so the server's guardrails match the app's.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 

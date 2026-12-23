@@ -5,10 +5,11 @@ import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 
 /**
- * Every screen in the Transit app (spec: Screens). Participant flow:
+ * Every screen in the Transit app (spec: Screens). All of them are open to everyone; there is no staff mode:
  *   Home (saved places) → TripOverview → TripStep(0..n) → YouMadeIt, with TripHelp from any step
- * MyTrips and Places are the spec's old entry screens; Home replaces them for now (task 19).
- * Staff: StaffHome → TripBuilder / Settings (pinned locations) → EditPlace
+ *   Home → Settings (pinned locations) → EditPlace
+ * MyTrips and Places are the spec's old entry screens; Home replaces them for now (task 19). They and TripBuilder are
+ * placeholders that nothing links to. Dev is in debug builds only.
  */
 sealed interface TransitRoute {
     @Serializable
@@ -66,9 +67,6 @@ sealed interface TransitRoute {
     /** "Ask a staff member for help", from any trip step. */
     @Serializable
     data object TripHelp : TransitRoute
-
-    @Serializable
-    data object StaffHome : TransitRoute
 
     /** [tripId] null = new trip. */
     @Serializable

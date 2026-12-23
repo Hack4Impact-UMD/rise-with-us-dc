@@ -55,7 +55,7 @@ class GroceriesHomeViewModelTest : MainDispatcherTest() {
         recipes.save(recipe("draft", status = RecipeStatus.DRAFT))
         assertEquals(
             listOf("published"),
-            recipes.publishedMeals(bundled = emptyList()).observeMeals().first().map {
+            recipes.publishedMeals(GroceriesTestData.noBundledRecipes).observeMeals().first().map {
                 it.id
             },
         )

@@ -9,9 +9,11 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.first
 import org.hack4impact.risedc.core.common.di.initKoin
 import org.hack4impact.risedc.core.data.di.dataModule
+import org.hack4impact.risedc.core.data.di.keyApiModule
 import org.hack4impact.risedc.core.data.model.PhotoRef
 import org.hack4impact.risedc.core.data.model.Place
 import org.hack4impact.risedc.core.data.model.TripStep
+import org.hack4impact.risedc.core.data.network.RiseApp
 import org.hack4impact.risedc.core.data.transit.PlaceSource
 import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.RoutePlanner
@@ -40,11 +42,11 @@ import kotlin.uuid.Uuid
 /**
  * Root composable for Android, iOS and web. Call [initTransitKoin] first.
  *
- * @param staffMode staff-only controls (address entry, saving places, Dev and Staff links). Entry points
- *   pass true for debug builds only, until there is a real staff gate.
+ * @param showDevPage makes the RISE logo open the Dev page. Entry points pass true for debug builds only. Everything
+ *   else, Settings included, is open to everyone.
  */
 @Composable
-fun TransitApp(staffMode: Boolean = false) {
+fun TransitApp(showDevPage: Boolean = false) {
     val startup = koinInject<TransitStartup>()
     var ready by remember { mutableStateOf(startup.done) }
     // Once per app start, however often this screen is recreated, and before Home (a moment: it's all local), so
@@ -54,7 +56,7 @@ fun TransitApp(staffMode: Boolean = false) {
         ready = true
     }
     RiseTheme {
-        if (ready) TransitNavHost(staffMode = staffMode)
+        if (ready) TransitNavHost(showDevPage = showDevPage)
     }
 }
 
@@ -125,6 +127,13 @@ private fun photoInUse(trips: TripStore, places: PlaceStore): suspend (PhotoRef)
         places.observeAll().first().any { it.photo == ref }
 }
 
-/** @param debugBuild see [transitModule]; pass the same value as [TransitApp]'s staffMode. */
-fun initTransitKoin(debugBuild: Boolean = false, config: KoinAppDeclaration = {}) =
-    initKoin(dataModule, transitModule(debugBuild), config = config)
+/**
+ * @param debugBuild see [transitModule]; pass the same value as [TransitApp]'s showDevPage.
+ * @param debugToken debug builds only: an App Check debug token for the dev key API. Without one, no live arrivals.
+ */
+fun initTransitKoin(debugBuild: Boolean = false, debugToken: String = "", config: KoinAppDeclaration = {}) = initKoin(
+    dataModule,
+    keyApiModule(RiseApp.TRANSIT, debugBuild, debugToken),
+    transitModule(debugBuild),
+    config = config,
+)

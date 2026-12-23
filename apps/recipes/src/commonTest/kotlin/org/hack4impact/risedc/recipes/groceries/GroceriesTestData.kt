@@ -16,6 +16,7 @@ import org.hack4impact.risedc.core.data.model.RecipeSource
 import org.hack4impact.risedc.core.data.model.RecipeStatus
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.network.RiseJson
+import org.hack4impact.risedc.core.data.recipes.BundledRecipeSource
 import org.hack4impact.risedc.core.data.recipes.MealSource
 import org.hack4impact.risedc.core.data.recipes.RecipeLookup
 import kotlin.test.AfterTest
@@ -47,6 +48,8 @@ internal object GroceriesTestData {
         source = RecipeSource.COOKBOOK,
         status = status,
     )
+
+    val noBundledRecipes = BundledRecipeSource { emptyList() }
 
     fun lookupOf(vararg recipes: Recipe) = RecipeLookup { ids -> ids.mapNotNull { id -> recipes.find { it.id == id } } }
 

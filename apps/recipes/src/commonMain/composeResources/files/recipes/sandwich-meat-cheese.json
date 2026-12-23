@@ -1,0 +1,194 @@
+{
+  "id": "bundled-sandwich-meat-cheese",
+  "title": "Sandwich: Meat & Cheese",
+  "mealTypes": [
+    "LUNCH"
+  ],
+  "minutes": 5,
+  "servings": 1,
+  "imageId": "D09",
+  "ingredients": [
+    {
+      "name": "Bread",
+      "amount": "1 loaf",
+      "imageId": "R01",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Sliced turkey",
+      "amount": "1 pack",
+      "imageId": "R06",
+      "storeSection": "DELI"
+    },
+    {
+      "name": "Cheese slices",
+      "amount": "1 pack",
+      "imageId": "R07",
+      "storeSection": "DAIRY_AND_EGGS"
+    },
+    {
+      "name": "Mayonnaise",
+      "amount": "1 jar",
+      "imageId": "475",
+      "storeSection": "PANTRY"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife",
+      "imageId": "K01"
+    },
+    {
+      "name": "Cutting board",
+      "imageId": "K04"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put bread on your plate",
+      "imageId": "STEP01",
+      "action": {
+        "verb": "PUT_ON_PLATE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Put meat on bread",
+      "imageId": "R06",
+      "ingredients": [
+        {
+          "name": "Sliced turkey",
+          "imageId": "R06"
+        },
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Put cheese on bread",
+      "imageId": "STEP18",
+      "action": {
+        "verb": "PUT_ON_TOP",
+        "inputs": {
+          "FOOD": {
+            "name": "Cheese slices",
+            "imageId": "P03"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Cheese slices",
+          "imageId": "R07"
+        },
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Put ranch or mayo on bread (optional)",
+      "imageId": "STEP03",
+      "action": {
+        "verb": "SQUEEZE",
+        "inputs": {
+          "FOOD": {
+            "name": "Mayonnaise",
+            "imageId": "Q03"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P01"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Mayonnaise",
+          "imageId": "475"
+        },
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    },
+    {
+      "instruction": "Put the second piece of bread on top and enjoy!",
+      "imageId": "STEP38",
+      "action": {
+        "verb": "PUT_TOP_SLICE",
+        "inputs": {
+          "FOOD": {
+            "name": "Bread",
+            "imageId": "P24"
+          },
+          "ONTO": {
+            "name": "Bread",
+            "imageId": "P26"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Bread",
+          "imageId": "R01"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

@@ -3,7 +3,6 @@ package org.hack4impact.risedc.core.data.snap
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.hack4impact.risedc.core.data.model.MealType
-import org.hack4impact.risedc.core.data.model.StepVerb
 import org.hack4impact.risedc.core.data.model.StoreSection
 import java.io.File
 import kotlin.test.Test
@@ -19,11 +18,11 @@ class SnapCatalogExportTest {
     fun serverCatalogMatchesTheApp() {
         val file = File("../../functions/src/snap/catalog.generated.json")
         val expected = json.encodeToString(
-            SnapCatalog(
+            ExportedCatalog(
                 mealTypes = MealType.entries.map { it.name },
                 storeSections = StoreSection.entries.map { it.name },
-                stepVerbs = StepVerb.entries.map { it.name },
-                stickerList = SnapPrompt.STICKER_LIST,
+                stepVerbs = SnapCatalog.VERBS.map { it.name },
+                stickerList = SnapCatalog.STICKER_LIST,
             ),
         ) + "\n"
         if (System.getenv("UPDATE_SNAP_CATALOG") == "1") file.writeText(expected)
@@ -35,7 +34,7 @@ class SnapCatalogExportTest {
     }
 
     @Serializable
-    private data class SnapCatalog(
+    private data class ExportedCatalog(
         val generatedBy: String = "core/data SnapCatalogExportTest. Do not edit.",
         val mealTypes: List<String>,
         val storeSections: List<String>,

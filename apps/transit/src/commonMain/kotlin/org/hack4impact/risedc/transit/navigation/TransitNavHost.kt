@@ -49,13 +49,13 @@ private const val SAMPLE_TRIP_ID = "sample-trip"
 private const val SAMPLE_PLACE_ID = "sample-place"
 
 /**
- * The Transit nav graph. Home, planning a trip to a place, and the trip are real; the rest are placeholders
- * until their screens land.
+ * The Transit nav graph. My Trips, Places and Trip Builder are placeholders until their screens land, and nothing
+ * a user can reach links to them.
  *
- * @param staffMode see [org.hack4impact.risedc.transit.TransitApp].
+ * @param showDevPage see [org.hack4impact.risedc.transit.TransitApp].
  */
 @Composable
-fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememberNavController()) {
+fun TransitNavHost(showDevPage: Boolean, navController: NavHostController = rememberNavController()) {
     val back: () -> Unit = { navController.popBackStack() }
     val session = koinInject<TripSession>()
     val trips = koinInject<TripStore>()
@@ -110,7 +110,6 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
             }
             HomeScreen(
                 state = state,
-                staffMode = staffMode,
                 actions = HomeActions(
                     onQueryChange = viewModel::setQuery,
                     onSelect = viewModel::select,
@@ -129,7 +128,12 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                     onSave = viewModel::save,
                     onAskToRemove = viewModel::askToRemove,
                     onRemove = viewModel::remove,
-                    onOpenStaff = { navController.navigate(TransitRoute.StaffHome) },
+                    onOpenSettings = { navController.navigate(TransitRoute.Settings) },
+                    onOpenDev = if (showDevPage) {
+                        { navController.navigate(TransitRoute.Dev) }
+                    } else {
+                        null
+                    },
                     onKeepGoing = keepGoing,
                 ),
             )
@@ -140,8 +144,6 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                 links = listOf(
                     "Saved trip" to { navController.navigate(TransitRoute.TripOverview(tripId = SAMPLE_TRIP_ID)) },
                     "Places" to { navController.navigate(TransitRoute.Places) },
-                    "Staff" to { navController.navigate(TransitRoute.StaffHome) },
-                    "Dev" to { navController.navigate(TransitRoute.Dev) },
                 ),
             )
         }
@@ -214,18 +216,6 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
             YouMadeItScreen(onDone = { navController.popBackStack<TransitRoute.Home>(inclusive = false) })
         }
 
-        composable<TransitRoute.StaffHome> {
-            PlaceholderScreen(
-                title = "Staff",
-                onBack = back,
-                links = listOf(
-                    "Trip Builder" to { navController.navigate(TransitRoute.TripBuilder()) },
-                    "Settings" to { navController.navigate(TransitRoute.Settings) },
-                    // Reached from the RISE logo on Home (debug builds).
-                    "Dev" to { navController.navigate(TransitRoute.Dev) },
-                ),
-            )
-        }
         composable<TransitRoute.TripBuilder> { entry ->
             val tripId = entry.toRoute<TransitRoute.TripBuilder>().tripId
             PlaceholderScreen(title = "Trip Builder (${tripId ?: "new"})", onBack = back)
@@ -261,8 +251,11 @@ fun TransitNavHost(staffMode: Boolean, navController: NavHostController = rememb
                 ),
             )
         }
-        composable<TransitRoute.Dev> {
-            DevScreen(onBack = back, onOpenTrip = { navController.navigate(TransitRoute.TripStep(it, index = 0)) })
+        // Not in the graph at all outside debug builds.
+        if (showDevPage) {
+            composable<TransitRoute.Dev> {
+                DevScreen(onBack = back, onOpenTrip = { navController.navigate(TransitRoute.TripStep(it, index = 0)) })
+            }
         }
     }
 }

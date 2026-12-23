@@ -1,0 +1,153 @@
+{
+  "id": "bundled-quesadilla-cheese",
+  "title": "Quesadilla: Cheese",
+  "mealTypes": [
+    "LUNCH"
+  ],
+  "minutes": 10,
+  "servings": 1,
+  "imageId": "D13",
+  "ingredients": [
+    {
+      "name": "Tortillas",
+      "amount": "1 bag",
+      "imageId": "388",
+      "storeSection": "BAKERY"
+    },
+    {
+      "name": "Shredded cheese",
+      "amount": "1 bag",
+      "imageId": "345a",
+      "storeSection": "DAIRY_AND_EGGS"
+    },
+    {
+      "name": "Taco sauce",
+      "amount": "1 bottle",
+      "imageId": "R30",
+      "storeSection": "PANTRY"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Plate",
+      "imageId": "K41"
+    },
+    {
+      "name": "Knife",
+      "imageId": "K46"
+    },
+    {
+      "name": "Toaster oven",
+      "imageId": "K48"
+    },
+    {
+      "name": "Baking sheet",
+      "imageId": "K55"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put one tortilla on a baking sheet",
+      "imageId": "K55",
+      "ingredients": [
+        {
+          "name": "Tortillas",
+          "imageId": "388"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Baking sheet",
+          "imageId": "K55"
+        }
+      ]
+    },
+    {
+      "instruction": "Sprinkle cheese on tortilla",
+      "imageId": "345a",
+      "ingredients": [
+        {
+          "name": "Shredded cheese",
+          "imageId": "345a"
+        },
+        {
+          "name": "Tortillas",
+          "imageId": "388"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Baking sheet",
+          "imageId": "K55"
+        }
+      ]
+    },
+    {
+      "instruction": "Pour a little bit of taco sauce on tortilla",
+      "imageId": "R30",
+      "ingredients": [
+        {
+          "name": "Taco sauce",
+          "imageId": "R30"
+        },
+        {
+          "name": "Tortillas",
+          "imageId": "388"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Baking sheet",
+          "imageId": "K55"
+        }
+      ]
+    },
+    {
+      "instruction": "Put other tortilla on top and put into toaster oven",
+      "ingredients": [
+        {
+          "name": "Tortillas",
+          "imageId": "388"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Baking sheet",
+          "imageId": "K55"
+        },
+        {
+          "name": "Toaster oven",
+          "imageId": "K48"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    },
+    {
+      "instruction": "Take quesadilla out and put on plate - be careful, It will be HOT!",
+      "imageId": "D13",
+      "ingredients": [
+        {
+          "name": "Tortillas",
+          "imageId": "388"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Toaster oven",
+          "imageId": "K48"
+        },
+        {
+          "name": "Plate",
+          "imageId": "K41"
+        }
+      ],
+      "safety": [
+        "HOT"
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "DRAFT"
+}

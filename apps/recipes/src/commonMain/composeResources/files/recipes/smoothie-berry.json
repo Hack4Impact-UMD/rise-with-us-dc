@@ -1,0 +1,197 @@
+{
+  "id": "bundled-smoothie-berry",
+  "title": "Smoothie: Berry",
+  "mealTypes": [
+    "BREAKFAST",
+    "SNACK"
+  ],
+  "minutes": 5,
+  "servings": 2,
+  "imageId": "D04",
+  "ingredients": [
+    {
+      "name": "Frozen strawberries",
+      "amount": "1 bag",
+      "imageId": "R09",
+      "storeSection": "FROZEN"
+    },
+    {
+      "name": "Frozen berries",
+      "amount": "1 bag",
+      "imageId": "R10",
+      "storeSection": "FROZEN"
+    },
+    {
+      "name": "Yogurt",
+      "amount": "1 tub",
+      "imageId": "322",
+      "storeSection": "DAIRY_AND_EGGS"
+    },
+    {
+      "name": "Apple juice",
+      "amount": "1 bottle",
+      "imageId": "R38",
+      "storeSection": "SNACKS_AND_DRINKS"
+    }
+  ],
+  "utensils": [
+    {
+      "name": "Spoon",
+      "imageId": "K45"
+    },
+    {
+      "name": "Cup",
+      "imageId": "K43"
+    },
+    {
+      "name": "Blender",
+      "imageId": "K56"
+    },
+    {
+      "name": "Straw",
+      "imageId": "K47"
+    }
+  ],
+  "steps": [
+    {
+      "instruction": "Put strawberries in blender cup",
+      "imageId": "STEP40",
+      "action": {
+        "verb": "DROP_INTO_BLENDER",
+        "inputs": {
+          "FOOD": {
+            "name": "Frozen strawberries",
+            "imageId": "R09"
+          },
+          "INTO": {
+            "name": "Blender",
+            "imageId": "P31"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Frozen strawberries",
+          "imageId": "R09"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Blender",
+          "imageId": "K56"
+        }
+      ]
+    },
+    {
+      "instruction": "Put berries in blender cup",
+      "imageId": "STEP40",
+      "action": {
+        "verb": "DROP_INTO_BLENDER",
+        "inputs": {
+          "FOOD": {
+            "name": "Frozen berries",
+            "imageId": "R10"
+          },
+          "INTO": {
+            "name": "Blender",
+            "imageId": "P32"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Frozen berries",
+          "imageId": "R10"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Blender",
+          "imageId": "K56"
+        }
+      ]
+    },
+    {
+      "instruction": "Scoop yogurt into blender cup",
+      "imageId": "STEP42",
+      "action": {
+        "verb": "SCOOP_INTO_BLENDER",
+        "inputs": {
+          "FOOD": {
+            "name": "Yogurt",
+            "imageId": "P05"
+          },
+          "INTO": {
+            "name": "Blender",
+            "imageId": "P34"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Yogurt",
+          "imageId": "322"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Spoon",
+          "imageId": "K45"
+        },
+        {
+          "name": "Blender",
+          "imageId": "K56"
+        }
+      ]
+    },
+    {
+      "instruction": "Pour juice into blender cup",
+      "imageId": "STEP39",
+      "action": {
+        "verb": "POUR_INTO_BLENDER",
+        "inputs": {
+          "FOOD": {
+            "name": "Apple juice",
+            "imageId": "P38"
+          },
+          "INTO": {
+            "name": "Blender",
+            "imageId": "P35"
+          }
+        }
+      },
+      "ingredients": [
+        {
+          "name": "Apple juice",
+          "imageId": "R38"
+        }
+      ],
+      "utensils": [
+        {
+          "name": "Blender",
+          "imageId": "K56"
+        }
+      ]
+    },
+    {
+      "instruction": "Blend, pour in cup, and enjoy!",
+      "imageId": "STEP10",
+      "utensils": [
+        {
+          "name": "Blender",
+          "imageId": "K56"
+        },
+        {
+          "name": "Cup",
+          "imageId": "K43"
+        },
+        {
+          "name": "Straw",
+          "imageId": "K47"
+        }
+      ]
+    }
+  ],
+  "source": "COOKBOOK",
+  "status": "PUBLISHED"
+}

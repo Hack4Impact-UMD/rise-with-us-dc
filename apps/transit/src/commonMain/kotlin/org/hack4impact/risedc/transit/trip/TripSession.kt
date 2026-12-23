@@ -77,8 +77,8 @@ private sealed interface Located {
 class TripSession(
     private val locationProvider: LocationProvider,
     private val checkpoints: TripCheckpointStore,
-    /** Arrivals for a wait step; null for any other step. */
-    private val arrivalsFor: suspend (TripStep) -> ArrivalsResult?,
+    /** Arrivals for a wait step, given the step after it too; null for any other step. */
+    private val arrivalsFor: suspend (TripStep, TripStep?) -> ArrivalsResult?,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
     /**
@@ -211,12 +211,13 @@ class TripSession(
     private suspend fun followArrivals() {
         combine(mutableActive.map { it?.waitingAt() }, inForeground) { index, visible -> index?.takeIf { visible } }
             .distinctUntilChanged().collectLatest { index ->
-                mutableActive.update { it?.copy(nextArrival = null) }
-                val step = index?.let { mutableActive.value?.trip?.steps?.getOrNull(it) } ?: return@collectLatest
+                mutableActive.update { it?.withArrival(null) }
+                val steps = mutableActive.value?.trip?.steps.orEmpty()
+                val step = index?.let(steps::getOrNull) ?: return@collectLatest
                 while (true) {
-                    val result = arrivalsOrNull(step) as? ArrivalsResult.Arrivals
+                    val result = arrivalsOrNull(step, steps.getOrNull(index + 1)) as? ArrivalsResult.Arrivals
                     val next = result?.list?.firstOrNull()
-                    mutableActive.update { it?.copy(nextArrival = next) }
+                    mutableActive.update { it?.withArrival(next) }
                     // A stale answer can still show its minutes, but it doesn't move the step on.
                     if (next != null && !result.stale && next.isArriving(step)) {
                         handle(TripEvent.Arrivals(index, arriving = true))
@@ -228,8 +229,8 @@ class TripSession(
 
     // Arrivals only help: a failure there must not stop following the trip.
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun arrivalsOrNull(step: TripStep): ArrivalsResult? = try {
-        arrivalsFor(step)
+    private suspend fun arrivalsOrNull(step: TripStep, next: TripStep?): ArrivalsResult? = try {
+        arrivalsFor(step, next)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -268,6 +269,17 @@ private fun ActiveTrip.waitingAt() = progress.stepIndex.takeIf {
     (progress.phase == Phase.WAIT || progress.phase == Phase.BOARD) && trip.steps[it] !is TripStep.WaitOther
 }
 
+/**
+ * With [next] as the soonest arrival. On Get on, the bus or train the person was told to get on stays named until
+ * another one is arriving: a later one, or none, would send them looking for the wrong sign. It's no longer said to
+ * be arriving, since that isn't known.
+ */
+private fun ActiveTrip.withArrival(next: Arrival?): ActiveTrip {
+    val boarding = nextArrival.takeIf { progress.phase == Phase.BOARD }
+    val arriving = next != null && next.status != ArrivalStatus.MINUTES
+    return copy(nextArrival = if (arriving || boarding == null) next else boarding.copy(status = ArrivalStatus.MINUTES))
+}
+
 private fun ActiveTrip.practiceArrival() = when (progress.phase) {
     Phase.WAIT -> Arrival("", "", 1, ArrivalStatus.MINUTES)
     Phase.BOARD -> Arrival("", "", 0, ArrivalStatus.ARRIVING)
@@ -281,8 +293,13 @@ private fun ActiveTrip.checkpoint() =
 private fun Arrival.isArriving(step: TripStep) =
     status != ArrivalStatus.MINUTES || (step is TripStep.WaitBus && minutes <= 1)
 
-suspend fun TransitArrivals.forStep(step: TripStep): ArrivalsResult? = when (step) {
-    is TripStep.WaitBus -> busArrivals(step.stop, step.route)
-    is TripStep.WaitRail -> railArrivals(step.station, step.line, step.toward)
+/**
+ * Live arrivals for a wait step. A bus wait that doesn't know where its bus is heading (a trip saved before that was
+ * recorded) gets none, since the next bus could be going the other way: it moves on when the ride starts instead.
+ * A train must reach the station where [next], the ride, gets off.
+ */
+suspend fun TransitArrivals.forStep(step: TripStep, next: TripStep?): ArrivalsResult? = when (step) {
+    is TripStep.WaitBus -> step.headsign?.let { busArrivals(step.stop, step.route, it) }
+    is TripStep.WaitRail -> railArrivals(step.station, step.line, (next as? TripStep.RideRail)?.exitAt ?: step.toward)
     else -> null
 }

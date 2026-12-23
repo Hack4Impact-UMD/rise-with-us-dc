@@ -9,12 +9,12 @@ import org.koin.android.ext.koin.androidContext
 class TransitApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        initTransitKoin(debugBuild = isDebugBuild) {
+        initTransitKoin(debugBuild = isDebugBuild, debugToken = BuildConfig.APPCHECK_DEBUG_TOKEN) {
             androidContext(this@TransitApplication)
             modules(androidLocationModule())
         }
     }
 }
 
-/** A debug build: staff mode and the Dev page are on until there is a real staff gate (task 19). */
+/** A debug build: the only kind that shows the Dev page. */
 val Context.isDebugBuild: Boolean get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0

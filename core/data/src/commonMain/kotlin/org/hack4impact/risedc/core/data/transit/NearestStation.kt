@@ -11,6 +11,17 @@ import org.hack4impact.risedc.core.data.model.Station
  */
 data class NearestStation(val station: Station, val distanceMeters: Double)
 
+/** What [StationRepository.nearest] found, or why it couldn't say. */
+sealed interface NearestStationResult {
+    data class Found(val nearest: NearestStation) : NearestStationResult
+
+    /** The position asked about isn't valid degrees. */
+    data object InvalidCoordinates : NearestStationResult
+
+    /** No station list from any source, or none of its stations has coordinates. */
+    data class Unavailable(val reason: String) : NearestStationResult
+}
+
 /**
  * The station closest to ([lat], [lng]), or null if no station has coordinates. At a transfer station both
  * platform codes sit at the same spot, so either may win; its lines are merged with the other code's.

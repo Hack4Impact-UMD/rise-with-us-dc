@@ -2,8 +2,8 @@
  * functions/src/snap/gemini.ts
  *
  * One Gemini generateContent call: the fixed prompt, the policy and the photo in,
- * the decoded recipe JSON (or why there is none) out. Ported from HttpGeminiClient
- * in core/data. The key never leaves the server.
+ * the decoded recipe JSON (or why there is none) out.
+ * The key never leaves the server.
  */
 
 import { RESPONSE_SCHEMA, STICKER_LIST, SYSTEM_INSTRUCTION } from "./prompt";

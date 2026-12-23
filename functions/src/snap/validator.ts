@@ -2,8 +2,7 @@
  * functions/src/snap/validator.ts
  *
  * Checks each recipe Gemini writes against the safety policy and the prompt's limits.
- * A recipe that breaks any rule is dropped before it reaches the app. Ported from
- * RecipeValidator in core/data (Guardrails.kt); the regexes are the same.
+ * A recipe that breaks any rule is dropped before it reaches the app.
  */
 
 import catalog from "./catalog.generated.json";

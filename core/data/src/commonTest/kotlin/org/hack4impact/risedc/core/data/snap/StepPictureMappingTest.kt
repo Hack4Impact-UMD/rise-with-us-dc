@@ -1,9 +1,5 @@
 package org.hack4impact.risedc.core.data.snap
 
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import org.hack4impact.risedc.core.data.model.MealType
 import org.hack4impact.risedc.core.data.model.StepAction
 import org.hack4impact.risedc.core.data.model.StepItem
@@ -13,7 +9,6 @@ import org.hack4impact.risedc.core.data.network.RiseJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** How a Gemini step's verb and inputs become the step's picture: its action, or its verb's plain tile. */
 class StepPictureMappingTest {
@@ -150,24 +145,13 @@ class StepPictureMappingTest {
     }
 
     @Test
-    fun theSchemaOffersEveryVerbAndLeavesInputsOptional() {
-        val step = SnapPrompt.RESPONSE_SCHEMA.obj("properties").obj("recipes").obj("items")
-            .obj("properties").obj("steps").obj("items")
-        val verbs = step.obj("properties").obj("verb")["enum"]!!.jsonArray.map { it.jsonPrimitive.content }
-        assertEquals(StepVerb.entries.map { it.name } + SnapPrompt.NO_IMAGE, verbs)
-        val required = step["required"]!!.jsonArray.map { it.jsonPrimitive.content }
-        assertTrue("verb" in required)
-        assertEquals(emptyList(), listOf("food", "onto", "into").filter { it in required })
-        assertTrue(listOf("food", "onto", "into").all { it in step.obj("properties") })
-        // A reply that leaves the inputs out still decodes.
-        val reply = """{"foodFound":true,"recipes":[{"title":"Toast","mealType":"BREAKFAST","minutes":5,"servings":1,
+    fun aReplyThatLeavesAStepsInputsOutStillDecodes() {
+        val reply = """{"result":"RECIPES","recipes":[{"title":"Toast","mealType":"BREAKFAST","minutes":5,"servings":1,
             "imageId":"NONE","ingredients":[],"utensils":[],"steps":[{"instruction":"Wait.","verb":"WAIT",
             "ingredients":[],"utensils":[],"safety":[]}]}]}"""
-        val decoded = RiseJson.decodeFromString(GeneratedReply.serializer(), reply)
+        val decoded = RiseJson.decodeFromString(SnapReply.serializer(), reply)
         assertEquals("", decoded.recipes.single().steps.single().food)
     }
-
-    private fun JsonObject.obj(key: String): JsonObject = this[key]!!.jsonObject
 
     private fun step(instruction: String, vararg safety: String) = GeneratedStep(instruction, safety = safety.toList())
 }
