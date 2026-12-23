@@ -61,6 +61,7 @@ class SnapViewModelTest : MainDispatcherTest() {
         var gate: CompletableDeferred<Unit>? = null
         var reads = 0
         var discards = 0
+        val discarded = CompletableDeferred<Unit>()
         var cancelled = 0
 
         override suspend fun read(): ByteArray? {
@@ -76,6 +77,7 @@ class SnapViewModelTest : MainDispatcherTest() {
 
         override suspend fun discard() {
             discards++
+            discarded.complete(Unit)
         }
     }
 
@@ -85,7 +87,8 @@ class SnapViewModelTest : MainDispatcherTest() {
     private val snap = FakeSnap()
     private val generated = GeneratedRecipes()
     private val store = RecipeStore(MapSettings(), RiseJson)
-    private val preferences = RecipePreferencesStore(MapSettings(), RiseJson)
+    private val settings = MapSettings()
+    private val preferences = RecipePreferencesStore(settings, RiseJson)
     private val photo = byteArrayOf(1, 2, 3)
     private val otherPhoto = byteArrayOf(4, 5, 6)
 
@@ -93,10 +96,16 @@ class SnapViewModelTest : MainDispatcherTest() {
 
     private fun recipes(vararg ids: String) = SnapResult.Recipes(ids.map { snapRecipe(it) })
 
-    private fun viewModel(hasCamera: Boolean = true) = SnapViewModel(snap, generated, store, preferences, hasCamera)
+    private fun loadingViewModel(hasCamera: Boolean = true) =
+        SnapViewModel(snap, generated, store, preferences, hasCamera).clearedAfterTest()
+
+    /** A ViewModel that has read the settings. */
+    private suspend fun viewModel(hasCamera: Boolean = true) = loadingViewModel(hasCamera).loaded()
+
+    private suspend fun SnapViewModel.loaded() = also { vm -> vm.state.first { it != SnapState.Loading } }
 
     /** A ViewModel showing the recipes [ids]. */
-    private fun showing(vararg ids: String) = viewModel().also {
+    private suspend fun showing(vararg ids: String) = viewModel().also {
         snap.next = recipes(*ids)
         it.onPhoto(photo)
         assertIs<SnapState.Results>(it.state.value)
@@ -119,7 +128,7 @@ class SnapViewModelTest : MainDispatcherTest() {
         }
 
     @Test
-    fun everyResultMapsToItsErrorPhotoKeepingAndBack() {
+    fun everyResultMapsToItsErrorPhotoKeepingAndBack() = runTest {
         val keeps = setOf(SnapError.TooSlow, SnapError.NoInternet, SnapError.Busy)
         val final = setOf(SnapError.TooMany, SnapError.Broken, SnapError.DailyLimit, SnapError.Off)
         for ((result, error) in everyFailure) {
@@ -149,7 +158,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun startsOffThenNoCameraThenReadyAndNeitherErrorCallsGemini() {
+    fun startsOffThenNoCameraThenReadyAndNeitherErrorCallsGemini() = runTest {
         snap.available = false
         assertEquals(SnapState.Error(SnapError.Off), viewModel(hasCamera = false).state.value)
         snap.available = true
@@ -176,6 +185,41 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
+    fun takePhotoDoesntShowUntilTheSettingIsKnown() = runTest {
+        preferences.setSnapAndCook(false)
+        // A cold start: nothing is in memory yet.
+        val coldStart = RecipePreferencesStore(settings, RiseJson)
+        val vm = SnapViewModel(snap, generated, store, coldStart, hasCamera = true).clearedAfterTest()
+        val seen = mutableListOf(vm.state.value)
+        vm.state.first { state -> (state is SnapState.Error).also { seen += state } }
+        assertFalse(SnapState.Ready in seen, "$seen")
+        assertEquals(SnapState.Error(SnapError.TurnedOff), seen.last())
+        assertFalse(vm.back())
+    }
+
+    @Test
+    fun aPhotoFromBeforeTheAppWasClosedWaitsForTheSetting() = runTest {
+        for (turnedOn in listOf(true, false)) {
+            preferences.setSnapAndCook(turnedOn)
+            snap.sent.clear()
+            snap.next = recipes("a")
+            val coldStart = RecipePreferencesStore(settings, RiseJson)
+            val vm = SnapViewModel(snap, generated, store, coldStart, hasCamera = true).clearedAfterTest()
+            val captured = FakePhoto(photo)
+            vm.onPhoto(captured)
+            if (turnedOn) {
+                vm.state.first { it is SnapState.Results }
+                assertContentEquals(photo, snap.sent.single())
+            } else {
+                captured.discarded.await()
+                assertEquals(SnapState.Error(SnapError.TurnedOff), vm.state.value)
+                assertEquals(0, captured.reads)
+                assertTrue(snap.sent.isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun theSettingCantTurnOnABuildWithoutSnapAndCook() = runTest {
         snap.available = false
         preferences.setSnapAndCook(true)
@@ -185,7 +229,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun finalErrorsIgnorePhotosAndBackLeaves() {
+    fun finalErrorsIgnorePhotosAndBackLeaves() = runTest {
         snap.available = false
         val off = viewModel()
         off.onPhoto(photo)
@@ -204,29 +248,30 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun debugBuildsShowWhatWentWrongAndReleaseBuildsDont() {
+    fun debugBuildsShowWhatWentWrongAndReleaseBuildsDont() = runTest {
         val broken = object : SnapAndCook {
             override val isAvailable = true
             override suspend fun recipesFrom(photo: ByteArray): SnapResult = error("boom")
         }
-        val debug = SnapViewModel(broken, generated, store, preferences, hasCamera = true, debugLog = SnapDebugLog())
+        val log = SnapDebugLog()
+        val debug = SnapViewModel(broken, generated, store, preferences, hasCamera = true, debugLog = log).loaded()
         debug.onPhoto(photo)
         val shown = assertIs<SnapState.Error>(debug.state.value)
         assertEquals(SnapError.Broken, shown.error)
         assertTrue("boom" in shown.details.orEmpty())
 
-        val release = SnapViewModel(broken, generated, store, preferences, hasCamera = true)
+        val release = SnapViewModel(broken, generated, store, preferences, hasCamera = true).loaded()
         release.onPhoto(photo)
         assertEquals(SnapState.Error(SnapError.Broken), release.state.value)
     }
 
     @Test
-    fun backFromReadyLeaves() {
+    fun backFromReadyLeaves() = runTest {
         assertFalse(viewModel().back())
     }
 
     @Test
-    fun aPhotoWhileWorkingIsIgnoredAndBackCancelsTheRequest() {
+    fun aPhotoWhileWorkingIsIgnoredAndBackCancelsTheRequest() = runTest {
         val vm = viewModel()
         snap.gate = CompletableDeferred()
         vm.onPhoto(photo)
@@ -241,7 +286,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun aSecondPhotoThatFailsOrIsBackedOutOfReturnsToThePreviousResults() {
+    fun aSecondPhotoThatFailsOrIsBackedOutOfReturnsToThePreviousResults() = runTest {
         val vm = showing("a", "b")
         val first = vm.state.value
 
@@ -259,7 +304,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun theCameraFailingSaysSoAndBackReturns() {
+    fun theCameraFailingSaysSoAndBackReturns() = runTest {
         val vm = showing("a")
         vm.onCameraFailed()
         assertEquals(SnapState.Error(SnapError.CameraFailed), vm.state.value)
@@ -292,7 +337,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun aNewPhotoReplacesTheSessionsRecipesAndBackDropsThem() {
+    fun aNewPhotoReplacesTheSessionsRecipesAndBackDropsThem() = runTest {
         generated.replace(emptySet(), listOf(snapRecipe("someone-elses")))
         val vm = showing("a", "b")
         snap.next = recipes("c")
@@ -305,7 +350,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun anOldScreenGoingAwayLeavesANewerSessionsRecipes() {
+    fun anOldScreenGoingAwayLeavesANewerSessionsRecipes() = runTest {
         val viewModels = ViewModelStore()
         viewModels.put("old", showing("old"))
         val newer = showing("new")
@@ -359,7 +404,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun workingShowsWhileThePhotoIsReadAndBackCancelsTheRead() {
+    fun workingShowsWhileThePhotoIsReadAndBackCancelsTheRead() = runTest {
         val vm = showing("a")
         val first = vm.state.value
         snap.sent.clear()
@@ -380,7 +425,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun aSecondPhotoWhileTheFirstIsReadIsDiscardedUnread() {
+    fun aSecondPhotoWhileTheFirstIsReadIsDiscardedUnread() = runTest {
         val vm = viewModel()
         val first = FakePhoto(photo).apply { gate = CompletableDeferred() }
         vm.onPhoto(first)
@@ -396,7 +441,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun aPhotoThatCantBeReadIsACameraFailureAndNothingIsSent() {
+    fun aPhotoThatCantBeReadIsACameraFailureAndNothingIsSent() = runTest {
         val vm = viewModel()
         vm.onPhoto(FakePhoto(null))
         assertEquals(SnapState.Error(SnapError.CameraFailed), vm.state.value)
@@ -407,7 +452,7 @@ class SnapViewModelTest : MainDispatcherTest() {
     }
 
     @Test
-    fun aPhotoOnAFinalErrorIsDiscardedUnread() {
+    fun aPhotoOnAFinalErrorIsDiscardedUnread() = runTest {
         snap.available = false
         val off = viewModel()
         val captured = FakePhoto(photo)

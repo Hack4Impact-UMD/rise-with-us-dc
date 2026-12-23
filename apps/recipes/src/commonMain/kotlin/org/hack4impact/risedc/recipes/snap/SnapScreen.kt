@@ -92,7 +92,7 @@ fun SnapScreen(state: SnapState, actions: SnapActions, navBar: @Composable () ->
         SnapState.Ready -> camera to stringResource(Res.string.snap_heading)
         is SnapState.Results -> chefHat to stringResource(Res.string.snap_pick)
         is SnapState.AskSave -> chefHat to stringResource(Res.string.snap_save_question)
-        SnapState.Working, is SnapState.Error -> null to null
+        SnapState.Loading, SnapState.Working, is SnapState.Error -> null to null
     }
     PageScaffold(
         title = stringResource(Res.string.snap_title),
@@ -104,6 +104,8 @@ fun SnapScreen(state: SnapState, actions: SnapActions, navBar: @Composable () ->
         navBar = navBar,
     ) {
         when (state) {
+            // Only the title and Back: too short for a message, which a screen reader would start reading.
+            SnapState.Loading -> Unit
             SnapState.Ready -> Message(stringResource(Res.string.snap_body), announce = false)
             SnapState.Working -> Working()
             is SnapState.Error -> Message(stringResource(state.error.message), announce = true, details = state.details)
@@ -125,7 +127,7 @@ private fun primaryButton(state: SnapState, actions: SnapActions): (@Composable 
             )
         }
     }
-    SnapState.Working -> null
+    SnapState.Loading, SnapState.Working -> null
     is SnapState.Error -> {
         {
             val (label, onClick) = when (state.error.action) {
