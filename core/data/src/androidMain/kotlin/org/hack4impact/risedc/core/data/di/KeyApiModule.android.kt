@@ -2,6 +2,7 @@ package org.hack4impact.risedc.core.data.di
 
 import android.content.Context
 import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseException
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
@@ -9,6 +10,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.io.IOException
 import org.hack4impact.risedc.core.data.network.AppCheckTokens
 import org.hack4impact.risedc.core.data.network.FirebaseClient
+import org.hack4impact.risedc.core.data.network.NoAppCheckTokenException
 import org.koin.core.scope.Scope
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -39,6 +41,12 @@ private class PlayIntegrityAppCheck(context: Context, firebase: FirebaseClient) 
     override suspend fun token(): String = suspendCancellableCoroutine { continuation ->
         appCheck.getAppCheckToken(false)
             .addOnSuccessListener { continuation.resume(it.token) }
-            .addOnFailureListener { continuation.resumeWithException(IOException("App Check failed", it)) }
+            .addOnFailureListener { continuation.resumeWithException(it.asTokenFailure()) }
+    }
+
+    /** The SDK reports an HTTP refusal, such as a build Play doesn't know, as a FirebaseException. */
+    private fun Exception.asTokenFailure(): IOException = when (this) {
+        is FirebaseException -> NoAppCheckTokenException("Firebase refused App Check", this)
+        else -> IOException("App Check failed", this)
     }
 }

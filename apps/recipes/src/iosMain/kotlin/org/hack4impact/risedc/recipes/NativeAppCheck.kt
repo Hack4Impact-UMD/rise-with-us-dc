@@ -1,9 +1,11 @@
 package org.hack4impact.risedc.recipes
 
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.io.IOException
 import org.hack4impact.risedc.core.data.network.AppCheckTokens
 import platform.Foundation.NSProcessInfo
 import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /** Implemented in Swift by AppAttestTokens (iosApp/Recipes/iosApp/AppCheck.swift). Each app has its own framework. */
 interface NativeAppCheck {
@@ -19,7 +21,12 @@ internal fun NativeAppCheck.asTokens() = AppCheckTokens {
     suspendCancellableCoroutine { continuation ->
         fetchToken(
             object : NativeAppCheckCallback {
-                override fun done(token: String?) = continuation.resume(token)
+                // The Swift side doesn't say why, and offline is the likely reason, so it's an ordinary failure.
+                override fun done(token: String?) = if (token != null) {
+                    continuation.resume(token)
+                } else {
+                    continuation.resumeWithException(IOException("App Check failed"))
+                }
             },
         )
     }

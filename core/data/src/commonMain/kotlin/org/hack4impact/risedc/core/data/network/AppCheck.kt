@@ -3,6 +3,7 @@ package org.hack4impact.risedc.core.data.network
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
+import io.ktor.client.plugins.ServerResponseException
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -23,7 +24,10 @@ import kotlin.time.Instant
  * builds trade a registered debug token for it ([DebugAppCheck]).
  */
 fun interface AppCheckTokens {
-    /** The current token, renewed when needed; null when this build can't get one. An IOException if it failed. */
+    /**
+     * The current token, renewed when needed; null when this build has none set up. Throws
+     * [NoAppCheckTokenException] if Firebase refused, and any other IOException if it couldn't be asked (offline).
+     */
     suspend fun token(): String?
 }
 
@@ -52,9 +56,12 @@ internal class DebugAppCheck(
         try {
             return requestToken()
         } catch (e: ResponseException) {
-            // Mistyped, or not registered for this app. Like offline: no token, so the callers' fallbacks work.
-            // Without the cause, whose message holds the request's address.
-            throw IOException("Firebase refused the debug token (${e.response.status}). See functions/README.md.")
+            // Down for a moment, which trying again can fix, or mistyped or not registered for this app. Without the
+            // cause, whose message holds the request's address.
+            if (e is ServerResponseException) throw IOException("Firebase is unavailable (${e.response.status}).")
+            throw NoAppCheckTokenException(
+                "Firebase refused the debug token (${e.response.status}). See functions/README.md.",
+            )
         }
     }
 

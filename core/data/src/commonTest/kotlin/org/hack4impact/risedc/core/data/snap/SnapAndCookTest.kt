@@ -26,6 +26,8 @@ import org.hack4impact.risedc.core.data.model.StepParam
 import org.hack4impact.risedc.core.data.model.StepVerb
 import org.hack4impact.risedc.core.data.model.StoreSection
 import org.hack4impact.risedc.core.data.model.Utensil
+import org.hack4impact.risedc.core.data.network.AppCheckTokens
+import org.hack4impact.risedc.core.data.network.NoAppCheckTokenException
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.core.data.network.testApi
 import kotlin.test.Test
@@ -106,6 +108,30 @@ class SnapAndCookTest {
         val spent = budget()
         repeat(50) { spent.reserve() }
         assertEquals(SnapResult.LimitReached, service(budget = spent, answer = never).recipesFrom(byteArrayOf(1)))
+    }
+
+    @Test
+    fun withoutATokenNothingIsSentAndNoTryIsUsed() = runTest {
+        val cases = listOf<Pair<AppCheckTokens, FailureReason>>(
+            AppCheckTokens { null } to FailureReason.SERVICE_UNAVAILABLE,
+            AppCheckTokens { throw NoAppCheckTokenException("refused") } to FailureReason.SERVICE_UNAVAILABLE,
+            AppCheckTokens { throw IOException("offline") } to FailureReason.NETWORK,
+        )
+        for ((appCheck, reason) in cases) {
+            val budget = budget()
+            val service = service(budget, appCheck = appCheck, answer = { error("Unexpected request") })
+            repeat(51) { assertEquals(SnapResult.Failed(reason), service.recipesFrom(byteArrayOf(1))) }
+            // The whole day's allowance is still there.
+            repeat(50) { assertTrue(budget.reserve()) }
+        }
+    }
+
+    @Test
+    fun aPhotoThatWasSentUsesATryEvenIfItFails() = runTest {
+        val budget = budget()
+        service(budget, answer = { throw IOException("offline") }).recipesFrom(byteArrayOf(1))
+        repeat(49) { assertTrue(budget.reserve()) }
+        assertFalse(budget.reserve())
     }
 
     @Test
@@ -243,8 +269,9 @@ class SnapAndCookTest {
         isAvailable: Boolean = true,
         prepare: suspend (ByteArray) -> PreparedPhoto? = { photo },
         log: SnapDebugLog? = null,
+        appCheck: AppCheckTokens = AppCheckTokens { "token" },
         answer: Answer,
-    ) = KeyApiSnapAndCook(testApi(HttpClient(engine(answer))), budget, isAvailable, prepare, log)
+    ) = KeyApiSnapAndCook(testApi(HttpClient(engine(answer)), appCheck), budget, isAvailable, prepare, log)
 
     private fun TestScope.engine(answer: Answer) = MockEngine.create {
         dispatcher = StandardTestDispatcher(testScheduler)
