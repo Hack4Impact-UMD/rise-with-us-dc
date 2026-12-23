@@ -82,4 +82,8 @@ sealed interface TransitRoute {
 
     @Serializable
     data object Dev : TransitRoute
+
+    /** The shared components, opened from [Dev]. */
+    @Serializable
+    data object Components : TransitRoute
 }
