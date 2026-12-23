@@ -1,14 +1,21 @@
 package org.hack4impact.risedc.recipes.navigation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -32,6 +40,7 @@ import org.hack4impact.risedc.recipes.resources.ic_chef_hat
 import org.hack4impact.risedc.recipes.resources.nav_groceries
 import org.hack4impact.risedc.recipes.resources.nav_recipes
 import org.hack4impact.risedc.recipes.resources.nav_snap
+import org.hack4impact.risedc.recipes.ui.isTabletWidth
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -40,55 +49,71 @@ enum class RecipesTab { Snap, Recipes, Groceries }
 
 /**
  * The camera / chef hat / cart bar (Figma "Nav Bar" 106:838): a white bar with a top shadow and
- * three 36dp icons, each a 48dp+ button read as "Take a photo", "Recipes", "Groceries".
+ * three 36dp icons, each a 48dp+ button read as "Take a photo", "Recipes", "Groceries". On a tablet
+ * ([isTabletWidth]) it is a rail down the left side instead (Figma 113:1563), with bigger buttons.
  *
- * SHARED PIECE (task 16 owns the design): this minimal version is the phone bottom bar only; the
- * tablet left rail (Figma 113:1563) is still to do. Wire it with `onTab = navController::onRecipesTab`
- * ([onRecipesTab] returns to an open Groceries Home instead of stacking a new one).
+ * Give it to a page as its `navBar`; [NavBarLayout][org.hack4impact.risedc.recipes.ui.NavBarLayout] puts it at the
+ * bottom or the side. Wire it with `onTab = navController::onRecipesTab` ([onRecipesTab] returns to an open Groceries
+ * Home instead of stacking a new one).
  */
 @Composable
 fun RecipesNavBar(selected: RecipesTab?, onTab: (RecipesTab) -> Unit, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(vertical = 14.dp)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NavItem(
-                painterResource(Res.drawable.ic_camera),
-                stringResource(Res.string.nav_snap),
-                selected == RecipesTab.Snap,
-            ) {
-                onTab(RecipesTab.Snap)
-            }
-            NavItem(
-                painterResource(Res.drawable.ic_chef_hat),
-                stringResource(Res.string.nav_recipes),
-                selected == RecipesTab.Recipes,
-            ) {
-                onTab(RecipesTab.Recipes)
-            }
-            NavItem(
-                painterResource(Res.drawable.ic_cart),
-                stringResource(Res.string.nav_groceries),
-                selected == RecipesTab.Groceries,
-            ) {
-                onTab(RecipesTab.Groceries)
-            }
+    val rail = isTabletWidth()
+    Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
+        if (rail) {
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
+                    )
+                    // Three buttons fit a phone on its side, but not every split-screen window.
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 14.dp)
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) { NavItems(selected, onTab, buttonSize = 72.dp, iconSize = 44.dp) }
+        } else {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(vertical = 14.dp)
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { NavItems(selected, onTab, buttonSize = 56.dp, iconSize = 36.dp) }
         }
     }
 }
 
+/** The tabs, in the same order on the bar and the rail. */
 @Composable
-private fun NavItem(icon: Painter, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun NavItems(selected: RecipesTab?, onTab: (RecipesTab) -> Unit, buttonSize: Dp, iconSize: Dp) {
+    RecipesTab.entries.forEach { tab ->
+        val (icon, label) = when (tab) {
+            RecipesTab.Snap -> Res.drawable.ic_camera to Res.string.nav_snap
+            RecipesTab.Recipes -> Res.drawable.ic_chef_hat to Res.string.nav_recipes
+            RecipesTab.Groceries -> Res.drawable.ic_cart to Res.string.nav_groceries
+        }
+        NavItem(painterResource(icon), stringResource(label), selected == tab, buttonSize, iconSize) { onTab(tab) }
+    }
+}
+
+@Composable
+private fun NavItem(
+    icon: Painter,
+    label: String,
+    selected: Boolean,
+    buttonSize: Dp,
+    iconSize: Dp,
+    onClick: () -> Unit,
+) {
     IconButton(
         onClick = onClick,
         modifier = Modifier
-            .size(56.dp)
+            .size(buttonSize)
             .semantics {
                 contentDescription = label
                 this.selected = selected
@@ -98,7 +123,7 @@ private fun NavItem(icon: Painter, label: String, selected: Boolean, onClick: ()
         Icon(
             icon,
             contentDescription = null,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(iconSize),
             tint = MaterialTheme.colorScheme.onSurface,
         )
     }

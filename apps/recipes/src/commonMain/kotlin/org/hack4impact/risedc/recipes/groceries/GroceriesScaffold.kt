@@ -14,16 +14,16 @@ import org.hack4impact.risedc.recipes.resources.groceries_title
 import org.hack4impact.risedc.recipes.resources.ic_cart
 import org.hack4impact.risedc.recipes.ui.PageButtonShape
 import org.hack4impact.risedc.recipes.ui.PageMargin
-import org.hack4impact.risedc.recipes.ui.PageMaxWidth
 import org.hack4impact.risedc.recipes.ui.PageScaffold
+import org.hack4impact.risedc.recipes.ui.WidePageMaxWidth
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 /** Side margin of the groceries screens (Figma: 28dp on a 375dp phone). */
 internal val GroceriesMargin = PageMargin
 
-/** Widest the content grows on a tablet, so rows and buttons don't stretch across the screen. */
-internal val GroceriesMaxWidth = PageMaxWidth
+/** Widest the content grows on a tablet: room for a second column of cards or more tiles in a row. */
+internal val GroceriesMaxWidth = WidePageMaxWidth
 
 /** Figma's buttons are 4dp-rounded rectangles, not pills. */
 internal val GroceriesButtonShape = PageButtonShape
@@ -53,6 +53,7 @@ fun GroceriesScaffold(
         primaryButton = primaryButton,
         navBar = navBar,
         modifier = modifier,
+        maxWidth = GroceriesMaxWidth,
         top = top,
         content = content,
     )

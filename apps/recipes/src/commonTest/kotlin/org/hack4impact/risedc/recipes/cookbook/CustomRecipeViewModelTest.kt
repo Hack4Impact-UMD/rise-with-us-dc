@@ -3,14 +3,27 @@ package org.hack4impact.risedc.recipes.cookbook
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.hack4impact.risedc.core.data.model.Ingredient
+import org.hack4impact.risedc.core.data.model.MealType
+import org.hack4impact.risedc.core.data.model.Recipe
 import org.hack4impact.risedc.core.data.model.RecipeSource
+import org.hack4impact.risedc.core.data.model.RecipeStatus
+import org.hack4impact.risedc.core.data.model.RecipeStep
+import org.hack4impact.risedc.core.data.model.StepAction
+import org.hack4impact.risedc.core.data.model.StepItem
+import org.hack4impact.risedc.core.data.model.StepParam
+import org.hack4impact.risedc.core.data.model.StepVerb
+import org.hack4impact.risedc.core.data.model.StoreSection
+import org.hack4impact.risedc.core.data.model.Utensil
 import org.hack4impact.risedc.core.data.network.RiseJson
+import org.hack4impact.risedc.core.data.recipes.CookingProgressStore
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.core.data.recipes.lookup
 import org.hack4impact.risedc.core.data.recipes.publishedMeals
 import org.hack4impact.risedc.core.data.recipes.savedRecipes
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.noBundledRecipes
 import org.hack4impact.risedc.recipes.groceries.MainDispatcherTest
+import org.hack4impact.risedc.recipes.navigation.RecipesRoute
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,7 +34,52 @@ class CustomRecipeViewModelTest : MainDispatcherTest() {
     private val settings = MapSettings()
     private val store = RecipeStore(settings, RiseJson)
 
-    private fun draft() = CustomRecipeViewModel(store, newId = { "custom-1" })
+    private val progress = CookingProgressStore(settings, RiseJson)
+
+    /** A new recipe, or an edit of the saved one with [recipeId]. */
+    private fun draft(recipeId: String? = null) = CustomRecipeViewModel(
+        RecipesRoute.CustomRecipeDraft(recipeId),
+        store,
+        progress,
+        newId = { "custom-1" },
+    ).clearedAfterTest()
+
+    /** A saved Snap & Cook recipe, with everything the form doesn't show. */
+    private val snapped = Recipe(
+        id = "snapped",
+        title = "Toast",
+        mealTypes = listOf(MealType.BREAKFAST, MealType.SNACK),
+        minutes = 5,
+        servings = 1,
+        ingredients = listOf(
+            Ingredient("Wheat bread", "1 bag", "R01", StoreSection.BAKERY),
+            Ingredient("White bread", "2 bags", "R01", StoreSection.BAKERY), // the same sticker
+            Ingredient("Secret sauce", "1 jar"), // no sticker
+        ),
+        utensils = listOf(Utensil("Plate", "K41")),
+        steps = listOf(
+            RecipeStep(
+                "Toast the bread.",
+                imageId = "STEP12",
+                action = StepAction(StepVerb.TOAST, mapOf(StepParam.FOOD to StepItem("Bread", "R01"))),
+                safety = listOf("HOT"),
+                audioText = "Now toast the bread.",
+            ),
+            RecipeStep("Eat it."),
+        ),
+        source = RecipeSource.GENERATED,
+        status = RecipeStatus.PUBLISHED,
+    )
+
+    private suspend fun edit(recipe: Recipe): CustomRecipeViewModel {
+        store.save(recipe)
+        return draft(recipe.id).also { vm -> vm.state.first { !it.loading } }
+    }
+
+    private suspend fun CustomRecipeViewModel.saved(): Recipe {
+        save()
+        return store.get(state.first { it.savedId != null }.savedId!!)!!
+    }
 
     /** Fills every required field: one ingredient, one utensil, one step. */
     private fun CustomRecipeViewModel.fillIn() {
@@ -199,6 +257,66 @@ class CustomRecipeViewModelTest : MainDispatcherTest() {
         assertNull(vm.state.value.savedId)
         assertTrue(FormProblem.Steps in vm.state.value.visibleProblems)
         assertTrue(store.observeAll().first().isEmpty())
+    }
+
+    @Test
+    fun editingFillsInTheFormAndSavingItUntouchedChangesNothing() = runTest {
+        val vm = edit(snapped)
+        val form = vm.state.value.form
+        assertTrue(vm.state.value.editing)
+        assertEquals(listOf("Wheat bread", "White bread", "Secret sauce"), form.ingredients.map { it.name })
+        assertEquals(listOf("R01", "R01", null), form.ingredients.map { it.imageId })
+        assertEquals(3, form.ingredients.map { it.id }.toSet().size)
+        assertEquals(snapped, vm.saved())
+        assertEquals(1, store.observeAll().first().size)
+    }
+
+    @Test
+    fun anEditChangesOnlyWhatWasEdited() = runTest {
+        val vm = edit(snapped)
+        vm.setTitle("Best toast")
+        vm.removeItem(FormList.Ingredients, vm.state.value.form.ingredients[1].id)
+        vm.pick(FormList.Utensils, "K46")
+        val (toast, eat) = vm.state.value.form.steps
+        vm.editStep(toast.id, "Toast it twice.")
+        vm.removeStep(eat.id)
+
+        val saved = vm.saved()
+        assertEquals("Best toast", saved.title)
+        assertEquals(listOf("1 bag", "1 jar"), saved.ingredients.map { it.amount })
+        assertEquals(listOf("Plate", "Butter knife (table knife)"), saved.utensils.map { it.name })
+        // The warning and the drawn action stay; the old words for reading aloud don't.
+        assertEquals(listOf(snapped.steps[0].copy(instruction = "Toast it twice.", audioText = null)), saved.steps)
+        assertEquals(RecipeSource.GENERATED, saved.source)
+    }
+
+    @Test
+    fun anotherPictureReplacesTheStepsDrawnAction() = runTest {
+        val vm = edit(snapped)
+        vm.openPicture(PictureTarget.Step(vm.state.value.form.steps[0].id))
+        assertEquals("STEP12", vm.state.value.picture?.selected)
+        vm.togglePicture("STEP02")
+        vm.usePicture()
+        assertEquals(snapped.steps[0].copy(imageId = "STEP02", action = null), vm.saved().steps[0])
+    }
+
+    @Test
+    fun keepCookingIsForgottenOnlyWhenTheStepsChange() = runTest {
+        progress.saveProgress("snapped", 1)
+        val renamed = edit(snapped)
+        renamed.setTitle("Best toast")
+        renamed.saved()
+        assertEquals("snapped", progress.getProgress()?.recipeId)
+
+        val shorter = edit(snapped)
+        shorter.removeStep(shorter.state.value.form.steps[0].id)
+        shorter.saved()
+        assertNull(progress.getProgress())
+    }
+
+    @Test
+    fun editingARecipeThatIsGoneSaysSo() = runTest {
+        assertTrue(draft("gone").state.first { !it.loading }.missing)
     }
 
     @Test

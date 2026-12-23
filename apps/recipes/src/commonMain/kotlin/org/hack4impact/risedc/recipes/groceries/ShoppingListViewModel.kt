@@ -2,11 +2,13 @@ package org.hack4impact.risedc.recipes.groceries
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.data.grocery.GroceryListStore
 import org.hack4impact.risedc.core.data.model.GroceryList
 import org.hack4impact.risedc.core.data.model.toggled
@@ -24,6 +26,11 @@ class ShoppingListViewModel(private val listId: String, private val store: Groce
     /** Flips Got it! / Still looking on the item with [key]. Ticked items stay where they are. */
     fun toggle(key: String) {
         viewModelScope.launch { store.update(listId) { it.toggled(key) } }
+    }
+
+    /** Finish: the list is done, so Keep Shopping goes. Saving outlives this ViewModel, as Finish closes the screen. */
+    fun finish() {
+        viewModelScope.launch { withContext(NonCancellable) { store.update(listId) { it.copy(finished = true) } } }
     }
 
     private companion object {

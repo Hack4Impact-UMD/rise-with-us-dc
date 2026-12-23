@@ -11,12 +11,16 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import androidx.navigation.toRoute
 import org.hack4impact.risedc.recipes.navigation.RecipesRoute
 import org.hack4impact.risedc.recipes.navigation.RecipesTab
 import org.hack4impact.risedc.recipes.navigation.backFrom
 import org.hack4impact.risedc.recipes.navigation.ifResumed
 import org.hack4impact.risedc.recipes.navigation.navBarFor
+import org.hack4impact.risedc.recipes.recipe.RecipePreviewScreen
+import org.hack4impact.risedc.recipes.recipe.RecipeViewModel
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /**
  * Custom recipes (decision 0012). Back-stack rules:
@@ -25,7 +29,8 @@ import org.koin.compose.viewmodel.koinViewModel
  *   draft can't be saved twice. Both draft screens watch for the save, so the draft still closes if the
  *   user went back to the first screen while it was writing. Back from the first screen discards the draft.
  * - Tapping a recipe opens it in the existing recipe flow ([RecipesRoute.GetReady]); no Gemini call.
- * - A recipe's three dots offer Delete, which asks first, then removes it everywhere; the screen stays.
+ * - A recipe's three dots offer Edit (the same draft graph, filled in from the recipe), Preview
+ *   ([RecipesRoute.RecipePreview]) and Delete, which asks first, then removes it everywhere; the screen stays.
  * - Every tap goes through [ifResumed], so a double tap can't navigate twice.
  */
 fun NavGraphBuilder.cookbookGraph(navController: NavController) {
@@ -38,13 +43,26 @@ fun NavGraphBuilder.cookbookGraph(navController: NavController) {
         CookbookScreen(
             state = state,
             onBack = back(entry),
-            onAddNew = { entry.ifResumed { navController.navigate(RecipesRoute.CustomRecipeDraft) } },
+            onAddNew = { entry.ifResumed { navController.navigate(RecipesRoute.CustomRecipeDraft()) } },
             onOpen = { recipeId -> entry.ifResumed { navController.navigate(RecipesRoute.GetReady(recipeId)) } },
+            onEdit = { recipeId ->
+                entry.ifResumed { navController.navigate(RecipesRoute.CustomRecipeDraft(recipeId)) }
+            },
+            onPreview = { recipeId ->
+                entry.ifResumed { navController.navigate(RecipesRoute.RecipePreview(recipeId)) }
+            },
             onRequestDelete = viewModel::requestDelete,
             onConfirmDelete = viewModel::confirmDelete,
             onCancelDelete = viewModel::cancelDelete,
             navBar = navBar,
         )
+    }
+
+    composable<RecipesRoute.RecipePreview> { entry ->
+        val recipeId = entry.toRoute<RecipesRoute.RecipePreview>().recipeId
+        val viewModel = koinViewModel<RecipeViewModel> { parametersOf(recipeId) }
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        RecipePreviewScreen(state = state, onBack = back(entry), navBar = navBar)
     }
 
     navigation<RecipesRoute.CustomRecipeDraft>(startDestination = RecipesRoute.CustomRecipeInfo) {
@@ -89,5 +107,6 @@ private fun CloseDraftWhenSaved(navController: NavController, savedId: String?) 
 @Composable
 private fun draftViewModel(navController: NavController, entry: NavBackStackEntry): CustomRecipeViewModel {
     val graphEntry = remember(entry) { navController.getBackStackEntry<RecipesRoute.CustomRecipeDraft>() }
-    return koinViewModel(viewModelStoreOwner = graphEntry)
+    val start = remember(graphEntry) { graphEntry.toRoute<RecipesRoute.CustomRecipeDraft>() }
+    return koinViewModel(viewModelStoreOwner = graphEntry) { parametersOf(start) }
 }

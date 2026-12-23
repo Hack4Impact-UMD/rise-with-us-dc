@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.hack4impact.risedc.core.data.model.MealType
+import org.hack4impact.risedc.core.data.model.Recipe
+import org.hack4impact.risedc.core.data.recipes.CookingProgressStore
 import org.hack4impact.risedc.core.data.recipes.RecipeStore
 import org.hack4impact.risedc.recipes.navigation.RecipesRoute
 import org.hack4impact.risedc.recipes.ui.PickerEntry
@@ -32,19 +34,45 @@ enum class FormList {
  * The recipe being typed on the two Add Recipe screens. It lives in memory only; [save] is the one place
  * it is written, at once, to [RecipeStore] (ticket: "Each save is written to local storage at once").
  * Scoped to the [RecipesRoute.CustomRecipeDraft] graph, so leaving the graph discards it.
+ *
+ * With a recipe id in [start] it edits that saved recipe: the form starts filled in, and [save] replaces it.
  */
 @Suppress("TooManyFunctions") // one small function per user action on two screens
-class CustomRecipeViewModel(private val store: RecipeStore, newId: () -> String) : ViewModel() {
+class CustomRecipeViewModel(
+    start: RecipesRoute.CustomRecipeDraft,
+    private val store: RecipeStore,
+    private val progress: CookingProgressStore,
+    newId: () -> String,
+) : ViewModel() {
     /** Fixed when the draft is created, so a repeated Save overwrites the same recipe instead of adding a second. */
-    private val recipeId = newId()
+    private val recipeId = start.recipeId ?: newId()
     private var nextRowId = 0
 
     private val _state = MutableStateFlow(
         CustomRecipeState(
             form = CustomRecipeForm(steps = listOf(newRow())),
+            editing = start.recipeId != null,
+            loading = start.recipeId != null,
         ),
     )
     val state: StateFlow<CustomRecipeState> = _state.asStateFlow()
+
+    init {
+        if (start.recipeId != null) {
+            viewModelScope.launch {
+                val recipe = runCatching { store.get(start.recipeId) }.getOrNull()
+                if (recipe == null) {
+                    _state.update { it.copy(loading = false, missing = true) }
+                    return@launch
+                }
+                val form = CustomRecipeForm.from(recipe)
+                nextRowId = form.steps.size
+                _state.update { s ->
+                    s.copy(loading = false, form = form.copy(steps = form.steps.ifEmpty { listOf(newRow()) }))
+                }
+            }
+        }
+    }
 
     fun setTitle(title: String) = edit { it.copy(title = title) }
 
@@ -137,7 +165,7 @@ class CustomRecipeViewModel(private val store: RecipeStore, newId: () -> String)
 
     /** Removes a step. The last step stays (emptied), so there is always a field to type in. */
     fun removeStep(rowId: Int) = editSteps { rows ->
-        if (rows.size > 1) rows.filterNot { it.id == rowId } else listOf(rows.single().copy(text = "", imageId = null))
+        if (rows.size > 1) rows.filterNot { it.id == rowId } else listOf(FormRow(rows.single().id))
     }
 
     /** "Add Instructions": true if the first screen is complete; otherwise its problems are shown. */
@@ -164,10 +192,16 @@ class CustomRecipeViewModel(private val store: RecipeStore, newId: () -> String)
         }
         _state.update { it.copy(saving = true, saveFailed = false) }
         viewModelScope.launch {
-            runCatching { withContext(NonCancellable) { store.save(form.toRecipe(recipeId)) } }
+            runCatching { withContext(NonCancellable) { write(form.toRecipe(recipeId), form.original) } }
                 .onSuccess { _state.update { it.copy(saving = false, savedId = recipeId) } }
                 .onFailure { _state.update { it.copy(saving = false, saveFailed = true) } }
         }
+    }
+
+    /** Keep cooking is a step number, so it is forgotten when an edit changes the steps it counts. */
+    private suspend fun write(recipe: Recipe, original: Recipe?) {
+        store.save(recipe)
+        if (original != null && original.steps != recipe.steps) progress.clearProgressIf(recipe.id)
     }
 
     private fun newRow() = FormRow(nextRowId++)
@@ -181,6 +215,12 @@ class CustomRecipeViewModel(private val store: RecipeStore, newId: () -> String)
 
 data class CustomRecipeState(
     val form: CustomRecipeForm = CustomRecipeForm(),
+    /** Editing a saved recipe, not adding one: only the title says so. */
+    val editing: Boolean = false,
+    /** The recipe to edit is still being read. */
+    val loading: Boolean = false,
+    /** The recipe to edit isn't there any more. */
+    val missing: Boolean = false,
     /** Set once "Add Instructions" was tapped with something missing; problems stay shown until fixed. */
     val showInfoProblems: Boolean = false,
     /** Set once Save was tapped with something missing. */

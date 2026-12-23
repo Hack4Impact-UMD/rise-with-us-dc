@@ -66,10 +66,10 @@ fun recipesModule(debugBuild: Boolean, useKeyApi: Boolean) = module {
     viewModel { GroceriesHomeViewModel(get(), get()) }
     viewModel { p -> GroceryDraftViewModel(p.get(), get(), get(), get(), newId = { Uuid.random().toString() }) }
     viewModel { p -> ShoppingListViewModel(p.get(), get()) }
-    // Custom recipes (decision 0012) and saved Snap & Cook recipes: Edit Cookbook lists and deletes them.
+    // Custom recipes (decision 0012) and saved Snap & Cook recipes: Edit Cookbook lists, edits and deletes them.
     single<SavedRecipeSource> { get<RecipeStore>().savedRecipes(get()) }
     viewModel { CookbookViewModel(get(), get(), get()) }
-    viewModel { CustomRecipeViewModel(get(), newId = { Uuid.random().toString() }) }
+    viewModel { p -> CustomRecipeViewModel(p.get(), get(), get(), newId = { Uuid.random().toString() }) }
     // The Recipes list, and a recipe's checklist and steps (task 17).
     viewModel { LibraryViewModel(get()) }
     viewModel { p -> RecipeViewModel(p.get(), get(), get(), get(), get(), get(), get()) }

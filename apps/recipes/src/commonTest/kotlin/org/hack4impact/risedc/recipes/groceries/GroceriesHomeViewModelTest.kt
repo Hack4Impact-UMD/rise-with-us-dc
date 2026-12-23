@@ -37,6 +37,20 @@ class GroceriesHomeViewModelTest : MainDispatcherTest() {
     }
 
     @Test
+    fun keepShoppingOffersTheNewestListUntilItIsFinished() = runTest {
+        assertNull(home().state.value.keepShoppingListId)
+        store.save(GroceryList("older", createdAtMillis = 1))
+        store.save(GroceryList("newer", createdAtMillis = 2))
+        val vm = home()
+        assertEquals("newer", vm.state.first { it.keepShoppingListId != null }.keepShoppingListId)
+
+        ShoppingListViewModel("newer", store).clearedAfterTest().finish()
+        // The older list isn't offered instead, and the finished one can still be used again.
+        val state = vm.state.first { it.keepShoppingListId == null }
+        assertEquals("newer", state.lastMadeListId)
+    }
+
+    @Test
     fun ticksComeBackInGridOrder() = runTest {
         val vm = home()
         vm.toggle("c")
