@@ -119,6 +119,6 @@ private suspend fun TripPlanner.planOrUnavailable(origin: LatLng, place: Place):
 private fun Reason.toProblem() = when (this) {
     Reason.NoRoute -> PlanProblem.NoRoute
     Reason.NoNetwork -> PlanProblem.NoNetwork
-    Reason.NoKey, Reason.BadResponse -> PlanProblem.CantPlan
+    Reason.BadResponse -> PlanProblem.CantPlan
     Reason.CantFollow -> PlanProblem.CantFollow
 }

@@ -21,19 +21,12 @@ export type GeminiClient = (
   signal: AbortSignal
 ) => Promise<GeminiReply>;
 
-// TODO(ticket 4): check this id against Google's current model list before turning Snap & Cook on.
-export const GEMINI_MODEL = "gemini-4-hydrogen";
+// The same model in every project.
+//
+// rise-dc-dev's key is on the free tier (an unbilled project, rise-dc-gemini-free). Free-tier inputs may be
+// used by Google, so only test photos go to dev; never photos taken at RISE.
+export const GEMINI_MODEL = "gemini-helium";
 
-// rise-dc-dev uses a free-tier key (an unbilled project, rise-dc-gemini-free), and the free tier is often
-// refused on the newest models ("high demand"). Free-tier inputs may be used by Google, so only test
-// photos go to dev; never photos taken at RISE.
-const MODELS: Record<string, string> = {
-  "rise-dc-dev": "gemini-3.5-flash",
-};
-
-export function modelFor(projectId: string | undefined): string {
-  return (projectId && MODELS[projectId]) || GEMINI_MODEL;
-}
 const MAX_OUTPUT_TOKENS = 4096;
 
 type GenerateResponse = {
@@ -43,13 +36,13 @@ type GenerateResponse = {
   }[];
 };
 
-export function httpGeminiClient(apiKey: string, model = GEMINI_MODEL): GeminiClient {
+export function httpGeminiClient(apiKey: string): GeminiClient {
   return async (photo, policy, signal) => {
     if (!apiKey) throw new Error("GEMINI_API_KEY is not configured");
     let response: Response;
     try {
       response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
         {
           method: "POST",
           headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },

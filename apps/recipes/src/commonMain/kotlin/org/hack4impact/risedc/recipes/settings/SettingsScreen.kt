@@ -62,7 +62,7 @@ fun NavGraphBuilder.settingsScreen(navController: NavController) {
 
 /**
  * One row per setting. Figma has no Recipes Settings frame, so this is the shared page with plain rows. Where Snap &
- * Cook isn't available its row says so and has no switch.
+ * Cook isn't ready its row says so and has no switch; where there is no camera it has no row.
  */
 @Composable
 fun SettingsScreen(
@@ -92,17 +92,21 @@ fun SettingsScreen(
                     checked = state.readStepsAloud,
                     onChange = onReadStepsAloud,
                 )
-                val snapAbout = if (state.snapAndCook == null) {
-                    Res.string.settings_snap_unavailable
-                } else {
-                    Res.string.settings_snap_about
+                when (val snap = state.snapAndCook) {
+                    is SnapSetting.Switch -> SettingRow(
+                        label = stringResource(Res.string.settings_snap),
+                        about = stringResource(Res.string.settings_snap_about),
+                        checked = snap.on,
+                        onChange = onSnapAndCook,
+                    )
+                    SnapSetting.NotReady -> SettingRow(
+                        label = stringResource(Res.string.settings_snap),
+                        about = stringResource(Res.string.settings_snap_unavailable),
+                        checked = null,
+                        onChange = {},
+                    )
+                    SnapSetting.Hidden -> Unit
                 }
-                SettingRow(
-                    label = stringResource(Res.string.settings_snap),
-                    about = stringResource(snapAbout),
-                    checked = state.snapAndCook,
-                    onChange = onSnapAndCook,
-                )
             }
         }
     }

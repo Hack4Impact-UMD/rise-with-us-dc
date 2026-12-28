@@ -6,7 +6,7 @@ import { onRequest } from "firebase-functions/v2/https";
 
 import { createApp } from "./app";
 import { FirestoreCounters, MemoryCounters } from "./limits";
-import { httpGeminiClient, modelFor } from "./snap/gemini";
+import { httpGeminiClient } from "./snap/gemini";
 import { policyFor } from "./snap/policy";
 import { getRailStations } from "./transit/wmata";
 import { WmataProxy } from "./transit/wmataProxy";
@@ -39,7 +39,7 @@ const app = createApp({
   counters: inMemoryCounters ? new MemoryCounters() : new FirestoreCounters(getFirestore()),
   wmata,
   stations: () => getRailStations(wmataApiKey.value()),
-  gemini: (photo, policy, signal) => httpGeminiClient(geminiApiKey.value(), modelFor(project))(photo, policy, signal),
+  gemini: (photo, policy, signal) => httpGeminiClient(geminiApiKey.value())(photo, policy, signal),
   policy: policyFor(project),
 });
 

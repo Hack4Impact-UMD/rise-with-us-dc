@@ -3,6 +3,8 @@
 .gradle
 **/build/
 xcuserdata
+# Eclipse/VS Code copies of the convention plugins
+build-logic/**/bin/
 !src/**/build/
 local.properties
 .idea

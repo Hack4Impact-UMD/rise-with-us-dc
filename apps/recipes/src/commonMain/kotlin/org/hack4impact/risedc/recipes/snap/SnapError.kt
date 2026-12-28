@@ -51,14 +51,14 @@ enum class SnapError(val action: Action) {
         /** "Try Again": opens the camera again. */
         OpenCamera,
 
-        /** "Go to Recipes": leaves Snap for the Recipes list. */
+        /** "Go to Recipes": opens the Recipes list. */
         GoToRecipes,
     }
 
     /** The photo is kept for Try Again; every other error drops it. */
     val keepsPhoto: Boolean get() = action == Action.TryAgain
 
-    /** Nothing more to do on Snap: the button and Back both leave it. */
+    /** No photo can be taken now: the button leaves Snap, and so does Back unless there are earlier recipes to show. */
     val isFinal: Boolean get() = action == Action.GoToRecipes
 
     companion object {

@@ -45,7 +45,7 @@ Debug builds call `rise-dc-dev` with an App Check debug token. In the Firebase c
 - **iOS:** `APPCHECK_DEBUG_TOKEN` in your own Xcode scheme's environment (Run > Arguments). Don't share the scheme.
 - **Web on localhost:** `localStorage.setItem("APPCHECK_DEBUG_TOKEN", "...")` in the browser's console, then reload. Optional: without one, reCAPTCHA is used, which works on localhost too.
 
-Without one, Transit has no live arrivals (except on web) and Recipes uses its fake Snap & Cook.
+Without one, Transit has no live arrivals (except on web) and Recipes uses its fake Snap & Cook. Where there is no camera (web, the iOS simulator), a debug build of Recipes leaves Snap & Cook out, including its row in Settings. Release builds don't have Snap & Cook yet, so on every device its row in Settings says it isn't ready.
 
 ## Set up a project (once per environment)
 
@@ -59,6 +59,8 @@ For `rise-dc-dev`, then again for `rise-dc-prod`:
 5. Turn on **App Check** for each app: Play Integrity (Android, with the release signing key's SHA-256), App Attest (iOS), reCAPTCHA Enterprise (web). Add debug tokens for emulators and CI under "Manage debug tokens".
 6. Create the runtime account `api-runtime`, with Firestore User on the project and Secret Accessor on the two secrets. Replace the default compute account's Editor role with Cloud Build Builder, and remove Editor from the App Engine default account.
 7. Deploy: `npx firebase-tools@16.0.1 deploy --only functions,firestore:rules --project <project>`.
+
+Snap & Cook asks `gemini-helium` in every project (`snap/gemini.ts`). The dev key is on Gemini's free tier, where Google may use what is sent: only test photos go to dev, never photos taken at RISE.
 
 The Snap & Cook policy for each project is in `snap/policy.ts`. `rise-dc-prod` has none until the project lead confirms it (Ticket 4).
 

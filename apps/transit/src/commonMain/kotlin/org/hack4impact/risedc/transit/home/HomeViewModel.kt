@@ -317,8 +317,6 @@ private suspend fun RoutePlanner.summaryOrUnavailable(here: LatLng, place: Place
 private fun RouteSummaryResult.toRouteState(): RouteState = when (this) {
     is RouteSummaryResult.Ready -> RouteState.Ready(routeText(minutes, distanceMeters))
     RouteSummaryResult.NoRoute, RouteSummaryResult.OutsideServiceArea -> RouteState.CantPlan
-    // A build with no key (web) can never get an answer, so Try again would be a dead end.
-    RouteSummaryResult.Unavailable(Reason.NoKey) -> RouteState.CantPlan
     is RouteSummaryResult.Unavailable -> RouteState.Unavailable
 }
 
@@ -346,7 +344,7 @@ sealed interface RouteState {
 
     data class Ready(val text: RouteText) : RouteState
 
-    /** No route, outside the WMATA area, or a build with no key: "Ask staff for help." */
+    /** No route, or outside the WMATA area: "Ask staff for help." */
     data object CantPlan : RouteState
 
     /** Offline, timed out or over quota: "Try again". */
