@@ -1,7 +1,14 @@
 package org.hack4impact.risedc.recipes.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,6 +24,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
 import org.hack4impact.risedc.core.common.di.initKoin
@@ -29,12 +39,15 @@ import org.hack4impact.risedc.core.data.recipes.RecipePreferencesStore
 import org.hack4impact.risedc.core.data.snap.SnapAndCook
 import org.hack4impact.risedc.core.data.snap.SnapResult
 import org.hack4impact.risedc.core.ui.camera.CapturedPhoto
+import org.hack4impact.risedc.core.ui.theme.RiseTheme
 import org.hack4impact.risedc.recipes.RecipesApp
 import org.hack4impact.risedc.recipes.groceries.GroceriesTestData.recipe
+import org.hack4impact.risedc.recipes.library.libraryScreen
 import org.hack4impact.risedc.recipes.recipesModule
 import org.hack4impact.risedc.recipes.snap.GeneratedRecipes
 import org.hack4impact.risedc.recipes.snap.SnapAccess
 import org.hack4impact.risedc.recipes.snap.SnapViewModel
+import org.hack4impact.risedc.recipes.snap.snapScreen
 import org.koin.core.context.stopKoin
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -44,6 +57,9 @@ import kotlin.test.Test
 
 private const val CARD = "Create Recipe"
 private const val CAMERA = "Take a photo"
+
+/** Milliseconds: Android's default fade between screens. */
+private const val FADE = 700
 private val PHONE = 400.dp
 private val TABLET = 1000.dp
 
@@ -197,6 +213,47 @@ class SnapReachableTest {
         snapScreen.onPhoto(FakePhoto)
         waitFor(hasText("No more photos today."))
         tap(hasText("Go to Recipes"))
+        onRecipesList()
+        tap(tab(CAMERA))
+        waitFor(hasText("Meal one"))
+    }
+
+    /** Snap and the Recipes list with Android's fade between screens: the browser's own nav graph has none. */
+    private fun ComposeUiTest.showFading() = setContent {
+        val nav = rememberNavController()
+        RiseTheme {
+            Box(Modifier.requiredSize(PHONE, 760.dp)) {
+                NavHost(
+                    navController = nav,
+                    startDestination = RecipesRoute.Home,
+                    enterTransition = { fadeIn(tween(FADE)) },
+                    exitTransition = { fadeOut(tween(FADE)) },
+                ) {
+                    composable<RecipesRoute.Home> {
+                        Box(Modifier.verticalScroll(rememberScrollState())) {
+                            Button(onClick = { nav.navigate(RecipesRoute.Snap) }) { Text(CARD) }
+                        }
+                    }
+                    snapScreen(nav)
+                    libraryScreen(nav)
+                }
+            }
+        }
+    }
+
+    /** The browser has no camera to open, so opening it shows as the camera error. */
+    @Test
+    fun aTapWhileSnapFadesOutDoesntOpenTheCamera() = runComposeUiTest {
+        start()
+        showFading()
+        openSnapWithRecipes()
+        waitFor(hasText("Take Another Photo"))
+
+        mainClock.autoAdvance = false
+        onNode(tab("Recipes")).performClick()
+        mainClock.advanceTimeBy(FADE / 2L)
+        onNodeWithText("Take Another Photo").performClick()
+        mainClock.autoAdvance = true
         onRecipesList()
         tap(tab(CAMERA))
         waitFor(hasText("Meal one"))

@@ -27,7 +27,7 @@ import org.koin.core.parameter.parametersOf
  *   whether to save it.
  * - The Recipes and Groceries tabs drop Snap, unless it has unsaved recipes: then they open above it, and the camera
  *   tab or Back returns to those recipes. Go to Recipes does the same as the Recipes tab.
- * - Every tap that navigates goes through [ifResumed], so a double tap can't navigate twice.
+ * - Every tap that navigates or opens the camera goes through [ifResumed], so a double tap can't do it twice.
  */
 fun NavGraphBuilder.snapScreen(navController: NavController) {
     composable<RecipesRoute.Snap> { entry ->
@@ -41,7 +41,7 @@ fun NavGraphBuilder.snapScreen(navController: NavController) {
         SnapScreen(
             state = state,
             actions = SnapActions(
-                onTakePhoto = { capture?.invoke() ?: viewModel.onCameraFailed() },
+                onTakePhoto = { entry.ifResumed { capture?.invoke() ?: viewModel.onCameraFailed() } },
                 onTryAgain = viewModel::tryAgain,
                 onOpen = { recipeId -> entry.ifResumed { navController.navigate(RecipesRoute.GetReady(recipeId)) } },
                 onSave = viewModel::save,
