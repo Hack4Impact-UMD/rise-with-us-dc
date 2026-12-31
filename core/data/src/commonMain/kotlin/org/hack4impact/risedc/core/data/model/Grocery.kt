@@ -5,9 +5,15 @@ import kotlinx.serialization.Serializable
 /**
  * A grocery list. Items are shown grouped by [StoreSection], see [groupedBySection].
  * [createdAtMillis] is when Make List saved it; 0 means it was saved before the field existed.
+ * [finished] is set by Finish on the Shopping List. Until then Groceries Home offers Keep Shopping.
  */
 @Serializable
-data class GroceryList(val id: String, val items: List<GroceryItem> = emptyList(), val createdAtMillis: Long = 0)
+data class GroceryList(
+    val id: String,
+    val items: List<GroceryItem> = emptyList(),
+    val createdAtMillis: Long = 0,
+    val finished: Boolean = false,
+)
 
 @Serializable
 data class GroceryItem(

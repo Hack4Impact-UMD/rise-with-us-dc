@@ -49,8 +49,11 @@ private val SheetMaxWidth = 600.dp
 
 private const val SHEET_HEIGHT_FRACTION = 0.85f
 
-/** One item a [CatalogPickerSheet] offers: its sticker id (also the picture) and its name. */
-data class PickerEntry(val id: String, val name: String)
+/**
+ * One item a [CatalogPickerSheet] offers: its sticker id (also the picture) and its name. An item of a saved recipe
+ * being edited can have no sticker, or share one: then [id] is made up and [imageId] is its picture, or null.
+ */
+data class PickerEntry(val id: String, val name: String, val imageId: String? = id)
 
 /**
  * The picker sheet (Figma 241:1037, Groceries' Add Ingredient sheet; also Add Recipe's ingredients,
@@ -168,7 +171,7 @@ private fun PickerRow(
             supportingText = if (already) alreadyAddedLabel else null,
             leading = {
                 StickerImage(
-                    imageId = entry.id,
+                    imageId = entry.imageId,
                     contentDescription = null,
                     modifier = Modifier
                         .size(width = 64.dp, height = 60.dp)

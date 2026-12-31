@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -67,6 +69,8 @@ import org.hack4impact.risedc.recipes.resources.recipe_loading
 import org.hack4impact.risedc.recipes.resources.recipe_minutes
 import org.hack4impact.risedc.recipes.resources.recipe_missing
 import org.hack4impact.risedc.recipes.resources.recipe_servings
+import org.hack4impact.risedc.recipes.ui.NavBarLayout
+import org.hack4impact.risedc.recipes.ui.PageMaxWidth
 import org.hack4impact.risedc.recipes.ui.mealTypeLabel
 import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.painterResource
@@ -92,7 +96,8 @@ internal val RecipePageMargin = 28.dp
  * The recipe pages (Figma Checklist 15:434 and Recipe 138:397): an orange band under the status bar
  * with the back button and the dish picture, which overlaps a white sheet with 12dp corners. The sheet
  * holds the title (Lexend Bold 36, primary, centered), the time / servings / meal type row and
- * [content]. The band, picture and sheet scroll together; [bottomBar] (if any) and [navBar] stay at the bottom.
+ * [content]. The band, picture and sheet scroll together; [bottomBar] (if any) stays at
+ * the bottom and [navBar] where [NavBarLayout] puts it.
  *
  * With [openAtContent], the page opens scrolled so [content] starts at the top of the screen: the band, title
  * and facts above it are the same on every step, so each step opens on its own dots, warnings and instruction.
@@ -148,6 +153,9 @@ internal fun RecipePage(
     }
 }
 
+/** Centered and no wider than [PageMaxWidth], so text and buttons don't stretch across a tablet. */
+private fun Modifier.pageWidth() = wrapContentWidth().widthIn(max = PageMaxWidth).fillMaxWidth()
+
 /** What a recipe page shows while the recipe loads, or when there is no such recipe. */
 @Composable
 internal fun RecipePageStatus(state: RecipePageState, onBack: () -> Unit, navBar: @Composable () -> Unit) {
@@ -178,7 +186,7 @@ private fun RecipePageFrame(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxSize()) {
+    NavBarLayout(navBar) {
         Column(Modifier.fillMaxSize().background(colors.surface)) {
             Box(
                 Modifier.weight(
@@ -195,6 +203,7 @@ private fun RecipePageFrame(
                         .clip(SheetShape)
                         .background(colors.surface)
                         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .pageWidth()
                         .padding(start = RecipePageMargin, end = RecipePageMargin, top = 48.dp),
                     content = content,
                 )
@@ -224,10 +233,10 @@ private fun RecipePageFrame(
                         .fillMaxWidth()
                         .background(colors.surface)
                         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                        .pageWidth()
                         .padding(horizontal = RecipePageMargin, vertical = 12.dp),
                 ) { bottomBar() }
             }
-            navBar()
         }
         // The band's color stays behind the status bar, so scrolled content never runs under its icons.
         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(colors.primary))

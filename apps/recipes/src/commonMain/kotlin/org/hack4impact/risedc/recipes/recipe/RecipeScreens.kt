@@ -60,6 +60,7 @@ import org.hack4impact.risedc.recipes.resources.recipe_step_of
 import org.hack4impact.risedc.recipes.resources.recipe_tick_first
 import org.hack4impact.risedc.recipes.resources.recipe_utensils
 import org.hack4impact.risedc.recipes.ui.FlowButton
+import org.hack4impact.risedc.recipes.ui.pageTileWidth
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.hack4impact.risedc.core.ui.resources.Res as CoreRes
@@ -93,7 +94,7 @@ fun RecipeChecklistScreen(
             if (names.isEmpty()) return
             RecipeSectionTitle(title)
             Spacer(Modifier.height(16.dp))
-            IngredientTileGrid(items = names.indices.toList()) { index, modifier ->
+            IngredientTileGrid(items = names.indices.toList(), minTileWidth = pageTileWidth()) { index, modifier ->
                 val item = ChecklistItem(kind, index)
                 val ticked = item in state.ticked
                 CheckTile(
@@ -208,35 +209,43 @@ fun RecipeStepScreen(
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp),
             color = MaterialTheme.colorScheme.onSurface,
         )
-        val template = stepTemplate(current)
-        val plainPicture = plainStepPicture(current)
-        if (template != null || plainPicture != null) {
+        if (hasStepPicture(current)) {
             Spacer(Modifier.height(24.dp))
-            // As wide as the page (up to StepPictureMaxSize) and square, as the tiles are: at Figma's 149dp the
-            // food in a tile was too small to make out. In landscape, no taller than half the window, so it fits
-            // on screen with the instruction.
-            val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-            val pictureModifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .widthIn(max = minOf(StepPictureMaxSize, windowHeight / 2))
-                .fillMaxWidth()
-                .aspectRatio(1f)
-            if (template != null) {
-                StepTemplateImage(
-                    verb = template.first,
-                    inputs = template.second,
-                    fallbackImageId = plainPicture,
-                    contentDescription = null, // the instruction says it
-                    modifier = pictureModifier,
-                )
-            } else {
-                StickerImage(
-                    imageId = plainPicture,
-                    contentDescription = null, // the instruction says it
-                    modifier = pictureModifier,
-                )
-            }
+            StepPicture(current, Modifier.align(Alignment.CenterHorizontally))
         }
+    }
+}
+
+internal fun hasStepPicture(step: RecipeStep) = stepTemplate(step) != null || plainStepPicture(step) != null
+
+/**
+ * The step's picture, if it has one: as wide as the page (up to [StepPictureMaxSize]) and square, as the tiles are: at
+ * Figma's 149dp the food in a tile was too small to make out. In landscape, no taller than half the window, so it fits
+ * on screen with the instruction.
+ */
+@Composable
+internal fun StepPicture(step: RecipeStep, modifier: Modifier = Modifier) {
+    val template = stepTemplate(step)
+    val plainPicture = plainStepPicture(step)
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val pictureModifier = modifier
+        .widthIn(max = minOf(StepPictureMaxSize, windowHeight / 2))
+        .fillMaxWidth()
+        .aspectRatio(1f)
+    if (template != null) {
+        StepTemplateImage(
+            verb = template.first,
+            inputs = template.second,
+            fallbackImageId = plainPicture,
+            contentDescription = null, // the instruction says it
+            modifier = pictureModifier,
+        )
+    } else if (plainPicture != null) {
+        StickerImage(
+            imageId = plainPicture,
+            contentDescription = null, // the instruction says it
+            modifier = pictureModifier,
+        )
     }
 }
 
@@ -258,7 +267,7 @@ internal fun plainStepPicture(step: RecipeStep): String? = step.imageId ?: step.
 
 /** A step's safety tag as shown and read aloud: "HOT" and "SHARP" are known; anything else as written. */
 @Composable
-private fun safetyLabel(tag: String): String = when (tag.uppercase()) {
+internal fun safetyLabel(tag: String): String = when (tag.uppercase()) {
     "HOT" -> stringResource(Res.string.recipe_safety_hot)
     "SHARP" -> stringResource(Res.string.recipe_safety_sharp)
     else -> tag
@@ -269,7 +278,7 @@ private fun safetyLabel(tag: String): String = when (tag.uppercase()) {
  * The spec's SAFE stickers aren't bundled yet, so the sign is a plain icon. Wraps at large font sizes.
  */
 @Composable
-private fun SafetyBadges(labels: List<String>) {
+internal fun SafetyBadges(labels: List<String>) {
     val colors = MaterialTheme.colorScheme
     FlowRow(
         Modifier.fillMaxWidth(),

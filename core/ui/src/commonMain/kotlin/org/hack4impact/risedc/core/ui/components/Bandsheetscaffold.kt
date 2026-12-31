@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,8 +47,9 @@ import androidx.compose.ui.unit.dp
  *
  * Needs edge-to-edge so the band reaches behind the status bar.
  * [content] sits inside a verticalScroll Column, so don't put a LazyColumn in it.
- * [bottomBar], if given, is pinned under the scrolling content (for example a button and a nav bar)
- * and handles the navigation-bar inset itself. [centerTitle] centers the title.
+ * [bottomBar], if given, is pinned under the scrolling content (for example a button); the caller then
+ * handles the navigation-bar inset. [centerTitle] centers the title. [contentMaxWidth] is the widest the
+ * sheet's content grows, centered on the sheet (its 28dp margins included); by default it fills the sheet.
  */
 @Composable
 fun BandSheetScaffold(
@@ -58,7 +61,8 @@ fun BandSheetScaffold(
     sheetOverlap: Dp = 24.dp, // how far the sheet rises over the band
     bandContent: @Composable BoxScope.() -> Unit = {},
     centerTitle: Boolean = false,
-    bottomBar: (@Composable () -> Unit)? = null,
+    contentMaxWidth: Dp = Dp.Unspecified,
+    bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -91,6 +95,9 @@ fun BandSheetScaffold(
                             .weight(1f)
                             .verticalScroll(rememberScrollState())
                             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                            .wrapContentWidth()
+                            .widthIn(max = contentMaxWidth)
+                            .fillMaxWidth()
                             .padding(horizontal = 28.dp),
                     ) {
                         Text(
@@ -117,7 +124,7 @@ fun BandSheetScaffold(
                         content()
                         if (bottomBar == null) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                     }
-                    bottomBar?.invoke()
+                    if (bottomBar != null) Box(Modifier.fillMaxWidth(), content = bottomBar)
                 }
             }
         }

@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
  *   Home → Snap → GetReady → Cook → Snap (Snap & Cook: Finish returns to Snap, which asks to save the recipe)
  *   Home → GroceriesHome → GroceryDraft[GroceryEdit → GroceryQuantities] → ShoppingList
  *   Home → Cookbook → CustomRecipeDraft[CustomRecipeInfo → CustomRecipeSteps]; Cookbook → GetReady
+ *   Cookbook → RecipePreview
  *   Home → Settings
  */
 sealed interface RecipesRoute {
@@ -21,9 +22,12 @@ sealed interface RecipesRoute {
     @Serializable
     data object Cookbook : RecipesRoute
 
-    /** Nested graph for the two Add Recipe screens, which share one draft. Popping the graph discards it. */
+    /**
+     * Nested graph for the two Add Recipe screens, which share one draft. If [recipeId] is set, they edit that saved
+     * recipe; otherwise they add a new one. Popping the graph discards the draft.
+     */
     @Serializable
-    data object CustomRecipeDraft : RecipesRoute
+    data class CustomRecipeDraft(val recipeId: String? = null) : RecipesRoute
 
     /** Add Recipe, screen 1 (Figma 383:1143): information, ingredients and utensils. */
     @Serializable
@@ -32,6 +36,10 @@ sealed interface RecipesRoute {
     /** Add Recipe, screen 2 (Figma 386:1910): the steps, and Save. */
     @Serializable
     data object CustomRecipeSteps : RecipesRoute
+
+    /** A saved recipe on one page, to check it: nothing to tick, no steps to go through, nothing read aloud. */
+    @Serializable
+    data class RecipePreview(val recipeId: String) : RecipesRoute
 
     @Serializable
     data object Library : RecipesRoute

@@ -3,6 +3,7 @@ package org.hack4impact.risedc.recipes.cookbook
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,12 +14,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
+import org.hack4impact.risedc.recipes.recipe.safetyLabel
 import org.hack4impact.risedc.recipes.resources.Res
 import org.hack4impact.risedc.recipes.resources.add_recipe_add_ingredient
 import org.hack4impact.risedc.recipes.resources.add_recipe_add_instructions
@@ -40,6 +50,7 @@ import org.hack4impact.risedc.recipes.resources.add_recipe_picture
 import org.hack4impact.risedc.recipes.resources.add_recipe_picture_hint
 import org.hack4impact.risedc.recipes.resources.add_recipe_remove_picture
 import org.hack4impact.risedc.recipes.resources.add_recipe_remove_step
+import org.hack4impact.risedc.recipes.resources.add_recipe_remove_warning
 import org.hack4impact.risedc.recipes.resources.add_recipe_save
 import org.hack4impact.risedc.recipes.resources.add_recipe_save_failed
 import org.hack4impact.risedc.recipes.resources.add_recipe_servings
@@ -53,15 +64,20 @@ import org.hack4impact.risedc.recipes.resources.add_recipe_title
 import org.hack4impact.risedc.recipes.resources.add_recipe_use_picture
 import org.hack4impact.risedc.recipes.resources.add_recipe_utensils
 import org.hack4impact.risedc.recipes.resources.back
+import org.hack4impact.risedc.recipes.resources.edit_recipe_title
 import org.hack4impact.risedc.recipes.resources.groceries_add_ingredients
 import org.hack4impact.risedc.recipes.resources.groceries_add_n_ingredients
 import org.hack4impact.risedc.recipes.resources.ic_arrow_left
+import org.hack4impact.risedc.recipes.resources.ic_edit_box
 import org.hack4impact.risedc.recipes.resources.ic_list_box
+import org.hack4impact.risedc.recipes.resources.recipe_loading
+import org.hack4impact.risedc.recipes.resources.recipe_missing
 import org.hack4impact.risedc.recipes.ui.CatalogPickerSheet
 import org.hack4impact.risedc.recipes.ui.FlowButton
 import org.hack4impact.risedc.recipes.ui.HeadingSpacing
 import org.hack4impact.risedc.recipes.ui.PageMargin
 import org.hack4impact.risedc.recipes.ui.PageScaffold
+import org.hack4impact.risedc.recipes.ui.WidePageMaxWidth
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -74,6 +90,7 @@ import org.hack4impact.risedc.core.ui.resources.ic_plus_circle as corePlusCircle
  * Add Recipe, screen 1 (Figma 383:1143): title, time, servings, meal type, Recipe Picture,
  * ingredients and utensils. Meal type, Recipe Picture and utensils are optional. "Add Instructions"
  * moves on only when the required fields are filled; otherwise each problem is shown under its field.
+ * On a tablet the information and the items are side by side ([FormColumns]). Edit Recipe is the same screen.
  */
 @Composable
 fun RecipeInfoScreen(
@@ -86,6 +103,7 @@ fun RecipeInfoScreen(
     val form = state.form
     val problems = state.visibleProblems
     AddRecipeScaffold(
+        state = state,
         sectionTitle = stringResource(Res.string.add_recipe_information),
         onBack = onBack,
         primaryButton = {
@@ -99,55 +117,63 @@ fun RecipeInfoScreen(
         },
         navBar = navBar,
     ) {
-        LabeledTextField(
-            label = stringResource(Res.string.add_recipe_name),
-            value = form.title,
-            current = { viewModel.state.value.form.title },
-            onValueChange = viewModel::setTitle,
-            required = true,
-            problem = problemText(FormProblem.Title in problems, Res.string.add_recipe_name_problem),
-        )
-        LabeledTextField(
-            label = stringResource(Res.string.add_recipe_minutes),
-            placeholder = stringResource(Res.string.add_recipe_minutes_placeholder),
-            value = form.minutes,
-            current = { viewModel.state.value.form.minutes },
-            onValueChange = viewModel::setMinutes,
-            required = true,
-            problem = problemText(FormProblem.Minutes in problems, Res.string.add_recipe_minutes_problem),
-            numeric = true,
-        )
-        LabeledTextField(
-            label = stringResource(Res.string.add_recipe_servings),
-            value = form.servings,
-            current = { viewModel.state.value.form.servings },
-            onValueChange = viewModel::setServings,
-            required = true,
-            problem = problemText(FormProblem.Servings in problems, Res.string.add_recipe_servings_problem),
-            numeric = true,
-        )
-        MealTypeField(form.mealType, viewModel::setMealType)
-        RecipePictureField(form.imageId) { viewModel.openPicture(PictureTarget.Recipe) }
-
-        FormSectionTitle(stringResource(Res.string.add_recipe_necessary_items))
-        PickedListField(
-            title = stringResource(Res.string.add_recipe_ingredients),
-            addLabel = stringResource(Res.string.add_recipe_add_ingredient),
-            items = form.ingredients,
-            required = true,
-            problem = problemText(FormProblem.Ingredients in problems, Res.string.add_recipe_ingredients_problem),
-            onAdd = { viewModel.openPicker(FormList.Ingredients) },
-            onRemove = { viewModel.removeItem(FormList.Ingredients, it) },
-        )
-        PickedListField(
-            title = stringResource(Res.string.add_recipe_utensils),
-            addLabel = stringResource(Res.string.add_recipe_add_utensil),
-            items = form.utensils,
-            // Optional, though Figma marks it required: plenty of recipes need no utensils.
-            required = false,
-            problem = null,
-            onAdd = { viewModel.openPicker(FormList.Utensils) },
-            onRemove = { viewModel.removeItem(FormList.Utensils, it) },
+        FormColumns(
+            first = {
+                LabeledTextField(
+                    label = stringResource(Res.string.add_recipe_name),
+                    value = form.title,
+                    current = { viewModel.state.value.form.title },
+                    onValueChange = viewModel::setTitle,
+                    required = true,
+                    problem = problemText(FormProblem.Title in problems, Res.string.add_recipe_name_problem),
+                )
+                LabeledTextField(
+                    label = stringResource(Res.string.add_recipe_minutes),
+                    placeholder = stringResource(Res.string.add_recipe_minutes_placeholder),
+                    value = form.minutes,
+                    current = { viewModel.state.value.form.minutes },
+                    onValueChange = viewModel::setMinutes,
+                    required = true,
+                    problem = problemText(FormProblem.Minutes in problems, Res.string.add_recipe_minutes_problem),
+                    numeric = true,
+                )
+                LabeledTextField(
+                    label = stringResource(Res.string.add_recipe_servings),
+                    value = form.servings,
+                    current = { viewModel.state.value.form.servings },
+                    onValueChange = viewModel::setServings,
+                    required = true,
+                    problem = problemText(FormProblem.Servings in problems, Res.string.add_recipe_servings_problem),
+                    numeric = true,
+                )
+                MealTypeField(form.mealType, viewModel::setMealType)
+                RecipePictureField(form.imageId) { viewModel.openPicture(PictureTarget.Recipe) }
+            },
+            second = {
+                FormSectionTitle(stringResource(Res.string.add_recipe_necessary_items))
+                PickedListField(
+                    title = stringResource(Res.string.add_recipe_ingredients),
+                    addLabel = stringResource(Res.string.add_recipe_add_ingredient),
+                    items = form.ingredients,
+                    required = true,
+                    problem = problemText(
+                        FormProblem.Ingredients in problems,
+                        Res.string.add_recipe_ingredients_problem,
+                    ),
+                    onAdd = { viewModel.openPicker(FormList.Ingredients) },
+                    onRemove = { viewModel.removeItem(FormList.Ingredients, it) },
+                )
+                PickedListField(
+                    title = stringResource(Res.string.add_recipe_utensils),
+                    addLabel = stringResource(Res.string.add_recipe_add_utensil),
+                    items = form.utensils,
+                    // Optional, though Figma marks it required: plenty of recipes need no utensils.
+                    required = false,
+                    problem = null,
+                    onAdd = { viewModel.openPicker(FormList.Utensils) },
+                    onRemove = { viewModel.removeItem(FormList.Utensils, it) },
+                )
+            },
         )
         // The header Back and system back still work while Save writes, so a failed save can land here.
         if (state.saveFailed) ProblemText(stringResource(Res.string.add_recipe_save_failed))
@@ -207,8 +233,8 @@ private fun PickerSheet(viewModel: CustomRecipeViewModel, state: CustomRecipeSta
 /**
  * Add Recipe, screen 2 (Figma 386:1910): a 94dp text area per step and "+" for another, then Back and
  * Save, 150dp-wide halves 20dp apart. Save writes the recipe to the device at once. The design's
- * per-step photo upload and Preview aren't built: `Recipe` has no photo field, and Save (with the
- * check from the Preview screen's Finish) takes Preview's place.
+ * per-step photo upload and Preview button aren't built: `Recipe` has no photo field, and Save (with the
+ * check from the Preview screen's Finish) takes Preview's place. A saved recipe has Preview in Edit Cookbook.
  */
 @Composable
 fun RecipeStepsScreen(
@@ -218,6 +244,7 @@ fun RecipeStepsScreen(
     navBar: @Composable () -> Unit,
 ) {
     AddRecipeScaffold(
+        state = state,
         sectionTitle = stringResource(Res.string.add_recipe_instructions),
         onBack = onBack,
         primaryButton = {
@@ -265,7 +292,7 @@ fun RecipeStepsScreen(
 
 /**
  * One step: its label (with the remove badge once there are two or more steps), the 94dp text area,
- * then the picture box.
+ * the step's warnings if it was saved with any, then the picture box (beside them on a tablet).
  */
 @Composable
 private fun StepFields(viewModel: CustomRecipeViewModel, state: CustomRecipeState, index: Int, row: FormRow) {
@@ -284,23 +311,37 @@ private fun StepFields(viewModel: CustomRecipeViewModel, state: CustomRecipeStat
         }
     }
     Spacer(Modifier.height(8.dp))
-    OutlinedInput(
-        value = row.text,
-        current = { viewModel.state.value.form.steps.firstOrNull { it.id == row.id }?.text.orEmpty() },
-        onValueChange = { viewModel.editStep(row.id, it) },
-        placeholder = stringResource(Res.string.add_recipe_step_hint, number),
-        description = fieldDescription(label, required = index == 0),
-        isError = index == 0 && FormProblem.Steps in state.visibleProblems,
-        minHeight = TextAreaHeight,
-        singleLine = false,
-    )
-    Spacer(Modifier.height(16.dp))
-    PictureBox(
-        label = stringResource(Res.string.add_recipe_step_picture, number),
-        imageId = row.imageId,
-        pictureName = StepPictureChoices.firstOrNull { it.id == row.imageId }?.name,
-        emptyHint = stringResource(Res.string.add_recipe_step_picture_hint),
-        onChoose = { viewModel.openPicture(PictureTarget.Step(row.id)) },
+    FormColumns(
+        first = {
+            OutlinedInput(
+                value = row.text,
+                current = { viewModel.state.value.form.steps.firstOrNull { it.id == row.id }?.text.orEmpty() },
+                onValueChange = { viewModel.editStep(row.id, it) },
+                placeholder = stringResource(Res.string.add_recipe_step_hint, number),
+                description = fieldDescription(label, required = index == 0),
+                isError = index == 0 && FormProblem.Steps in state.visibleProblems,
+                minHeight = TextAreaHeight,
+                singleLine = false,
+            )
+            row.safety.forEach { tag ->
+                val warning = safetyLabel(tag)
+                WarningCard(
+                    text = warning,
+                    removeLabel = stringResource(Res.string.add_recipe_remove_warning, warning, number),
+                    onRemove = { viewModel.removeWarning(row.id, tag) },
+                )
+            }
+        },
+        second = {
+            PictureBox(
+                label = stringResource(Res.string.add_recipe_step_picture, number),
+                imageId = row.imageId,
+                pictureName = StepPictureChoices.firstOrNull { it.id == row.imageId }?.name,
+                emptyHint = stringResource(Res.string.add_recipe_step_picture_hint),
+                onChoose = { viewModel.openPicture(PictureTarget.Step(row.id)) },
+            )
+        },
+        gap = 16.dp,
     )
 }
 
@@ -338,12 +379,13 @@ private fun PictureSheet(viewModel: CustomRecipeViewModel, form: CustomRecipeFor
 }
 
 /**
- * The shared page layout ([PageScaffold]) with the 32sp "Add Recipe" title and its orange plus-circle, and a section
- * heading with no icon. The content scrolls, fields 20dp apart, and the whole screen sits above the
+ * The shared page layout ([PageScaffold]) with the 32sp "Add Recipe" (or "Edit Recipe") title and its orange
+ * icon, and a section heading with no icon. The content scrolls, fields 20dp apart, and the whole screen sits above the
  * on-screen keyboard so the field being typed in stays visible.
  */
 @Composable
 private fun AddRecipeScaffold(
+    state: CustomRecipeState,
     sectionTitle: String,
     onBack: () -> Unit,
     primaryButton: @Composable () -> Unit,
@@ -351,22 +393,81 @@ private fun AddRecipeScaffold(
     content: @Composable () -> Unit,
 ) {
     PageScaffold(
-        title = stringResource(Res.string.add_recipe_title),
-        titleIcon = painterResource(CoreRes.drawable.corePlusCircle),
+        title = stringResource(if (state.editing) Res.string.edit_recipe_title else Res.string.add_recipe_title),
+        titleIcon = painterResource(
+            if (state.editing) Res.drawable.ic_edit_box else CoreRes.drawable.corePlusCircle,
+        ),
         sectionIcon = null,
         sectionTitle = sectionTitle,
         onBack = onBack,
-        primaryButton = primaryButton,
+        primaryButton = primaryButton.takeUnless { state.loading || state.missing },
         navBar = navBar,
         modifier = Modifier.imePadding(),
         spacing = AddRecipeHeadingSpacing,
+        maxWidth = WidePageMaxWidth,
     ) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(AddRecipeContentPadding),
             verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) { content() }
+        ) {
+            when {
+                state.loading -> {
+                    val loading = stringResource(Res.string.recipe_loading)
+                    CircularProgressIndicator(
+                        Modifier.align(Alignment.CenterHorizontally).semantics { contentDescription = loading },
+                    )
+                }
+                state.missing -> Text(
+                    stringResource(Res.string.recipe_missing),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                else -> content()
+            }
+        }
     }
 }
+
+/**
+ * Two halves of the form: one under the other on a phone, [gap] apart, and side by side where each is still about as
+ * wide as a phone's field (any tablet, either way up). Bigger text needs more room, so it goes back to one column.
+ * The designers haven't drawn these screens for tablets yet.
+ *
+ * One layout for both, so turning or resizing the window moves the fields without rebuilding them (which would take the
+ * focus, cursor and keyboard from the one being typed in).
+ */
+@Composable
+internal fun FormColumns(
+    first: @Composable ColumnScope.() -> Unit,
+    second: @Composable ColumnScope.() -> Unit,
+    gap: Dp = 20.dp,
+) {
+    Layout(
+        contents = listOf(
+            { Column(verticalArrangement = Arrangement.spacedBy(gap), content = first) },
+            { Column(verticalArrangement = Arrangement.spacedBy(gap), content = second) },
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) { (firstMeasurables, secondMeasurables), constraints ->
+        val width = constraints.maxWidth
+        val between = ColumnGap.roundToPx()
+        val sideBySide = width >= (TwoColumnMinWidth * fontScale.coerceAtLeast(1f)).roundToPx()
+        val columnWidth = if (sideBySide) (width - between) / 2 else width
+        val column = Constraints.fixedWidth(columnWidth)
+        val start = firstMeasurables.single().measure(column)
+        val end = secondMeasurables.single().measure(column)
+        val below = start.height + gap.roundToPx()
+        layout(width, if (sideBySide) maxOf(start.height, end.height) else below + end.height) {
+            start.placeRelative(0, 0)
+            if (sideBySide) end.placeRelative(width - columnWidth, 0) else end.placeRelative(0, below)
+        }
+    }
+}
+
+private val ColumnGap = 32.dp
+
+/** Two 280dp fields and the [ColumnGap] between them. */
+private val TwoColumnMinWidth = 592.dp
 
 /**
  * Figma (Edit Cookbook and Add Recipe): the title row's 40dp disc sits 28dp below the status bar and the

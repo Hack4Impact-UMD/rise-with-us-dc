@@ -22,6 +22,7 @@ import org.hack4impact.risedc.core.data.transit.PlaceStore
 import org.hack4impact.risedc.core.data.transit.TripCheckpoint
 import org.hack4impact.risedc.core.data.transit.TripCheckpointStore
 import org.hack4impact.risedc.core.data.transit.TripStore
+import org.hack4impact.risedc.core.ui.gallery.ComponentGallery
 import org.hack4impact.risedc.core.ui.placeholder.PlaceholderScreen
 import org.hack4impact.risedc.transit.dev.DevScreen
 import org.hack4impact.risedc.transit.home.HomeActions
@@ -254,8 +255,13 @@ fun TransitNavHost(showDevPage: Boolean, navController: NavHostController = reme
         // Not in the graph at all outside debug builds.
         if (showDevPage) {
             composable<TransitRoute.Dev> {
-                DevScreen(onBack = back, onOpenTrip = { navController.navigate(TransitRoute.TripStep(it, index = 0)) })
+                DevScreen(
+                    onBack = back,
+                    onOpenTrip = { navController.navigate(TransitRoute.TripStep(it, index = 0)) },
+                    onOpenComponents = { navController.navigate(TransitRoute.Components) },
+                )
             }
+            composable<TransitRoute.Components> { ComponentGallery(onBack = back) }
         }
     }
 }
