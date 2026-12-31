@@ -67,6 +67,7 @@ import org.hack4impact.risedc.recipes.resources.ic_add_badge
 import org.hack4impact.risedc.recipes.resources.ic_chevron_down
 import org.hack4impact.risedc.recipes.resources.ic_delete_badge
 import org.hack4impact.risedc.recipes.resources.ic_photos
+import org.hack4impact.risedc.recipes.resources.ic_warning
 import org.hack4impact.risedc.recipes.ui.PickerEntry
 import org.hack4impact.risedc.recipes.ui.mealTypeLabel
 import org.jetbrains.compose.resources.painterResource
@@ -331,6 +332,37 @@ private fun ItemCard(item: PickerEntry, removeLabel: String, onRemove: () -> Uni
             item.name,
             modifier = Modifier.weight(1f).padding(vertical = 12.dp),
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+            color = colors.onSurface,
+        )
+        RemoveButton(removeLabel, onRemove)
+        Spacer(Modifier.width(4.dp))
+    }
+}
+
+/** One of a step's safety warnings, as an [ItemCard] with the warning sign. Not in Figma. */
+@Composable
+internal fun WarningCard(text: String, removeLabel: String, onRemove: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = FieldHeight)
+            .clip(FieldShape)
+            .background(colors.surfaceContainerLow),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(12.dp))
+        Icon(
+            painterResource(Res.drawable.ic_warning),
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = colors.primary,
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text,
+            modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurface,
         )
         RemoveButton(removeLabel, onRemove)

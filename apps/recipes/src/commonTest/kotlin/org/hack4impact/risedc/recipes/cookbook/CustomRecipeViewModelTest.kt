@@ -285,9 +285,37 @@ class CustomRecipeViewModelTest : MainDispatcherTest() {
         assertEquals("Best toast", saved.title)
         assertEquals(listOf("1 bag", "1 jar"), saved.ingredients.map { it.amount })
         assertEquals(listOf("Plate", "Butter knife (table knife)"), saved.utensils.map { it.name })
-        // The warning and the drawn action stay; the old words for reading aloud don't.
-        assertEquals(listOf(snapped.steps[0].copy(instruction = "Toast it twice.", audioText = null)), saved.steps)
+        // The warning stays; the old words for reading aloud and the action drawn for them don't.
+        assertEquals(
+            listOf(snapped.steps[0].copy(instruction = "Toast it twice.", audioText = null, action = null)),
+            saved.steps,
+        )
         assertEquals(RecipeSource.GENERATED, saved.source)
+    }
+
+    @Test
+    fun newWordsReplaceTheDrawnActionWithThePictureTheFormShowed() = runTest {
+        val jelly = StepAction(
+            StepVerb.SPREAD,
+            mapOf(StepParam.FOOD to StepItem("Jelly", "R02"), StepParam.ONTO to StepItem("Bread", "R01")),
+        )
+        // No picture of its own: the form shows its verb's tile.
+        val vm = edit(snapped.copy(steps = listOf(RecipeStep("Spread the jelly.", action = jelly))))
+        val row = vm.state.value.form.steps.single()
+        assertEquals("STEP02", row.imageId)
+        vm.editStep(row.id, "Spread the peanut butter.")
+        assertEquals(listOf(RecipeStep("Spread the peanut butter.", imageId = "STEP02")), vm.saved().steps)
+    }
+
+    @Test
+    fun aWarningGoesOnlyWhenItIsRemoved() = runTest {
+        val vm = edit(snapped)
+        val toast = vm.state.value.form.steps[0]
+        assertEquals(listOf("HOT"), toast.safety)
+        vm.editStep(toast.id, "Butter the bread.")
+        assertEquals(listOf("HOT"), vm.state.value.form.steps[0].safety)
+        vm.removeWarning(toast.id, "HOT")
+        assertTrue(vm.saved().steps[0].safety.isEmpty())
     }
 
     @Test

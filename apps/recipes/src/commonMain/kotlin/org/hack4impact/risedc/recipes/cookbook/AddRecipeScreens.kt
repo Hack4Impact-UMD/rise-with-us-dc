@@ -2,7 +2,6 @@ package org.hack4impact.risedc.recipes.cookbook
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,12 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.hack4impact.risedc.core.ui.components.RiseButtonStyle
+import org.hack4impact.risedc.recipes.recipe.safetyLabel
 import org.hack4impact.risedc.recipes.resources.Res
 import org.hack4impact.risedc.recipes.resources.add_recipe_add_ingredient
 import org.hack4impact.risedc.recipes.resources.add_recipe_add_instructions
@@ -49,6 +50,7 @@ import org.hack4impact.risedc.recipes.resources.add_recipe_picture
 import org.hack4impact.risedc.recipes.resources.add_recipe_picture_hint
 import org.hack4impact.risedc.recipes.resources.add_recipe_remove_picture
 import org.hack4impact.risedc.recipes.resources.add_recipe_remove_step
+import org.hack4impact.risedc.recipes.resources.add_recipe_remove_warning
 import org.hack4impact.risedc.recipes.resources.add_recipe_save
 import org.hack4impact.risedc.recipes.resources.add_recipe_save_failed
 import org.hack4impact.risedc.recipes.resources.add_recipe_servings
@@ -290,7 +292,7 @@ fun RecipeStepsScreen(
 
 /**
  * One step: its label (with the remove badge once there are two or more steps), the 94dp text area,
- * then the picture box (beside it on a tablet).
+ * the step's warnings if it was saved with any, then the picture box (beside them on a tablet).
  */
 @Composable
 private fun StepFields(viewModel: CustomRecipeViewModel, state: CustomRecipeState, index: Int, row: FormRow) {
@@ -321,6 +323,14 @@ private fun StepFields(viewModel: CustomRecipeViewModel, state: CustomRecipeStat
                 minHeight = TextAreaHeight,
                 singleLine = false,
             )
+            row.safety.forEach { tag ->
+                val warning = safetyLabel(tag)
+                WarningCard(
+                    text = warning,
+                    removeLabel = stringResource(Res.string.add_recipe_remove_warning, warning, number),
+                    onRemove = { viewModel.removeWarning(row.id, tag) },
+                )
+            }
         },
         second = {
             PictureBox(
@@ -422,30 +432,41 @@ private fun AddRecipeScaffold(
  * Two halves of the form: one under the other on a phone, [gap] apart, and side by side where each is still about as
  * wide as a phone's field (any tablet, either way up). Bigger text needs more room, so it goes back to one column.
  * The designers haven't drawn these screens for tablets yet.
+ *
+ * One layout for both, so turning or resizing the window moves the fields without rebuilding them (which would take the
+ * focus, cursor and keyboard from the one being typed in).
  */
 @Composable
-private fun FormColumns(
+internal fun FormColumns(
     first: @Composable ColumnScope.() -> Unit,
     second: @Composable ColumnScope.() -> Unit,
     gap: Dp = 20.dp,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val sideBySide = maxWidth >= TwoColumnMinWidth * LocalDensity.current.fontScale.coerceAtLeast(1f)
-        if (sideBySide) {
-            Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                Column(Modifier.weight(1f), Arrangement.spacedBy(gap), content = first)
-                Column(Modifier.weight(1f), Arrangement.spacedBy(gap), content = second)
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                first()
-                second()
-            }
+    Layout(
+        contents = listOf(
+            { Column(verticalArrangement = Arrangement.spacedBy(gap), content = first) },
+            { Column(verticalArrangement = Arrangement.spacedBy(gap), content = second) },
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) { (firstMeasurables, secondMeasurables), constraints ->
+        val width = constraints.maxWidth
+        val between = ColumnGap.roundToPx()
+        val sideBySide = width >= (TwoColumnMinWidth * fontScale.coerceAtLeast(1f)).roundToPx()
+        val columnWidth = if (sideBySide) (width - between) / 2 else width
+        val column = Constraints.fixedWidth(columnWidth)
+        val start = firstMeasurables.single().measure(column)
+        val end = secondMeasurables.single().measure(column)
+        val below = start.height + gap.roundToPx()
+        layout(width, if (sideBySide) maxOf(start.height, end.height) else below + end.height) {
+            start.placeRelative(0, 0)
+            if (sideBySide) end.placeRelative(width - columnWidth, 0) else end.placeRelative(0, below)
         }
     }
 }
 
-/** Two 280dp fields and the 32dp between them. */
+private val ColumnGap = 32.dp
+
+/** Two 280dp fields and the [ColumnGap] between them. */
 private val TwoColumnMinWidth = 592.dp
 
 /**

@@ -89,7 +89,10 @@ class EditAndPreviewTest {
                 minutes = 5,
                 servings = 1,
                 ingredients = listOf(Ingredient("Bread", "", "R01")),
-                steps = listOf(RecipeStep("Toast the bread.", imageId = "STEP12"), RecipeStep("Eat it.")),
+                steps = listOf(
+                    RecipeStep("Toast the bread.", imageId = "STEP12", safety = listOf("HOT")),
+                    RecipeStep("Eat it."),
+                ),
                 source = RecipeSource.COOKBOOK,
                 status = RecipeStatus.PUBLISHED,
             ),
@@ -117,6 +120,9 @@ class EditAndPreviewTest {
         onNodeWithText("Add Instructions").performClick()
         waitFor(hasText("Save"))
         waitFor(hasText("Toast the bread."))
+        waitFor(hasContentDescription("Remove Hot — be careful from Step 1"))
+        onNodeWithContentDescription("Remove Hot — be careful from Step 1").performClick()
+        waitFor(hasText("Hot — be careful"), gone = true)
         onNodeWithText("Save").performClick()
 
         waitFor(hasText("Current Recipes"))

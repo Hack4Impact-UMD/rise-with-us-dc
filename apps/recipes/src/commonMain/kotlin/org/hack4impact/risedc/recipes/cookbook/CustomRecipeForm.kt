@@ -15,9 +15,16 @@ import org.hack4impact.risedc.recipes.ui.PickerEntry
 
 /**
  * One typed-in step, with the step sticker chosen for it ([imageId], or null). [id] keeps a step's
- * text field stable when steps are removed. [original] is the saved step it was filled from, when editing.
+ * text field stable when steps are removed. [safety] is the saved step's warnings that haven't been removed, and
+ * [original] the saved step it was filled from, when editing.
  */
-data class FormRow(val id: Int, val text: String = "", val imageId: String? = null, val original: RecipeStep? = null)
+data class FormRow(
+    val id: Int,
+    val text: String = "",
+    val imageId: String? = null,
+    val safety: List<String> = emptyList(),
+    val original: RecipeStep? = null,
+)
 
 /** Something the form needs before it can move on or save. */
 enum class FormProblem { Title, Minutes, Servings, Ingredients, Steps }
@@ -101,7 +108,7 @@ data class CustomRecipeForm(
             ingredients = recipe.ingredients.byEntry { it.toEntry() }.keys.toList(),
             utensils = recipe.utensils.byEntry { it.toEntry() }.keys.toList(),
             steps = recipe.steps.mapIndexed { index, step ->
-                FormRow(index, step.instruction, plainStepPicture(step), original = step)
+                FormRow(index, step.instruction, plainStepPicture(step), step.safety, original = step)
             },
             original = recipe,
         )
@@ -112,18 +119,21 @@ data class CustomRecipeForm(
 private fun List<FormRow>.filledSteps(): List<RecipeStep> = filter { it.text.isNotBlank() }.map { it.toStep() }
 
 /**
- * The step to save. An edited step keeps what the form doesn't show: its safety warnings and items always, its words
- * for reading aloud unless its text changed, and its drawn action unless another picture was chosen (or removed).
+ * The step to save. An edited step keeps what the form doesn't show, as long as it still fits: its items always, its
+ * words for reading aloud unless its text changed, and its drawn action unless its text or picture changed. The
+ * drawing shows the old words' food, so new words get the plain picture the form showed instead.
  */
 private fun FormRow.toStep(): RecipeStep {
     val instruction = text.trim()
     if (original == null) return RecipeStep(instruction, imageId = imageId)
-    val samePicture = imageId == plainStepPicture(original)
+    val sameWords = instruction == original.instruction.trim()
+    val sameStep = sameWords && imageId == plainStepPicture(original)
     return original.copy(
         instruction = instruction,
-        audioText = original.audioText.takeIf { instruction == original.instruction.trim() },
-        imageId = if (samePicture) original.imageId else imageId,
-        action = original.action.takeIf { samePicture },
+        audioText = original.audioText.takeIf { sameWords },
+        imageId = if (sameStep) original.imageId else imageId,
+        action = original.action.takeIf { sameStep },
+        safety = safety,
     )
 }
 

@@ -131,6 +131,10 @@ class CustomRecipeViewModel(
     fun editStep(rowId: Int, text: String) =
         editSteps { rows -> rows.map { if (it.id == rowId) it.copy(text = text) else it } }
 
+    /** Removes a warning from a step. Only the user does this: a reworded step may still be hot or sharp. */
+    fun removeWarning(rowId: Int, tag: String) =
+        editSteps { rows -> rows.map { if (it.id == rowId) it.copy(safety = it.safety - tag) else it } }
+
     /** Opens the picture sheet for the recipe or a step, with its current picture ticked. */
     fun openPicture(target: PictureTarget) = _state.update { s ->
         val current = when (target) {

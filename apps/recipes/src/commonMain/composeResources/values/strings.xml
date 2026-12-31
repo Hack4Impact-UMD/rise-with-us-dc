@@ -131,6 +131,7 @@
     <string name="add_recipe_step_hint">Instruction for Step %1$d</string>
     <string name="add_recipe_steps_problem">Write at least one step.</string>
     <string name="add_recipe_add_step">Add another step</string>
+    <string name="add_recipe_remove_warning">Remove %1$s from Step %2$d</string>
     <string name="add_recipe_remove_step">Remove Step %1$d</string>
     <string name="add_recipe_save">Save</string>
     <string name="add_recipe_save_failed">The recipe wasn’t saved. Try Save again.</string>
