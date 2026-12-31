@@ -9,14 +9,16 @@ import io.github.vinceglb.filekit.PlatformFile
 const val MAX_PHOTO_SIDE = 1024
 
 /**
- * True where the app can open the system camera (Android and iOS); false in the browser. A phone whose camera
- * can't open still says true: [rememberCamera]'s onError reports that when it's tried.
+ * True where the app can open the system camera: Android, and an iPhone or iPad that has one (the simulator doesn't);
+ * false in the browser. A camera that can't open still says true: [rememberCamera]'s onError reports that when it's
+ * tried.
  */
 expect val hasCamera: Boolean
 
 /**
  * Opens the system camera, calling [onPhoto] with the picture taken (a temporary file in the app's camera folder)
- * or [onError] if it couldn't open; cancelling calls neither. Null where there is no camera (the browser).
+ * or [onError] if it couldn't open; cancelling calls neither. Null where there is no camera ([hasCamera] is
+ * false: the browser, the iOS simulator).
  */
 @Composable
 expect fun rememberCamera(onPhoto: (PlatformFile) -> Unit, onError: () -> Unit): (() -> Unit)?

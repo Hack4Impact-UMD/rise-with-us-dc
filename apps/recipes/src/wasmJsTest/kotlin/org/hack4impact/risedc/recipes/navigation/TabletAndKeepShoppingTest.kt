@@ -31,6 +31,7 @@ import org.hack4impact.risedc.core.data.network.RiseApp
 import org.hack4impact.risedc.core.data.network.RiseJson
 import org.hack4impact.risedc.recipes.RecipesApp
 import org.hack4impact.risedc.recipes.recipesModule
+import org.hack4impact.risedc.recipes.snap.SnapAccess
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import kotlin.test.AfterTest
@@ -55,8 +56,12 @@ class TabletAndKeepShoppingTest {
         initKoin(
             dataModule,
             keyApiModule(RiseApp.RECIPES, debugBuild = true),
-            recipesModule(debugBuild = false, useKeyApi = false),
-            module { single<Settings> { saved } },
+            recipesModule(debugBuild = true, useKeyApi = false),
+            module {
+                single<Settings> { saved }
+                // With a camera, so all three tabs show.
+                single { SnapAccess(get(), hasCamera = true) }
+            },
         )
     }
 

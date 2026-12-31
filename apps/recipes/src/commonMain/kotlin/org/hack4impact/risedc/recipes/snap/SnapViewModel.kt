@@ -195,7 +195,8 @@ class SnapViewModel(
         }
         is SnapState.Error -> {
             photo = null
-            if (current.error.isFinal) {
+            // Even after a final error, recipes from an earlier photo are still there to go back to.
+            if (current.error.isFinal && previous == null) {
                 false
             } else {
                 showPreviousOrReady()
@@ -213,6 +214,11 @@ class SnapViewModel(
             dontSave()
             true
         }
+    }
+
+    /** Leaving Snap from a final error is done with its message: coming back shows the earlier recipes, if any. */
+    fun dismissFinalError() {
+        if ((_state.value as? SnapState.Error)?.error?.isFinal == true) back()
     }
 
     override fun onCleared() {

@@ -53,11 +53,17 @@ enum class RecipesTab { Snap, Recipes, Groceries }
  * ([isTabletWidth]) it is a rail down the left side instead (Figma 113:1563), with bigger buttons.
  *
  * Give it to a page as its `navBar`; [NavBarLayout][org.hack4impact.risedc.recipes.ui.NavBarLayout] puts it at the
- * bottom or the side. Wire it with `onTab = navController::onRecipesTab` ([onRecipesTab] returns to an open Groceries
- * Home instead of stacking a new one).
+ * bottom or the side. Get it from [navBarFor], which wires the tabs ([onRecipesTab]) and leaves the camera out
+ * ([showSnap] false) where Snap & Cook can't work.
  */
 @Composable
-fun RecipesNavBar(selected: RecipesTab?, onTab: (RecipesTab) -> Unit, modifier: Modifier = Modifier) {
+fun RecipesNavBar(
+    selected: RecipesTab?,
+    onTab: (RecipesTab) -> Unit,
+    showSnap: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val tabs = RecipesTab.entries.filter { showSnap || it != RecipesTab.Snap }
     val rail = isTabletWidth()
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface, shadowElevation = 8.dp) {
         if (rail) {
@@ -73,7 +79,7 @@ fun RecipesNavBar(selected: RecipesTab?, onTab: (RecipesTab) -> Unit, modifier: 
                     .selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
-            ) { NavItems(selected, onTab, buttonSize = 72.dp, iconSize = 44.dp) }
+            ) { NavItems(tabs, selected, onTab, buttonSize = 72.dp, iconSize = 44.dp) }
         } else {
             Row(
                 Modifier
@@ -83,15 +89,21 @@ fun RecipesNavBar(selected: RecipesTab?, onTab: (RecipesTab) -> Unit, modifier: 
                     .selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
-            ) { NavItems(selected, onTab, buttonSize = 56.dp, iconSize = 36.dp) }
+            ) { NavItems(tabs, selected, onTab, buttonSize = 56.dp, iconSize = 36.dp) }
         }
     }
 }
 
 /** The tabs, in the same order on the bar and the rail. */
 @Composable
-private fun NavItems(selected: RecipesTab?, onTab: (RecipesTab) -> Unit, buttonSize: Dp, iconSize: Dp) {
-    RecipesTab.entries.forEach { tab ->
+private fun NavItems(
+    tabs: List<RecipesTab>,
+    selected: RecipesTab?,
+    onTab: (RecipesTab) -> Unit,
+    buttonSize: Dp,
+    iconSize: Dp,
+) {
+    tabs.forEach { tab ->
         val (icon, label) = when (tab) {
             RecipesTab.Snap -> Res.drawable.ic_camera to Res.string.nav_snap
             RecipesTab.Recipes -> Res.drawable.ic_chef_hat to Res.string.nav_recipes
@@ -129,18 +141,26 @@ private fun NavItem(
     }
 }
 
-/** Every nav-bar tab. Leaving a tab drops its screens; nothing is saved or restored. */
-fun NavController.navigateToTab(route: RecipesRoute) = navigate(route) {
-    popUpTo<RecipesRoute.Home> { inclusive = false }
+/**
+ * Every nav-bar tab. Leaving a tab drops its screens; nothing is saved or restored. The one exception is [keepSnap]
+ * (Snap has unsaved recipes): the tab opens above an open Snap, so its recipes aren't lost.
+ */
+fun NavController.navigateToTab(route: RecipesRoute, keepSnap: Boolean = false) = navigate(route) {
+    if (keepSnap && runCatching { getBackStackEntry<RecipesRoute.Snap>() }.isSuccess) {
+        popUpTo<RecipesRoute.Snap> { inclusive = false }
+    } else {
+        popUpTo<RecipesRoute.Home> { inclusive = false }
+    }
     launchSingleTop = true
     // No saveState/restoreState on purpose: a half-made grocery draft must not reappear later.
 }
 
 /**
  * What a tab tap does. The camera goes back to an open Snap (keeping its recipes) and the cart to an open
- * Groceries Home (keeping its meal ticks) if there is one, dropping whatever was above it.
+ * Groceries Home (keeping its meal ticks) if there is one, dropping whatever was above it. With [keepSnap], Recipes
+ * and Groceries open above an open Snap (see [navigateToTab]), so Back from them, like the camera, returns to it.
  */
-fun NavController.onRecipesTab(tab: RecipesTab) {
+fun NavController.onRecipesTab(tab: RecipesTab, keepSnap: Boolean) {
     when (tab) {
         // Back to an open Snap as it is (its results, or the save question); a fresh one otherwise.
         RecipesTab.Snap -> when {
@@ -148,11 +168,11 @@ fun NavController.onRecipesTab(tab: RecipesTab) {
             popBackStack<RecipesRoute.Snap>(inclusive = false) -> Unit
             else -> navigateToTab(RecipesRoute.Snap)
         }
-        RecipesTab.Recipes -> navigateToTab(RecipesRoute.Library)
+        RecipesTab.Recipes -> navigateToTab(RecipesRoute.Library, keepSnap)
         RecipesTab.Groceries -> when {
             currentBackStackEntry?.destination?.hasRoute<RecipesRoute.GroceriesHome>() == true -> Unit
             popBackStack<RecipesRoute.GroceriesHome>(inclusive = false) -> Unit
-            else -> navigateToTab(RecipesRoute.GroceriesHome)
+            else -> navigateToTab(RecipesRoute.GroceriesHome, keepSnap)
         }
     }
 }

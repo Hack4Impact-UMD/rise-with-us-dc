@@ -23,6 +23,9 @@ class GeneratedRecipes {
     private val _entries = MutableStateFlow<Map<String, GeneratedEntry>>(emptyMap())
     val entries: StateFlow<Map<String, GeneratedEntry>> = _entries.asStateFlow()
 
+    /** True while there is a recipe that would be lost if Snap closed. */
+    val hasUnsaved: Boolean get() = _entries.value.values.any { !it.saved }
+
     /** Removes the recipes with ids in [old] and adds [recipes], in one change. */
     fun replace(old: Set<String>, recipes: List<Recipe>) = _entries.update { current ->
         (current - old) + recipes.associate { it.id to GeneratedEntry(it) }

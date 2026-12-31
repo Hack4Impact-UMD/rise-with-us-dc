@@ -24,9 +24,6 @@ sealed interface TripPlanResult {
             /** The network or a service couldn't be reached, or took too long. */
             NoNetwork,
 
-            /** This build has no key for the route planner (always the case on web). */
-            NoKey,
-
             /** A service answered with something we couldn't read, an error status, or a quota limit. */
             BadResponse,
 

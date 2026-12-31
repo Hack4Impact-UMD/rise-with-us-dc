@@ -38,13 +38,19 @@ import org.hack4impact.risedc.core.ui.resources.Res
 import org.hack4impact.risedc.core.ui.resources.ic_add_circle
 import org.hack4impact.risedc.core.ui.resources.ic_settings
 import org.hack4impact.risedc.core.ui.resources.rise_logo
+import org.hack4impact.risedc.recipes.resources.add_recipe_title
+import org.hack4impact.risedc.recipes.resources.groceries_title
+import org.hack4impact.risedc.recipes.resources.home_app_name
 import org.hack4impact.risedc.recipes.resources.home_create_recipe
 import org.hack4impact.risedc.recipes.resources.home_groceries
 import org.hack4impact.risedc.recipes.resources.home_recipes
+import org.hack4impact.risedc.recipes.resources.recipes_title
+import org.hack4impact.risedc.recipes.resources.settings_title
+import org.hack4impact.risedc.recipes.resources.snap_title
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import org.hack4impact.risedc.recipes.resources.Res as RecipesRes
 
-private const val APP_NAME = "RISE Recipes"
 private const val TABLET_BAND_FRACTION = 0.33f
 
 // The card pictures are exported at 960 x 420, Figma's 320 x 140 phone picture area at 3x.
@@ -71,6 +77,8 @@ fun HomeScreen(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    /** False where Snap & Cook can't work: the Create Recipe card is left out. */
+    showCreateRecipe: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val logo = painterResource(Res.drawable.rise_logo)
@@ -98,6 +106,7 @@ fun HomeScreen(
                     onGroceriesClick = onGroceriesClick,
                     onAddRecipeClick = onAddRecipeClick,
                     onSettingsClick = onSettingsClick,
+                    showCreateRecipe = showCreateRecipe,
                     minHeight = maxHeight,
                 )
             } else {
@@ -115,6 +124,7 @@ fun HomeScreen(
                     onGroceriesClick = onGroceriesClick,
                     onAddRecipeClick = onAddRecipeClick,
                     onSettingsClick = onSettingsClick,
+                    showCreateRecipe = showCreateRecipe,
                     bandWidth = bandWidth,
                     minHeight = maxHeight,
                 )
@@ -138,6 +148,7 @@ private fun HomePhoneLayout(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    showCreateRecipe: Boolean,
     minHeight: Dp,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -153,7 +164,7 @@ private fun HomePhoneLayout(
     ) {
         BrandHeader(
             logo = logo,
-            appName = APP_NAME,
+            appName = stringResource(RecipesRes.string.home_app_name),
             contentColor = colors.primary,
             logoHeight = 60.dp,
         )
@@ -162,16 +173,18 @@ private fun HomePhoneLayout(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (showCreateRecipe) {
+                PictureCard(
+                    label = stringResource(RecipesRes.string.snap_title),
+                    painter = pictures.createRecipe,
+                    onClick = onCreateRecipeClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    size = PictureCardSize.Compact,
+                    imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
+                )
+            }
             PictureCard(
-                label = "Create Recipe",
-                painter = pictures.createRecipe,
-                onClick = onCreateRecipeClick,
-                modifier = Modifier.fillMaxWidth(),
-                size = PictureCardSize.Compact,
-                imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
-            )
-            PictureCard(
-                label = "Recipes",
+                label = stringResource(RecipesRes.string.recipes_title),
                 painter = pictures.recipes,
                 onClick = onRecipesClick,
                 modifier = Modifier.fillMaxWidth(),
@@ -179,7 +192,7 @@ private fun HomePhoneLayout(
                 imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
             )
             PictureCard(
-                label = "Groceries",
+                label = stringResource(RecipesRes.string.groceries_title),
                 painter = pictures.groceries,
                 onClick = onGroceriesClick,
                 modifier = Modifier.fillMaxWidth(),
@@ -193,14 +206,14 @@ private fun HomePhoneLayout(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             RiseButton(
-                text = "Add Recipe",
+                text = stringResource(RecipesRes.string.add_recipe_title),
                 onClick = onAddRecipeClick,
                 modifier = Modifier.fillMaxWidth(),
                 shape = HomeButtonShape,
                 leadingIcon = addIcon,
             )
             RiseButton(
-                text = "Settings",
+                text = stringResource(RecipesRes.string.settings_title),
                 onClick = onSettingsClick,
                 modifier = Modifier.fillMaxWidth(),
                 shape = HomeButtonShape,
@@ -221,6 +234,7 @@ private fun HomeTabletLayout(
     onGroceriesClick: () -> Unit,
     onAddRecipeClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    showCreateRecipe: Boolean,
     bandWidth: Dp,
     minHeight: Dp,
 ) {
@@ -244,7 +258,7 @@ private fun HomeTabletLayout(
         ) {
             BrandHeader(
                 logo = logo,
-                appName = APP_NAME,
+                appName = stringResource(RecipesRes.string.home_app_name),
                 contentColor = colors.onPrimary,
                 logoBadgeColor = colors.surface,
                 logoHeight = 64.dp,
@@ -256,7 +270,7 @@ private fun HomeTabletLayout(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 RiseButton(
-                    text = "Add Recipe",
+                    text = stringResource(RecipesRes.string.add_recipe_title),
                     leadingIcon = addIcon,
                     onClick = onAddRecipeClick,
                     modifier = Modifier.fillMaxWidth(),
@@ -264,7 +278,7 @@ private fun HomeTabletLayout(
                     style = RiseButtonStyle.OnColor,
                 )
                 RiseButton(
-                    text = "Settings",
+                    text = stringResource(RecipesRes.string.settings_title),
                     leadingIcon = settingsIcon,
                     onClick = onSettingsClick,
                     modifier = Modifier.fillMaxWidth(),
@@ -292,22 +306,24 @@ private fun HomeTabletLayout(
                     .padding(horizontal = 32.dp, vertical = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
             ) {
-                PictureCard(
-                    label = "Create Recipe",
-                    painter = pictures.createRecipe,
-                    onClick = onCreateRecipeClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    size = PictureCardSize.Large,
-                    imageAspectRatio = if (stackBottomCards) {
-                        CARD_PICTURE_ASPECT_RATIO
-                    } else {
-                        TABLET_HERO_CARD_ASPECT_RATIO
-                    },
-                )
+                if (showCreateRecipe) {
+                    PictureCard(
+                        label = stringResource(RecipesRes.string.snap_title),
+                        painter = pictures.createRecipe,
+                        onClick = onCreateRecipeClick,
+                        modifier = Modifier.fillMaxWidth(),
+                        size = PictureCardSize.Large,
+                        imageAspectRatio = if (stackBottomCards) {
+                            CARD_PICTURE_ASPECT_RATIO
+                        } else {
+                            TABLET_HERO_CARD_ASPECT_RATIO
+                        },
+                    )
+                }
 
                 if (stackBottomCards) {
                     PictureCard(
-                        label = "Recipes",
+                        label = stringResource(RecipesRes.string.recipes_title),
                         painter = pictures.recipes,
                         onClick = onRecipesClick,
                         modifier = Modifier.fillMaxWidth(),
@@ -315,7 +331,7 @@ private fun HomeTabletLayout(
                         imageAspectRatio = CARD_PICTURE_ASPECT_RATIO,
                     )
                     PictureCard(
-                        label = "Groceries",
+                        label = stringResource(RecipesRes.string.groceries_title),
                         painter = pictures.groceries,
                         onClick = onGroceriesClick,
                         modifier = Modifier.fillMaxWidth(),
@@ -328,7 +344,7 @@ private fun HomeTabletLayout(
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
                         PictureCard(
-                            label = "Recipes",
+                            label = stringResource(RecipesRes.string.recipes_title),
                             painter = pictures.recipes,
                             onClick = onRecipesClick,
                             modifier = Modifier.weight(1f),
@@ -336,7 +352,7 @@ private fun HomeTabletLayout(
                             imageAspectRatio = TABLET_PAIR_CARD_ASPECT_RATIO,
                         )
                         PictureCard(
-                            label = "Groceries",
+                            label = stringResource(RecipesRes.string.groceries_title),
                             painter = pictures.groceries,
                             onClick = onGroceriesClick,
                             modifier = Modifier.weight(1f),

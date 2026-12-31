@@ -14,8 +14,8 @@ import kotlin.time.TimeSource
 private const val CACHE_KEY = "stations.v1"
 
 /**
- * Finds the nearest rail station on the device. Only the station list is requested from the backend; the user's
- * coordinates never leave the device.
+ * Finds the nearest rail station on the device. Only the station list is requested from the key API; the user's
+ * coordinates are never sent to it.
  *
  * The list comes from [source] once per app run. If WMATA or the network is unreachable it falls back to the last
  * list saved on this device, then to [bundled], and serves that fallback without asking [source] again until
